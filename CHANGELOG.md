@@ -6,6 +6,7 @@
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
+* feat: `sli-spread-frames` accepts `row` and `column`
 
 ### Export and sorting
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
