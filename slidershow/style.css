@@ -732,22 +732,6 @@ frame-preview {
         }
     }
 
-    /* Embed-supplied per-photo caption (EmbedBridge._load's `photo.caption`) - a public-facing title/
-       description, unlike #hud-fileinfo's EXIF-ish metadata, so it's shown bottom-center and on by
-       default (opt-out via `_open({captions: false})`, see EmbedBridge). */
-    #hud-caption {
-        left: 50%;
-        bottom: 4vh;
-        transform: translateX(-50%);
-        max-width: 80vw;
-        text-align: center;
-        text-shadow: 0 0 6px black;
-
-        &:empty {
-            display: none;
-        }
-    }
-
     #hud-fileinfo {
         right: 3vw;
         bottom: 10vw;
@@ -966,6 +950,11 @@ frame-preview {
             width: 100%;
             height: 100%;
             scale: none;
+        }
+
+        /* Its caption, sized for the full screen, would bury the tile – the tile label is there for that. */
+        frame-preview.media-only>article>figcaption {
+            display: none;
         }
 
         &#hud-thumbnails {
@@ -2059,8 +2048,37 @@ article {
             object-fit: contain;
         }
     }
+
+    /* A <figcaption> overlays the frame instead of taking part in its layout, so a single photo/video
+       with a caption still fills the whole frame as if it were the only child (see is_media_only). */
+    &:has(> figcaption):not(:has(> :not(img, video, figcaption))):not(:has(> :is(img, video) ~ :is(img, video))) > :is(img, video) {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    /* Caption – white text on a dark fade at the bottom edge. It lives inside the frame, so it arrives
+       and leaves together with it (not a HUD overlay that only swaps its text). */
+    >figcaption {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1; /* above the actor even when FrameZoom gives it a transform (= its own stacking layer) */
+        box-sizing: border-box;
+        padding: 3vh 6vw 5vh;
+        color: var(--surface-white);
+        font-size: clamp(16px, 3.4vh, 44px); /* not the frame's 10vw, sized for a few fitted words */
+        line-height: 1.35;
+        text-shadow: 0 1px 4px var(--bg-dark);
+        background: linear-gradient(transparent, color-mix(in srgb, var(--bg-dark) 75%, transparent) 35%);
+    }
 }
 
+/* Captions given by an embedding page (EmbedBridge._load) are switched off by `_open({captions: false})`. */
+main[sli-captions="off"]>article>figcaption.embed-caption {
+    display: none;
+}
 
 article-map {
     /* as the map widget is hard to be moved in the DOM and yet we need to interact it */

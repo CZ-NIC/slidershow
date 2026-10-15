@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Playback
+* feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
+
 ### Export and sorting
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
 
