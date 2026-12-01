@@ -45,6 +45,8 @@ class Hud {
         /** @type {?{frame: Frame, videos: HTMLVideoElement[]}} What _suspend_videos() paused when the
          * grid covered the presentation, waiting for _resume_videos() to put it back. */
         this._grid_suspended = null
+        /** @type {?boolean} Whether auto-forward ran when the grid opened – closing it resumes only then (toggle_grid). */
+        this._grid_was_moving = null
         this._grid_stuck_check = new Interval(() => this._checkStuckGridFrames(), GRID_STUCK_MS / 4)
         this.$hud_grid_retry = $("#hud-grid-retry").on("click", () => this._retryGridFrames())
         this.$hud_selection = $("#hud-selection")
@@ -346,6 +348,13 @@ class Hud {
         // this.playback.frame is never falsy (it defaults to a dummy Frame with no .index) – check .index
         // to tell whether the frame has actually been entered yet (session restore from the hash).
         const frameReady = this.playback.frame?.index !== undefined
+        if (on) {
+            // Auto-forward must not run behind the grid: goToFrame returns early while the grid is up, so
+            // its timer would silently move the grid cursor one frame and never re-arm. Pause it, and let
+            // closing the grid resume it (goToFrame's `moving` below) – unless it was paused already.
+            this._grid_was_moving = this.playback.moving
+            this.playback.play_pause(false)
+        }
         if (on && frameReady) {
             this._suspend_videos()
             this.display_grid(true)
@@ -356,7 +365,12 @@ class Hud {
                 // allowHidden: the grid's own cursor/click navigation can freely land on a hidden-tag frame
                 // (see Playback.frame_is_navigable) – closing the grid on one should show it, not silently
                 // redirect away just because normal playback would otherwise skip it.
-                this.playback.goToFrame(this.playback.frame.index, false, true, false, true)
+                this.playback.goToFrame(this.playback.frame.index, this._grid_was_moving ?? this.playback.moving, true, false, true)
+            } else if (!on && this._grid_was_moving !== null) {
+                this.playback.moving = this._grid_was_moving // nothing entered yet, so no timer to re-arm – just the flag
+            }
+            if (!on) {
+                this._grid_was_moving = null
             }
             this._resume_videos() // after goToFrame – it decides whether we land on the suspended frame at all
             this._updateGridStatusRow() // outstanding fetches (if any) keep running, just no longer shown

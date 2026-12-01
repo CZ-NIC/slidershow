@@ -45,6 +45,8 @@ const EXPORT_SRC_BYTES = "sli-src-bytes"
  * It may have the first parameter `prefer_blob` in which case you need to revoke the URL manually.
  */
 const READ_SRC = "read-src"
+/** [ms] How long a video that failed to load stays on screen before auto-forward moves past it (Frame.enter). */
+const FAILED_VIDEO_DELAY = 2000
 
 /*
 Private attributes that are not documented in the README because the user should not need them:

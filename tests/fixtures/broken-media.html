@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <script src="../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- Frames 2 and 3 point at files that do not exist (a deleted photo, an unplayable video) –
+         auto-forward must pass over them instead of stalling. -->
+    <main>
+        <section>
+            <article>
+                <h1>Frame one</h1>
+            </article>
+            <article>
+                <img sli-src="deleted-photo.jpg">
+            </article>
+            <article>
+                <video sli-src="deleted-video.mp4"></video>
+            </article>
+            <article>
+                <p>Frame four</p>
+            </article>
+        </section>
+    </main>
+</body>
+
+</html>
