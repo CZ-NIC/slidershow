@@ -491,6 +491,10 @@ class Export {
         // The HUD & co. go first – stripping `style` off a subtree that is about to be deleted is pure
         // work, and on a big grid that subtree dwarfs the presentation itself.
         $contents.find("> #map, > #map-hud, > #map-wrapper, > #hud, > #preblink-prevention, > menu, > .ZebraDialog, > .ZebraDialogBackdrop, > print-root, > print-progress").remove()
+        // The app injected those with whitespace text nodes in between, which outlive the removal and pile
+        // up at the end of <body> – every export → reload → export round trip grew the file by blank lines.
+        // _assemble_document() closes <body> on a fresh newline of its own.
+        Export._trim_trailing_whitespace($contents[0])
         $contents.removeAttr("style")
         $contents.find("*").removeAttr("style")
         await Frame.finalize_frames($contents, this.playback.$articles, compact_file, path, this.menu.display_progress(this.playback.$articles.length))
@@ -513,8 +517,26 @@ class Export {
         let $head = $("<div>" + $("head").prop('outerHTML') + "</div>")
         $head.find("[sli-templated]").remove() // remove all dynamically added libraries
         $head.find("[src^='https://api.mapy.cz'],[href^='https://api.mapy.cz']").remove() // including vendor libraries that does not our honour [sli-templated] attr
+        Export._trim_trailing_whitespace($head[0]) // (same as <body> above; the removed libraries leave theirs)
+        // A blank-line run right after <head> (a file bloated by the earlier exports) collapses to one line
+        // break, keeping the first tag's indentation.
+        const first = $head[0].firstChild
+        if (first?.nodeType === Node.TEXT_NODE) {
+            first.nodeValue = first.nodeValue.replace(/^\s*\n/, "\n")
+        }
 
         return { $contents, $head, inlineStats }
+    }
+
+    /**
+     * Drop the whitespace-only text nodes at the end of `el`.
+     * Done on the DOM copy, not on the serialized string, which may be hundreds of MB (see _assemble_document).
+     * @param {Node} el
+     */
+    static _trim_trailing_whitespace(el) {
+        while (el.lastChild?.nodeType === Node.TEXT_NODE && !el.lastChild.nodeValue.trim()) {
+            el.removeChild(el.lastChild)
+        }
     }
 
     /**
@@ -549,7 +571,8 @@ class Export {
      */
     _assemble_document(html, $head, offline = false) {
         return new Blob([
-            `<!DOCTYPE html><html${offline ? " sli-offline" : ""}><head>\n${$head[0].innerHTML}</head>\n<body>`,
+            // No line break of ours after <head> – the head's own leading whitespace is kept, adding one grew it by a line per export.
+            `<!DOCTYPE html><html${offline ? " sli-offline" : ""}><head>${$head[0].innerHTML}\n</head>\n<body>`,
             html,
             "\n</body>\n</html>",
         ], { type: "text/plain" })
