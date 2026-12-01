@@ -3,6 +3,7 @@
 ## Unreleased
 
 * fix: opening the grid during auto-forward silently moved one frame on behind it and then stalled, and closing the grid stopped auto-forward for good – the grid now pauses it and closing the grid resumes it (a presentation paused beforehand stays paused)
+* fix: auto-forward stalled forever on a video that cannot be played (deleted file, unsupported codec) – it is passed over after a 2 s pause now, long enough to see the "Unsupported or unreadable file" notice
 * feat: `sli-transition="move|fade|none"` – how the next frame comes in: the camera flight (default), a crossfade (View Transitions, independent of the layout; the HUD does not fade, the new photo and its backdrop are awaited first) or an instant jump; inherited, the target frame decides; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades for 1.2 s by default; `transition=` and `transition-duration=` in the URL hash. The broken old `fade` and the dead `scroll-down` (now `none`) are gone; a step arriving while a transition still runs (a held arrow key) is instant
 * feat: `sli-spread-frames` accepts `row` (a horizontal strip) and `column` (a vertical one, swiped up/down); touch devices keep `column` and show any other layout as a row, as before
 * enh: the blurred backdrop of a photo from another origin is painted cheaply too when its server allows CORS (fetched once more, skipped in the data saver); otherwise it stays a live CSS blur

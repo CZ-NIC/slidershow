@@ -1151,7 +1151,15 @@ class Frame {
         if (!this._entered) {
             // Video frame
             if ($actor.prop("tagName") === "VIDEO") {
-                this.video_finished = new Promise(r => this.video_enter(r, /** @type {JQuery<HTMLVideoElement>} */ ($actor)))
+                const video = /** @type {HTMLVideoElement} */ ($actor[0])
+                this.video_finished = new Promise(r => {
+                    this.video_enter(r, /** @type {JQuery<HTMLVideoElement>} */ ($actor))
+                    // A video that cannot load (deleted file, unsupported codec) never ends, so auto-forward
+                    // used to stall on it for good. Count it as finished after a short pause instead – long
+                    // enough for the "Unsupported or unreadable file" notice to be seen.
+                    // (`loaded` settles only after every sli-fallback has been tried, unlike a bare "error" event.)
+                    this.loaded.then(() => (this.load_failed || video.error) && setTimeout(r, FAILED_VIDEO_DELAY))
+                })
             }
 
             // Editing
