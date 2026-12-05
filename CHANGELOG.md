@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* fix: sorting a section by date put every photo dated from its file (a phone's converted photo, a video) before every EXIF-dated one of the same hour – the file time is now written as `2019-06-01T12:30:00` like the EXIF one, and a presentation exported with the older `12-30-00` sorts right too
+* fix: grouping by day/month/hour used UTC, so a photo taken shortly after midnight landed in the previous day – the photo's own (local) time decides now
 * fix: opening the grid during auto-forward silently moved one frame on behind it and then stalled, and closing the grid stopped auto-forward for good – the grid now pauses it and closing the grid resumes it (a presentation paused beforehand stays paused)
 * fix: auto-forward stalled forever on a video that cannot be played (deleted file, unsupported codec) – it is passed over after a 2 s pause now, long enough to see the "Unsupported or unreadable file" notice
 * fix: every export of an exported presentation grew the file by blank lines (one after `<head>`, several before `</body>`, left behind by the app's own HUD/menu) – re-exporting is byte-stable now, and a file bloated by the earlier versions gets cleaned up on its next export

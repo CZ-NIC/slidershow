@@ -582,19 +582,21 @@ class SectionController {
  * @returns {string} Group key for the given granularity
  */
     _toGroupKey(dateStr, granularity) {
-        // `formatDateMs()` writes a file's lastModified as "2019-06-01T12-30-00" (hyphens in the time
-        // part, not colons) – V8 rejects that outright, so every EXIF-less photo used to group as
-        // "unknown-days". Normalize it back to an ISO time before parsing.
-        const date = new Date(typeof dateStr === "string"
-            ? dateStr.replace(/T(\d{2})-(\d{2})-(\d{2})/, "T$1:$2:$3")
-            : dateStr)
+        // An older export may carry the legacy "2019-06-01T12-30-00" (see normalizeDatetime()).
+        const date = new Date(typeof dateStr === "string" ? normalizeDatetime(dateStr) : dateStr)
         if (isNaN(date.getTime())) return `unknown-${granularity}`
 
+        // `sli-datetime` is a naive local time (EXIF has no zone; a lastModified is formatted in local
+        // time too), which `new Date()` parses as local – so read it back in local time. The UTC of
+        // toISOString() put a photo taken shortly after midnight into the previous day.
+        const pad = (/** @type {number} */ n) => String(n).padStart(2, "0")
+        const month = `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
+        const day = `${month}-${pad(date.getDate())}`
         switch (granularity) {
-            case "hours": return date.toISOString().slice(0, 13)          // "2024-03-15T14"
-            case "days": return date.toISOString().slice(0, 10)          // "2024-03-15"
+            case "hours": return `${day}T${pad(date.getHours())}`        // "2024-03-15T14"
+            case "days": return day                                       // "2024-03-15"
             case "weeks": return this._toWeekFormat(date)                 // "2024-week11"
-            case "months": return date.toISOString().slice(0, 7)           // "2024-03"
+            case "months": return month                                   // "2024-03"
             case "years": return String(date.getFullYear())               // "2024"
         }
     }

@@ -3,6 +3,23 @@
  */
 class GridController {
     /**
+     * Chronological comparator of two frames by their `sli-datetime`. A frame without one goes last
+     * either way; a tie keeps the current order.
+     * @param {Frame} frame1
+     * @param {Frame} frame2
+     * @param {boolean} descending newest first
+     * @returns {number}
+     */
+    static compareDatetime(frame1, frame2, descending = false) {
+        const key = (/** @type {Frame} */ frame) => frame.$actor?.length ? normalizeDatetime(prop("datetime", frame.$actor)) : ""
+        const [a, b] = [key(frame1), key(frame2)]
+        if (!a || !b) {
+            return (a ? 0 : 1) - (b ? 0 : 1)
+        }
+        return (a < b ? -1 : a > b ? 1 : 0) * (descending ? -1 : 1)
+    }
+
+    /**
      * @param {Playback} playback
      * @param {Hud} hud
      * @param {JQuery<HTMLElement>} $container hud.$hud_grid
@@ -480,10 +497,10 @@ class GridController {
                 order((frame1, frame2) => frame1.get_filename().localeCompare(frame2.get_filename()))
                 break
             case "date-desc":
-                order((frame1, frame2) => (frame1.$actor ? prop("datetime", frame1.$actor) : undefined) < (frame2.$actor ? prop("datetime", frame2.$actor) : undefined) ? 1 : -1)
+                order((frame1, frame2) => GridController.compareDatetime(frame1, frame2, true))
                 break
             case "date-asc":
-                order((frame1, frame2) => (frame2.$actor ? prop("datetime", frame2.$actor) : undefined) < (frame1.$actor ? prop("datetime", frame1.$actor) : undefined) ? 1 : -1)
+                order((frame1, frame2) => GridController.compareDatetime(frame1, frame2))
                 break
             case "new-frame":
                 pl.section_controller.insertNewFrame(rightPlace())

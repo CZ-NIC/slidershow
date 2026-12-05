@@ -158,3 +158,56 @@ test("a date corrected by the EXIF is what decides whether the batch is regroupe
 
     expect(stale).toEqual({ before: false, after: true })
 })
+
+test.describe("dates are naive local times", () => {
+    // the bugs below only show where local time differs from UTC
+    test.use({ timezoneId: "Europe/Prague" })
+
+    test("a photo taken just after midnight is grouped into its own day, not the previous one in UTC", async ({ page }) => {
+        await page.goto(fixture("empty"))
+        await page.waitForFunction(() => window.playback) // the CDN vendors may still be loading
+        await importFiles(page, "days", [
+            { name: "late.jpg", modified: "2019-06-01T23:30:00+02:00" },
+            { name: "after-midnight.jpg", modified: "2019-06-02T00:30:00+02:00" },
+        ])
+
+        expect(await sections(page)).toEqual([
+            { name: "2019-06-01", title: "2019-06-01", frames: 1 },
+            { name: "2019-06-02", title: "2019-06-02", frames: 1 },
+        ])
+        // the file time is written in the very shape an EXIF DateTimeOriginal gets
+        expect(await page.evaluate(() => $("main article img").first().attr("sli-datetime"))).toBe("2019-06-01T23:30:00")
+    })
+
+    test("sorting by date interleaves EXIF times and file times, even the legacy hyphenated ones", async ({ page }) => {
+        await page.goto(fixture("empty"))
+        await page.waitForFunction(() => window.playback) // the CDN vendors may still be loading
+        await importFiles(page, "", [
+            { name: "exif-1340.jpg" }, { name: "file-1341.jpg" }, { name: "none.jpg" },
+            { name: "exif-1342.jpg" }, { name: "legacy-1339.jpg" },
+        ])
+        const order = await page.evaluate(() => {
+            const times = {
+                "exif-1340.jpg": "2026-11-06T13:40:11", // from EXIF
+                "file-1341.jpg": "2026-11-06T13:41:05", // from lastModified
+                "exif-1342.jpg": "2026-11-06T13:42:00",
+                "legacy-1339.jpg": "2026-11-06T13-39-23", // lastModified as exported by older versions
+            }
+            const $imgs = $("main article img")
+            $imgs.each((_, img) => {
+                const time = times[String($(img).attr("sli-src")).split("/").pop()]
+                time ? $(img).attr("sli-datetime", time) : $(img).removeAttr("sli-datetime")
+            })
+            prop_invalidate()
+            const names = () => $("main article img").toArray().map(img => String($(img).attr("sli-src")).split("/").pop())
+            const $section = $("main > section").first()
+            playback.hud.grid.sectionMenuAction($section.length ? $section : $("main"), "date-asc")
+            const asc = names()
+            playback.hud.grid.sectionMenuAction($section.length ? $section : $("main"), "date-desc")
+            return { asc, desc: names() }
+        })
+
+        expect(order.asc).toEqual(["legacy-1339.jpg", "exif-1340.jpg", "file-1341.jpg", "exif-1342.jpg", "none.jpg"])
+        expect(order.desc).toEqual(["exif-1342.jpg", "file-1341.jpg", "exif-1340.jpg", "legacy-1339.jpg", "none.jpg"])
+    })
+})
