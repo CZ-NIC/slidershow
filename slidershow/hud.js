@@ -728,7 +728,7 @@ class Hud {
                     // cycle costs nothing – no re-render of hundreds of previews. A text frame has no file
                     // name to show, so it falls back to its own heading, then to its frame number.
                     const $actor = frame.$actor
-                    const datetime = $actor.length ? String(prop("datetime", $actor) || "") : ""
+                    const datetime = $actor.length ? normalizeDatetime(prop("datetime", $actor)) : ""
                     $thumbnail.append($("<span/>", { class: "tile-label" })
                         .append($("<b/>", {
                             text: frame.get_filename()
@@ -1057,7 +1057,7 @@ class Hud {
 
         this.$hud_filename.html(frame.get_filename($actor) || "?")
         this.$hud_device.text($actor.attr("sli-device") || "")
-        this.$hud_datetime.text(prop("datetime", $actor) || "")
+        this.$hud_datetime.text(normalizeDatetime(prop("datetime", $actor)))
         // display the map button only if map was previously blocked by user
         this.$hud_gps.html($actor.attr("sli-gps") ? "🗺" : "")
         this.tag(frame)

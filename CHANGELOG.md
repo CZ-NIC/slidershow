@@ -10,6 +10,7 @@
 * fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
 
 ### Export and sorting
+* fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: every export of an exported presentation grew the file by blank lines and now and then by another viewport meta tag – re-exporting is byte-stable now and bloated files get cleaned up
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
 

@@ -187,7 +187,9 @@ function arraysEqual(a, b) {
 }
 
 /**
- * Format date
+ * Format a timestamp (ex. a File's lastModified) as a naive local datetime "2019-06-01T12:30:00" – the very
+ * shape an EXIF DateTimeOriginal is turned into, so `sli-datetime` values from both sources compare as text.
+ * @param {number} ms
  * @returns {string|null}
  */
 function formatDateMs(ms) {
@@ -199,9 +201,20 @@ function formatDateMs(ms) {
     return date.getFullYear() + '-' +
         ('0' + (date.getMonth() + 1)).slice(-2) + '-' +
         ('0' + date.getDate()).slice(-2) + 'T' +
-        ('0' + date.getHours()).slice(-2) + '-' +
-        ('0' + date.getMinutes()).slice(-2) + '-' +
+        ('0' + date.getHours()).slice(-2) + ':' +
+        ('0' + date.getMinutes()).slice(-2) + ':' +
         ('0' + date.getSeconds()).slice(-2);
+}
+
+/**
+ * An `sli-datetime` as "2019-06-01T12:30:00". Presentations exported before `formatDateMs()` switched to
+ * colons carry lastModified-derived values with hyphens in the time ("2019-06-01T12-30-00"); compared as
+ * text, those sorted before every EXIF time of the same hour, and `new Date()` rejects them outright.
+ * @param {*} value
+ * @returns {string} "" when there is no datetime
+ */
+function normalizeDatetime(value) {
+    return String(value ?? "").replace(/T(\d{2})-(\d{2})-(\d{2})/, "T$1:$2:$3")
 }
 
 /**
