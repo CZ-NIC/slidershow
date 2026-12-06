@@ -138,6 +138,31 @@ test.describe("the overlays close one per press before the grid", () => {
         expect(await gridVisible(page)).toBe(true)
     })
 
+    test("Enter on a form control in the properties panel stays there, the grid does not open", async ({ page }) => {
+        await start(page, "props")
+        await page.evaluate(() => playback.hud._help = []) // no docs fetch to re-render the panel later
+        await page.keyboard.press("Alt+p")
+        const duration = page.locator('#hud-properties [data-property="duration"][data-el-tag="ARTICLE"] input').first()
+        await expect(duration).toBeVisible() // rendered
+        // the panel has no checkbox/radio row of its own (the point editors do), so lend it one of each
+        await page.evaluate(() => $("#hud-properties").append(
+            "<input type=checkbox id=t-checkbox><input type=radio id=t-radio name=t-radio>"))
+        const controls = [
+            duration,
+            page.locator("#hud-properties select").first(),
+            page.locator("#t-checkbox"),
+            page.locator("#t-radio"),
+        ]
+        for (const control of controls) {
+            await control.focus()
+            await page.keyboard.press("Enter")
+            expect(await gridVisible(page), await control.evaluate(el => el.outerHTML)).toBe(false)
+        }
+        await page.evaluate(() => document.activeElement.blur())
+        await page.keyboard.press("Enter") // outside the panel, Enter opens the grid as ever
+        await gridReady(page)
+    })
+
     test("an edited text is left first", async ({ page }) => {
         await start(page, "editing")
         await page.keyboard.press("Alt+e")

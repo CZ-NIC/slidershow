@@ -995,6 +995,8 @@ class Operation {
         return this._dispatch([
             // the splash screen: the browser's own (the focused Start button)
             [() => pl.menu.$menu.is(":visible"), () => false],
+            // a form control of the properties panel (a checkbox, a select, a field…): its own Enter
+            [() => $(document.activeElement).is("#hud-properties :input:not(button)"), () => false],
             // The cursor pinned on a ribbon (pasteTarget – an empty/collapsed section with no frame to land
             // on, see GridController._currentSection) has no frame to enter: toggle the section's collapse.
             [() => hud.grid_visible && hud.grid.pasteTarget, () => hud.grid.toggleCurrentSectionCollapse()],
