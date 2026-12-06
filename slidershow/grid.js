@@ -254,7 +254,8 @@ class GridController {
         return $ref.closest("section")
     }
 
-    /** Collapse/expand the section the keyboard cursor is currently at (<kbd>Alt+O</kbd>). */
+    /** Collapse/expand the section the keyboard cursor is currently at (<kbd>Alt+O</kbd>). Collapsing the
+     * section of the cursor frame pins its ribbon, so that the cursor does not stay on a hidden frame. */
     toggleCurrentSectionCollapse() {
         const $section = this._currentSection()
         if (!$section.length) {
@@ -262,6 +263,10 @@ class GridController {
             return
         }
         this.toggleSectionCollapse($section[0])
+        if (!this.pasteTarget && this.collapsedSections.has($section[0])) {
+            this.pasteTarget = $section
+            this._syncSelectionClass()
+        }
     }
 
     /** Collapse/expand the section the keyboard cursor is currently at AND every subsection nested under
@@ -1107,10 +1112,10 @@ class GridController {
      * inline text input on click – <kbd>Enter</kbd>/blur commits via `onCommit`, <kbd>Escape</kbd> or an
      * unchanged value discards. Stops the click from bubbling to the delegated "section-controller"
      * click handler (Hud.init_grid), which would otherwise also pin/unpin this ribbon as the paste
-     * target. Hotkeys are suspended for the duration (`Operation.suspendHotkeys()`, the same mechanism
-     * a Zebra_Dialog uses) – WebHotkeys only special-cases single printable characters while a text
-     * input is focused, so without this, <kbd>Escape</kbd>/digit keys typed into the name would still
-     * fire the grid's own "clear selection"/tagging hotkeys instead of just editing the text. `onCommit`
+     * target. Hotkeys are suspended for the duration (`Operation.suspendHotkeys()`) – the input lives in
+     * no modal and WebHotkeys lets the non-typing keys through a text input, so without this, Ctrl+C/V
+     * and the like typed into the name would still fire the grid's own hotkeys instead of editing the
+     * text. (Escape would not: its handler below calls preventDefault, which keeps the fallback away.) `onCommit`
      * goes through `Changes.undoable` (see `Playback.set_presentation_name()` /
      * `SectionController.renameSection()`), whose `do_always` calls `pl.reset()` – that rebuilds the
      * whole grid, so a successful commit needs no manual DOM patch here; only the discard path does.
@@ -1414,6 +1419,26 @@ class GridController {
         } else {
             this.clearSelection()
         }
+    }
+
+    /**
+     * Escape in the grid: drop one layer per press – the clipboard, then the selection, then the pinned
+     * ribbon (pasteTarget).
+     * @returns {boolean} Whether there was anything to drop.
+     */
+    clearOneLayer() {
+        if (this.clipboard) {
+            this.clipboard = null
+        } else if (this.hasSelection()) {
+            this.selection.clear()
+            this.anchor = null
+        } else if (this.pasteTarget) {
+            this.pasteTarget = null
+        } else {
+            return false
+        }
+        this._syncSelectionClass()
+        return true
     }
 
     /** Select every filter-visible frame (Ctrl+A). */

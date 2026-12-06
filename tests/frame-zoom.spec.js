@@ -1,5 +1,5 @@
 // FrameZoom.moveTo – the one way the media is moved (the user's zoom, step-points, the panorama).
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/points.html")

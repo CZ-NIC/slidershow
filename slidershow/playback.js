@@ -295,6 +295,11 @@ class Playback {
         this.operation.general.enable()
         this.operation.playthrough.enable()
         this.operation.switches.enable()
+        this.operation.properties.enable()
+        // what stop() took away; the Media group follows the frame entered (Frame), the hash below may
+        // switch the modes on itself
+        this.operation.editing.toggle(this.editing_mode)
+        this.operation.tagging.toggle(this.tagging_mode)
         // Before restore(), so an explicit `save-data` in the hash gets the last word over what the
         // browser reports about the connection.
         this.dataSaver.listen()
@@ -302,15 +307,27 @@ class Playback {
     }
 
     stop() {
+        // before leaving the frame – closing the grid enters the frame under its cursor
+        if (this.hud.grid_visible) {
+            this.hud.toggle_grid()
+        }
+        // An edited element blurred later (by hiding it) would enable the groups back (Frame.make_editable).
+        if ($main[0].contains(document.activeElement)) {
+            /** @type {HTMLElement} */ (document.activeElement).blur()
+        }
         this.frame.leave()
         this.frame.left()
         this.doNotWaitAndGo()
         this.$articles.hide()
         $hud.hide(0)
         this.hud_map.hide()
-        this.operation.general.disable()
-        this.operation.playthrough.disable()
-        this.operation.switches.disable()
+        // The splash screen keeps the Global group only (F1, Ctrl+S, …; its Escape does nothing there).
+        // Whatever else stayed enabled would act on the hidden presentation – Delete removing a frame
+        // unseen, the grid's Enter swallowing the one meant for the Start button.
+        const op = this.operation
+        for (const group of [op.general, op.playthrough, op.switches, op.grid, op.editing, op.tagging, op.media, op.properties]) {
+            group.disable()
+        }
     }
     destroy() {
         this.map.destroy()

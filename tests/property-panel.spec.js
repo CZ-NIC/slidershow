@@ -1,7 +1,7 @@
 // The properties panel (Alt+P): its rows write `sli-*` attributes on the actor or any of its ancestors,
 // undoably, and survive the per-frame rebuild. Written against the behaviour, not the implementation –
 // rows are addressed by `[data-property][data-el-tag]`, which is the panel's public contract.
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const PROPS = "file://" + path.resolve(__dirname, "fixtures/props.html")

@@ -1,6 +1,6 @@
 // sli-panorama: a photo much wider (or taller) than the screen is shown filling the screen and panned along,
 // then zoomed out to the whole of it. Runs on FrameZoom (the step-points engine), see Frame.panorama_compute().
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/panorama.html")

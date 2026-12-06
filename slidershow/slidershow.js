@@ -63,7 +63,7 @@ loadjQuery(() => {
         },
         { src: "https://cdn.jsdelivr.net/npm/js-circle-progress@0.2.4/dist/jquery.circle-progress.min.js" },
         { src: "https://code.jquery.com/ui/1.13.1/jquery-ui.min.js" },
-        { src: "https://cdn.jsdelivr.net/npm/webhotkeys@1.1.0/dist/WebHotkeys.min.js" },
+        { src: "https://cdn.jsdelivr.net/npm/webhotkeys@2.0.0/dist/WebHotkeys.min.js" },
         { src: "https://cdn.jsdelivr.net/npm/exif-js" },
         { src: "https://cdn.jsdelivr.net/npm/showdown@2.1.0/dist/showdown.min.js" },
         MAP_ENABLE ? { src: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" } : null,
@@ -126,6 +126,10 @@ loadjQuery(() => {
                 // The HUD menu fades out during the presentation, yet its buttons are mere affordances
                 // of the hotkeys – without this, every shortcut having a button would die with it.
                 inHidden: true,
+                // While a Zebra_Dialog modal is shown, no hotkey fires and Escape/Enter go to the dialog.
+                // The backdrop, not .ZebraDialog: the hud.info() toasts are .ZebraDialog too (without
+                // a backdrop) and must not silence the hotkeys.
+                modal: "dialog:modal, [aria-modal=true], .ZebraDialogBackdrop",
             })
         }
         load_launch()

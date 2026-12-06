@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 // Two <img sli-src> frames, the first one with a sli-thumb – see the fixture's own comment.

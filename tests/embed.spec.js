@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 // `embed-host.html` iframes empty.html?embed – `?embed` starts EmbedBridge instead of the splash screen
@@ -263,7 +263,7 @@ test("embed: photo with no caption shows nothing", async ({ page }) => {
     await expect(frame.locator("article > figcaption")).toHaveCount(0)
 })
 
-test("embed: Alt+m (show splashscreen) is a no-op", async ({ page }) => {
+test("embed: Alt+Shift+m (show splashscreen) is a no-op", async ({ page }) => {
     await gotoHost(page)
     const frame = page.frame({ url: IFRAME })
     await waitForEvent(page, "ready")
@@ -272,7 +272,7 @@ test("embed: Alt+m (show splashscreen) is a no-op", async ({ page }) => {
     await post(page, "_open", {})
     await waitForEvent(page, "opened")
 
-    await frame.locator("body").press("Alt+m")
+    await frame.locator("body").press("Alt+Shift+m")
     await expect(frame.locator("menu")).toBeHidden()
     await expect.poll(() => frame.evaluate(() => playback.frame?.index)).toBe(0)
 })

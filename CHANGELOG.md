@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Keys (Escape/Enter, phase 1)
+* enh: WebHotkeys 2.0.0 – Escape in a text field goes to the field first, Enter/Space on a focused button press it, a dialog keeps its own keys
+* fix: "Show splashscreen" moved from <kbd>Alt+M</kbd> to <kbd>Alt+Shift+M</kbd> – on a frame without a video, the mute key ended the presentation; "Rename presentation…" moved from <kbd>Alt+N</kbd> (taken by "Insert new frame" in editing mode) to <kbd>F2</kbd>
+* fix: the splash screen let the hidden presentation's keys through – <kbd>Delete</kbd> removed a frame unseen, <kbd>Enter</kbd> went to the grid left open instead of the Start button, <kbd>Escape</kbd> opened the playback menu over the splash; leaving the presentation closes the grid now
+* fix: <kbd>Escape</kbd> closing a dialog (Go to frame, Rename, F1, Set auto-forward, the grid help…) also toggled the menu or dropped the grid's selection behind it, and <kbd>Enter</kbd> in a dialog over the grid closed the grid; the auto-closing notices still leave the keys alone
+* fix: hotkeys came back while a nested dialog was still open
+* fix: after a mouse click on a HUD menu button, <kbd>Enter</kbd> pressed the button again (in the grid instead of entering the frame) – the buttons take no focus from a click now, so an edited text keeps its cursor too; a button reached by <kbd>Tab</kbd> is pressed by <kbd>Enter</kbd> as before
+* fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again (it put a `<div><br></div>` in the item, exported as such), in a heading or a paragraph it ends the editing (<kbd>Shift+Enter</kbd> breaks the line); <kbd>Delete</kbd> on an emptied element and <kbd>Shift+Delete</kbd> on any edited one remove it again. The "Insert new &lt;li&gt;" menu button is gone
+* fix: <kbd>Escape</kbd> in the command palette closes it at once (a key typed during its fade no longer lands in it); in the grid, the first Escape closes the palette, the next one drops the selection
+* fix: <kbd>Escape</kbd> in the property filter clears it again (only an Escape in the empty filter toggles the menu)
+* fix: grid – <kbd>Escape</kbd> drops the pinned section too (clipboard, selection, pin, one per press); <kbd>Alt+O</kbd> collapsing the cursor's own section pins its ribbon instead of leaving the cursor on a hidden frame
+
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – tokens `auto|always|none`, a threshold relative to the screen's proportion (default `1.6`: a 2.17:1 phone photo no longer pans, a real panorama does), a direction `right|left|down|up` (tall photos pan too) and a duration like `8s`; inherited token by token. The panorama now runs on the step-points engine: Space or a click skips it without leaving the frame or pausing the playback, step-points on the image win over it, and *→ step-points* in the properties panel turns it into editable points
 * feat: the properties panel lists every property, including the ones with their own shortcut (shown as a clickable badge, kept in sync when the shortcut is used): backdrop, tags, loop-presentation, hidden-tag mode, step-li/step-class/step-shown and more; enum and yes/no properties are drop-downs, a value set on the element is outlined and has a × to remove it
 * enh: properties panel keyboard – Alt+P focuses the filter, ↓/Enter go to the first field, ↑/↓ (Ctrl+↑/↓ from a list) move between fields, Alt+PageUp/PageDown switch levels; Space/Enter act on the focused button or heading instead of moving the presentation on

@@ -453,7 +453,6 @@ class Export {
             source: { inline: $body },
             title: "Export",
             auto_focus_button: 1, // focus "Export" (index 1), not "Cancel" (index 0, Zebra_Dialog's default)
-            onClose: op.suspendHotkeys(), // otherwise the Grid's own "Enter" hotkey fires instead of the dialog's
             buttons: ["Cancel", {
                 caption: "Export",
                 default_confirmation: true,

@@ -34,6 +34,9 @@ class Operation {
             return [hotkey, hint,
                 $("<button/>", { "title": hint, "data-hotkey": hotkey, "html": symbol, "data-role": role })
                     .on("click", fn)
+                    // A toolbar: a mouse click does not take the focus (an edited text keeps its cursor),
+                    // so the next Enter does not press the button again. Tab + Enter/Space still work.
+                    .on("mousedown", e => e.preventDefault())
                     .appendTo($group)[0]
             ]
         }
@@ -42,7 +45,7 @@ class Operation {
     /**
      *
      * @typedef {[hotkey: string|string[], symbol: string, hint: string, fn: (...args: any[]) => any, role?: string|null]} Button
-     * @typedef {[hotkey: string|string[], hint: string, fn: Function]} Shortcut
+     * @typedef {[hotkey: string|string[], hint: string, fn: Function, options?: {scope?: string, inInput?: boolean}]} Shortcut
      * @typedef {[hint: string, fn: Function, isEnabled: Function, group_name: string]} MenuCommand
      *
      * Register a shortcut in the command palette, as hotkeys, and possibly as a GUI button
@@ -59,9 +62,9 @@ class Operation {
         } else {
             // separate shortcuts with multiple hotkeys into two shortcuts
             shortcuts = shortcuts.flatMap(shortcut => {
-                const [hotkey, hint, fn] = shortcut
+                const [hotkey, ...rest] = shortcut
                 if (Array.isArray(hotkey)) {
-                    return hotkey.map(hk => /** @type {Shortcut} */ ([hk, hint, fn]))
+                    return hotkey.map(hk => /** @type {Shortcut} */ ([hk, ...rest]))
                 }
                 return [shortcut]
             })
@@ -143,20 +146,16 @@ class Operation {
     }
 
     /**
-     * Suspend every hotkey group while a Zebra_Dialog with its own inputs/checkboxes is open.
-     * WebHotkeys deliberately lets single-char keys (Space, digits, letters…) through when a checkbox
-     * is focused (it only special-cases text inputs/contenteditable) – without this, Space would toggle
-     * "Next frame" instead of the checkbox, and non-text hotkeys like Alt+combos fire even while typing
-     * in a text field. Pass the returned resume() as the dialog's `onClose` (fires on every close path –
-     * Ok, Cancel, the × button, Escape).
+     * Silence every hotkey until the returned release() is called – for an input living outside of any
+     * modal (the inline section rename in the grid), where WebHotkeys would still let Ctrl+C/V, digits
+     * and the other non-typing keys through. A Zebra_Dialog modal needs nothing of this: the `modal`
+     * option (slidershow.js) keeps the hotkeys away from it while its backdrop is shown.
+     * Nests (the hotkeys come back with the last release) and keeps the groups' enabled state and order;
+     * calling release() twice does nothing.
      * @returns {function(): void}
      */
     suspendHotkeys() {
-        const groups = [this.global_shortcuts, this.switches, this.playthrough, this.general,
-            this.tagging, this.editing, this.media, this.properties, this.grid]
-        const wasEnabled = groups.map(g => g.some(h => h.enabled))
-        groups.forEach(g => g.disable())
-        return () => groups.forEach((g, i) => wasEnabled[i] && g.enable())
+        return wh.suspend()
     }
 
     /**
@@ -273,7 +272,6 @@ class Operation {
             source: { inline: $list },
             type: "question",
             title: "Filter by tag",
-            onClose: this.suspendHotkeys(),
             buttons: [
                 { caption: "Clear filter", callback: () => pl.set_tag_filter([]) },
                 "Cancel",
@@ -370,7 +368,6 @@ class Operation {
             source: { inline: $list },
             type: "question",
             title: "Name tags",
-            onClose: this.suspendHotkeys(),
             buttons: ["Cancel", {
                 caption: "Ok",
                 default_confirmation: true,
@@ -401,7 +398,55 @@ class Operation {
     editingInit() {
         const pl = this.playback
         const cc = pl.changes
-        return this._group("Editing", null, [
+        // The element being edited (Frame.make_editable). Its keys are typing for WebHotkeys, so these
+        // shortcuts need inInput – and the scope keeps them there, away from the other fields.
+        const editedOnly = { scope: EDITABLE_ELEMENTS.split(",").map(tag => `main ${tag}[contenteditable=true]`).join(","), inInput: true }
+        /** Remove the element being edited, undoably; the next sibling takes over the editing. @param {JQuery} $el */
+        const removeElement = $el => {
+            $el.next().focus()
+            const $parent = $el.parent()
+            const originalIndex = $el.index()
+
+            cc.undoable("Deleted item " + $el.text().substring(0, 10),
+                () => $el.hide(cc.HIDE_DURATION, () => $el.detach()),
+                () => {
+                    pl.goToArticle($parent.closest(FRAME_SELECTOR))
+                    pl.promise.then(() => {
+                        const $position = $parent.children().eq(originalIndex)
+                        const $inserted = $position.length ? $el.insertBefore($position) : $el.appendTo($parent)
+                        $inserted.show(cc.HIDE_DURATION).focus()
+                    })
+                })
+        }
+        const removeFocused = () => {
+            const $el = pl.getFocused()
+            $el ? removeElement($el) : pl.shake()
+        }
+        return this._group("Editing", [
+            // Enter in a list item adds the next one; in a heading or a paragraph it ends the editing
+            // instead of the browser's own <div><br></div> (Shift+Enter, untouched, breaks the line).
+            ["Enter", "Insert new list item / stop editing", () => {
+                const $el = pl.getFocused()
+                if ($el?.is("li")) {
+                    const $new = $("<li/>").attr("contenteditable", "true")
+                    cc.undoable("Inserted new &lt;li&gt;",
+                        () => $new.insertAfter($el).focus(),
+                        () => $new.detach() && $el.focus()
+                    )
+                } else {
+                    $el?.blur()
+                }
+            }, editedOnly],
+            // Delete within a text deletes a character, as usual; only an emptied element goes away.
+            ["Delete", "Remove the element being edited if empty", () => {
+                const $el = pl.getFocused()
+                if ($el?.text().trim() !== "") {
+                    return false
+                }
+                removeElement($el)
+            }, editedOnly],
+            ["Shift+Delete", "Remove the element being edited", removeFocused, editedOnly],
+        ], [
             ["Alt+d", "🐐🐐", "Duplicate frame", () => {
                 const f = pl.frame
                 f.leave() // assure the frame is fully unloaded so that we do not inherit ex: common wzoom object
@@ -422,46 +467,13 @@ class Operation {
                     })
             }],
             ["Alt+n", "➕", "Insert new frame", () => pl.section_controller.insertNewFrame()],
-            ["Enter", "📑", "Insert new &lt;li&gt;", () => {
-                const $el = pl.getFocused()
-                if ($el) {
-                    if (!$el.attr("contenteditable")) {
-                        return false
-                    }
-                    const $new = $("<li/>").attr("contenteditable", "true")
-                    cc.undoable("Inserted new &lt;li&gt;",
-                        () => $new.insertAfter($el).focus(),
-                        () => $new.detach() && $el.focus()
-                    )
-                } else {
-                    return false
-                }
-            }],
-            ["Shift+Delete", "❌", "Remove element even if not empty", () => {
-                const $el = pl.getFocused()
-                if ($el) {
-                    $el.next().focus()
-                    const $parent = $el.parent()
-                    const originalIndex = $el.index()
-
-                    cc.undoable("Deleted item " + $el.text().substring(0, 10),
-                        () => $el.hide(cc.HIDE_DURATION, () => $el.detach()),
-                        () => {
-                            pl.goToArticle($parent.closest(FRAME_SELECTOR))
-                            pl.promise.then(() => {
-                                const $position = $parent.children().eq(originalIndex)
-                                const $inserted = $position.length ? $el.insertBefore($position) : $el.appendTo($parent)
-                                $inserted.show(cc.HIDE_DURATION).focus()
-                            })
-                        })
-                } else {
-                    pl.shake()
-                }
-            }],
+            // The buttons: clicked (the focus stays in the edited element, see _button) or keyed outside
+            // of any edited element, where Delete removes the frame.
+            ["Shift+Delete", "❌", "Remove element even if not empty", removeFocused],
             ["Delete", "❎", "Remove element", () => {
                 const $el = pl.getFocused()
                 if ($el?.text().trim() === "") {
-                    wh.simulate("Shift+Delete")
+                    removeElement($el)
                 } else if (!$el) { // Removing frame
                     pl.frame.delete()
                 }
@@ -502,7 +514,6 @@ class Operation {
             source: { inline: $list },
             type: "question",
             title: "Presenter's notes",
-            onClose: this.suspendHotkeys(),
             buttons: ["Cancel", {
                 caption: "Ok",
                 default_confirmation: true,
@@ -706,15 +717,16 @@ class Operation {
         const pl = this.playback
         // Unlike the other groups below, this one is NOT gated to "panel open" (or any other mode) –
         // every one of these shortcuts opens the panel itself on demand, so they must stay reachable
-        // however that panel currently sits.
-        return this._group("Properties", null,
+        // however that panel currently sits. Only the splash screen turns it off (Playback.start/stop).
+        const group = this._group("Properties", null,
             [
                 ["Alt+s", "📸", "Add step point", () => this.addPoint("step-points")],
                 ["Alt+v", "🎬", "Add video point…", () => this.addPoint("video-points", true)],
                 ["Shift+Alt+v", "🎬", "Add video point (no dialog)", () => this.addPoint("video-points")],
                 ["Alt+,", "⏱", "Mark video trim start", () => setTrim("start")],
                 ["Alt+.", "⏱", "Mark video trim end", () => setTrim("stop")],
-            ])
+            ]).disable()
+        return group
 
         function setTrim(which) {
             const frame = pl.frame
@@ -763,9 +775,9 @@ class Operation {
             // toggle that section's collapse state instead of falling through to toggle_grid(), which
             // would otherwise just leave the grid on whatever frame was current before the cursor moved.
             ["Enter", "Enter the frame (hides the grid), or toggle collapse when the cursor is on a section", () => g().pasteTarget ? g().toggleCurrentSectionCollapse() : pl.hud.toggle_grid()],
-            // Escape drops the clipboard/selection first (only then, on a second press, closes the embed
-            // or toggles the menu – see the Global group's own Escape for why)
-            ["Escape", "Clear selection / menu", () => g().hasSelection() || g().clipboard ? g().clearClipboardOrSelection() : (embed_bridge ? embed_bridge.close() : pl.hud.toggleMenu())],
+            // Escape drops the clipboard, the selection, the pinned ribbon, one per press (only then
+            // closes the embed or toggles the menu – see the Global group's own Escape for why)
+            ["Escape", "Clear selection / menu", () => g().clearOneLayer() || (embed_bridge ? embed_bridge.close() : pl.hud.toggleMenu())],
 
             // Ctrl+Arrow – move the whole selection (or the cursor frame alone) as one block
             ["Ctrl+ArrowUp", "Move selection up", () => g().moveSelection("up")],
@@ -885,16 +897,19 @@ class Operation {
         return this._group("Global", null, [
             // Embedded mode has no splash/menu screen to fall back to (see EmbedBridge) – Escape reports
             // back to the host and hides the overlay instead of toggling a menu the embed contract hid.
-            ["Escape", "☰", "Toggle menu", () => embed_bridge ? embed_bridge.close() : this.playback.hud.toggleMenu()],
+            // On the splash screen, there is no playback menu to toggle – the key is left alone.
+            ["Escape", "☰", "Toggle menu", () => embed_bridge ? embed_bridge.close() : (onSplash() ? false : this.playback.hud.toggleMenu())],
             [["/", "?"], "🎨", "Command palette", () => this.playback.hud.palette.focus()],
             // Same reasoning as Escape above: embedded mode has no splash/menu screen to fall back to,
             // and its recent-presentations list / drag&drop-upload zone have no business appearing inside
             // a foreign page's embed.
-            ["Alt+m", "🧰", "Show splashscreen", () => embed_bridge ? null : menu.stop_playback()],
+            // Not Alt+m – that is Media's "Toggle muted"; a slip there must not end the presentation.
+            ["Alt+Shift+m", "🧰", "Show splashscreen", () => embed_bridge || onSplash() ? null : menu.stop_playback()],
             ["Alt+w", "&#127916;", "Auxiliary window", () => menu.aux_window.open()],
             // the very same dialog the aux window opens from the knob in its corner
             ["Alt+Shift+w", "&#10697;", "Auxiliary window layout…", () => this.playback.aux_window.layout_dialog()],
-            ["Alt+n", "&#9998;", "Rename presentation…", () => new $.Zebra_Dialog("Name this presentation (used as the export filename and shown in Recent):", {
+            // F2, the usual rename key (not Alt+n, that is Editing's "Insert new frame")
+            ["F2", "&#9998;", "Rename presentation…", () => new $.Zebra_Dialog("Name this presentation (used as the export filename and shown in Recent):", {
                 title: "Presentation name",
                 type: "prompt",
                 default_value: presentation_name(),
@@ -917,5 +932,9 @@ class Operation {
             ['Alt+Shift+p', "&#128424;", "Export to PDF…", () => menu.pdf.dialog()],
             ['F1', "&#9432;", "Help", () => menu.help()],
         ])
+
+        function onSplash() {
+            return menu.$menu.is(":visible")
+        }
     }
 }

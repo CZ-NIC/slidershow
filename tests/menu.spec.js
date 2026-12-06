@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const fixture = name => "file://" + path.resolve(__dirname, `fixtures/${name}.html`)
@@ -15,15 +15,13 @@ test("append panel is folded when a presentation is loaded", async ({ page }) =>
     await expect(page.locator("#defaults input[name=duration]")).toBeHidden()
 })
 
-test("Alt+m returns to the splashscreen while presenting", async ({ page }) => {
+test("Alt+Shift+m returns to the splashscreen while presenting", async ({ page }) => {
     await page.goto(fixture("basic"))
     await page.locator("#start").click()
     await expect(page.locator("menu")).toBeHidden()
 
-    // navigate a bit first – frames without media used to disable the Media group
-    // repeatedly, which knocked the clashing global Alt+m out of the registry
     await page.keyboard.press("PageDown")
-    await page.keyboard.press("Alt+m")
+    await page.keyboard.press("Alt+Shift+m")
     await expect(page.locator("menu")).toBeVisible()
 })
 

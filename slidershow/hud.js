@@ -166,6 +166,7 @@ class Hud {
         // that would make the feedback feel delayed/laggy) and, on prev/next, stays on through the whole
         // switch (cleared in tapFeedback once the new frame has arrived) so it's obvious we're switching.
         this.$mobile_nav
+            .on("mousedown", "button", e => e.preventDefault()) // keeps no focus, like the HUD menu buttons (Operation._button)
             .on("touchstart", "button", e => $(e.currentTarget).addClass("tapped"))
             .on("touchend touchcancel", "[data-role=grid]", e => $(e.currentTarget).removeClass("tapped"))
             .on("click", "[data-role=prev]", e => { pl.goPrev(); this.tapFeedback(e.currentTarget) })
@@ -249,7 +250,7 @@ class Hud {
             $("[data-role~='undo']", $m),
             $("[data-role~='redo']", $m))
 
-        this.$stopEditing = $("[title='Stop editing (Escape)']", $m).prop("disabled", true)
+        this.$stopEditing = $("[data-role~='stop-editing']", $m).prop("disabled", true)
         this.$notVideoButtons = $("[data-role~='not-video']")
         this.$onlyVideoButtons = $("[data-role~='only-video']").prop("disabled", true)
         this.$saverOnlyButtons = $("[data-role~='saver-only']", $m).hide()
