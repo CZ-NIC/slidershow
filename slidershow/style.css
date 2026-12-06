@@ -1680,6 +1680,11 @@ frame-preview {
             font-size: 110%;
         }
 
+        /* the pills are a PointsEditor view – laid out as if they were the row's own children */
+        .points-pills {
+            display: contents;
+        }
+
         .hud-point>span {
             display: inline-block;
             background-color: var(--point-highlight);
@@ -1712,7 +1717,7 @@ frame-preview {
     }
 
     /* Fields of the active or just-added point, on their own line below its pill – see
-       Hud._pointDetails(). Lives in both the corner badge and the properties panel's own point list.
+       PointsEditor._details(). Lives in both the corner badge and the properties panel's own point list.
        flex-basis: 100% forces the .points-row wrap. */
     .hud-point-details {
         display: flex;
@@ -1877,6 +1882,74 @@ frame-preview {
             display: none;
         }
 
+        .prop-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 2px 4px;
+            margin: 1px 0;
+            padding: 1px 3px;
+            border-left: 3px solid transparent;
+
+            >label {
+                flex: 0 0 auto;
+            }
+
+            >input,
+            >select,
+            >.prop-readonly {
+                flex: 1 1 6em;
+                min-width: 0;
+            }
+
+            >textarea,
+            >.prop-help,
+            >.point-wrapper {
+                flex-basis: 100%;
+            }
+
+            &[hidden] {
+                display: none;
+            }
+
+            /* the element sets the value itself, instead of inheriting it */
+            &.prop-own {
+                border-left-color: var(--highlight);
+            }
+
+            .prop-readonly {
+                opacity: 0.8;
+                font-style: italic;
+            }
+
+            .prop-hotkey,
+            .prop-reset {
+                cursor: pointer;
+                border: 1px solid var(--border-muted);
+                border-radius: 5px;
+                background: none;
+                color: inherit;
+                font-size: 80%;
+                line-height: 1;
+                padding: 2px 4px;
+            }
+
+            .prop-hotkey {
+                font-family: monospace;
+                opacity: 0.7;
+
+                &:hover {
+                    opacity: 1;
+                }
+            }
+        }
+
+        .prop-section-title {
+            margin: 6px 0 2px;
+            font-weight: bold;
+            opacity: 0.7;
+        }
+
         .prop-group {
             margin-bottom: 4px;
 
@@ -1893,6 +1966,10 @@ frame-preview {
                 opacity: 0.7;
                 text-decoration: none;
                 color: inherit;
+                background: none;
+                border: none;
+                padding: 0;
+                cursor: pointer;
 
                 &:hover {
                     opacity: 1;
@@ -2209,7 +2286,7 @@ article-map {
     }
 }
 
-/* Video-point dialog (propertyPanelPoints.js: pointDialog) – Alt+v pauses the video and asks
+/* Video-point dialog (points_editor.js: PointsEditor.pointDialog) – Alt+v pauses the video and asks
    which rules the point should carry, since [startTime, "goto:…", …] cannot be guessed from what
    the video happens to be doing. */
 .video-point-dialog {

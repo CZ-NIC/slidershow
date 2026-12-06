@@ -95,7 +95,7 @@ class Playback {
         if (!$main.attr("sli-tag-names")) {
             const savedNames = localStorage.getItem(tag_names_key())
             if (savedNames) {
-                $main.attr("sli-tag-names", savedNames)
+                prop_write($main, "tag-names", savedNames)
             }
         }
 
@@ -1014,15 +1014,90 @@ class Playback {
         Promise.resolve(this.frame?.preload()).then(() => this.hud.refresh_data_saver())
     }
 
-    /** Cycle `<main sli-backdrop>` auto → none → blur and repaint the frames around the cursor. */
+    /**
+     * A user's edit of a `sli-*` property: write it (`prop_write`), refresh what it affects and – unless it is a
+     * viewing preference (`PropertyDef.view_pref`) – make it undoable. Undoing it from another frame first goes
+     * back to the frame it was made in. The single way every UI (the properties panel, hotkeys) changes a property.
+     * @param {JQuery|Element} target The element to set it on (the actor, an ancestor, `$main`).
+     * @param {string} property
+     * @param {*} value `null`/`undefined`/`""` removes the attribute (inherit).
+     * @param {{undoable?: boolean, title?: string, before?: ?string}} options
+     *  `undoable` defaults to `!view_pref`. `before` is the raw attribute value to undo to, when the live value
+     *  was already written meanwhile (ex: a field previewing its value while being typed in).
+     * @returns {boolean} Whether anything changed.
+     */
+    set_prop(target, property, value, { undoable = !PROPERTIES[property]?.view_pref, title = "", before = undefined } = {}) {
+        const el = target instanceof Element ? target : target[0]
+        const was = before === undefined ? el.getAttribute(`sli-${property}`) : before
+        const raw = prop_serialize(property, value)
+        if (was === raw && before === undefined) {
+            return false
+        }
+        const frame_index = this.frame?.index
+        const apply = (/** @type {?string} */ v, /** @type {boolean} */ restoring) => {
+            if (restoring && frame_index !== undefined && !this._relates_to_frame(el)) {
+                this.goToFrame(frame_index)
+            }
+            const old = this.frame?.$actor.length ? prop(property, this.frame.$actor, null, { css: true }) : null
+            prop_write(el, property, v)
+            this.prop_applied(el, property, old)
+        }
+        if (undoable && !(was === raw)) {
+            this.changes.undoable(title || `${property}: ${was ?? "–"} → ${raw ?? "–"}`, () => apply(raw, this.changes.performing), () => apply(was, true))
+        } else {
+            apply(raw, false)
+        }
+        return true
+    }
+
+    /**
+     * Is the element the current frame, inside it or one of its ancestors – so that a change of its
+     * property shows here without moving elsewhere?
+     * @param {Element} el
+     * @returns {boolean}
+     */
+    _relates_to_frame(el) {
+        const frame = this.frame?.$frame[0]
+        return Boolean(frame && (frame === el || frame.contains(el) || el.contains(frame)))
+    }
+
+    /**
+     * Refresh after a property was written: the actor (rotation…), the property's own side effect
+     * (`PropertyDef.applied`), the URL hash for a viewing preference. (The properties panel follows on its own,
+     * see `prop_write()`.)
+     * @param {Element} el
+     * @param {string} property
+     * @param {*} old The actor's value before the write (for the rotation compensation, see `Frame.refresh_actor`).
+     */
+    prop_applied(el, property, old = null) {
+        const def = PROPERTIES[property]
+        if (this.frame && this._relates_to_frame(el)) {
+            this.frame.refresh_actor(property, property === "rotate" ? old : null)
+        }
+        def?.applied?.(this, el)
+        if (def?.view_pref) {
+            this.session.store()
+        }
+    }
+
+    /** Cycle `<main sli-backdrop>` auto → none → blur – a live viewing preference, not undoable. */
     cycle_backdrop() {
         const next = { auto: "none", none: "blur", blur: "auto" }[String(prop("backdrop", $main))] ?? "auto"
-        $main.attr("sli-backdrop", next)
-        prop_invalidate()
+        this.set_prop($main, "backdrop", next, { undoable: false })
+        this.session.store()
+        this.hud.info({ auto: "Blurred backdrop behind photos", none: "No backdrop", blur: "Blurred backdrop behind every picture, slides too" }[next])
+    }
+
+    /** Repaint the blurred backdrops after `sli-backdrop` changed anywhere. */
+    repaint_backdrops() {
         Frame.backdrop_clear(this.$articles) // a frame further away gets (or loses) its own when it is preloaded
         this.preloaded.forEach(f => f.backdrop_prepare())
-        this.hud.info({ auto: "Blurred backdrop behind photos", none: "No backdrop", blur: "Blurred backdrop behind every picture, slides too" }[next])
-        this.session.store()
+    }
+
+    /** `<main sli-tag-hidden-mode>` changed: hidden frames show differently in the grid and the playback. */
+    tag_hidden_mode_applied() {
+        this.hud.reset_grid()
+        this.goToFrame(this.index)
     }
 
     toggle_steps() {

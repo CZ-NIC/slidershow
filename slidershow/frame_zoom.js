@@ -1,6 +1,22 @@
+/**
+ * @typedef {[number, number, number]} ZoomPosition left, top, scale – left/top in the media's natural pixels
+ *  measured from its centre (so they survive a different screen size), scale 1 = the whole media fits the screen.
+ */
+
+/**
+ * Pan & zoom of the frame's media (WZoom underneath): the user's own zooming, step-points and the panorama.
+ * Everything that moves the media goes through `moveTo()`.
+ */
 class FrameZoom {
 
+    /** @type {ZoomPosition} */
     static DEFAULT_ZOOM = [0, 0, 1]
+
+    /** Scale the wheel/click zoom may reach at least – a panorama or a step-point may go further. */
+    static MAX_SCALE = 5
+
+    /** Extra time after a move's nominal duration before its promise resolves anyway (s) – see `moveTo()`. */
+    static SETTLE_GRACE = 0.2
 
     /**
      * @param {Frame} frame
@@ -15,11 +31,22 @@ class FrameZoom {
         /** @type {?(e: KeyboardEvent) => void} */
         this._keyup = null
         this._allowKeys = false
+        /**
+         * Per zoomed element: its WZoom and the screen-aware ratio natural px → screen px.
+         * @type {Map<HTMLElement, {wzoom: WZoom, ratio: number, resize: () => void}>}
+         */
+        this._zoomed = new Map()
+        /**
+         * An automatic movement (the panorama) is running: the media is not under the user's control –
+         * no arrow keys, and a click/wheel ends the effect instead of zooming or pausing the playback.
+         * @type {?{ $el: JQuery, skip: () => void }}
+         */
+        this.effect = null
     }
 
     /**
      * Is this the default position, no scale.
-     * @param {[number, number, number]} point
+     * @param {number[]} point
      * @returns {boolean}
      */
     static isDefault(point) {
@@ -29,31 +56,32 @@ class FrameZoom {
     /**
      * @param {JQuery} $el
      * @param {boolean} makeEnabled Zoom may be used before frame enter (ex: step-points). But keys must be active only after frame enter.
-     * */
+     * @returns {WZoom}
+     */
     init($el, makeEnabled = false) {
-        const wzoom = $el.data("wzoom")
+        const entry = this._zoomed.get($el[0])
         if (makeEnabled) {
             this._allowKeys = true
-            if (wzoom) {
+            if (entry) {
                 // it might be the image was already zoomed when we came to the frame
                 // now, we can register the arrows
-                this._adjustKeys(wzoom, wzoom.content.currentScale)
+                this._adjustKeys(entry.wzoom)
             }
         }
-        return wzoom || this._init($el) // do not re-initialize
+        return entry?.wzoom || this._init($el) // do not re-initialize
     }
 
     /** @param {JQuery} $el */
     _init($el) {
         const WHEEL_SPEED = 1.5
         const TOUCHPAD_SPEED = 1.05
-        const maxScale_default = 5
         let last_scale = null
-        const image = $el.prop("tagName") === "IMG"
+        const el = $el[0]
+        const image = el.tagName === "IMG"
         let positionCheck = [0, 0]
 
-        const wzoom = WZoom.create($el.get()[0], {
-            maxScale: maxScale_default,
+        const wzoom = WZoom.create(el, {
+            maxScale: FrameZoom.MAX_SCALE,
             minScale: 1,
             // 'image' might work better for <img>, however <video> seems to need size autodetection
             type: image ? "image" : "html",
@@ -65,9 +93,9 @@ class FrameZoom {
             // Because the click takes us to the current bed (and second click zooms out).
             rescale: wzoom => { // the function seems to be called unintuitively with grab moving
                 const scale = wzoom.content.currentScale
-                this._adjustKeys(wzoom, scale)
+                this._adjustKeys(wzoom)
 
-                wzoom.content.maxScale = Math.max(maxScale_default, scale + 3)
+                wzoom.content.maxScale = Math.max(FrameZoom.MAX_SCALE, scale + 3)
                 if (last_scale !== null) {
                     // when created, it directly triggers rescale. Might cause a loop when triggered function
                     // calls zoom_get (which calls zoom_init again)
@@ -101,29 +129,30 @@ class FrameZoom {
                 }
             }
         })
-        // Why correcting viewport? When having sli-step-points and calling `zoom_set` from `prepare`,
+        // Why correcting viewport? When having sli-step-points and calling `moveTo` from `prepare`,
         // the frame is not at the viewport yet, thus the values are wrong. Such image seem to work
         // but whenever manually zoomed, it vanishes out of the screen.
         // Besides, we should center the image to a parent. However, we do not want to wrap it,
         // this simulates the parent.
         wzoom.viewport.originalLeft = $el.position().left
         wzoom.viewport.originalTop = $el.position().top
-        const orig_ratio = nat($el, "Height") / nat($el, "Width")
-        const refresh_viewport = () => {
-            wzoom.viewport.originalWidth = $el.width()
-            wzoom.viewport.originalHeight = $el.height()
-            // Accessing $el.width seems to be a costly operation. When I did not cache the result, it made the image shake
-            // while dragging and setting the point property if and only if the DevTools were open.
+        const entry = { wzoom, ratio: 1, resize: () => { } }
+        const orig_ratio = FrameZoom._natural(el, "Height") / FrameZoom._natural(el, "Width")
+        entry.resize = () => {
+            // Reading $el.width() is costly: uncached, it made the image shake while dragging and setting the
+            // point property if and only if the DevTools were open – hence read once per resize.
+            const [width, height] = [$el.width(), $el.height()]
+            wzoom.viewport.originalWidth = width
+            wzoom.viewport.originalHeight = height
             // The space the <img> occupies in the DOM is bigger than the actual image size.
             // Either the width is not fully stretched or the height.
             // The ratio we need to count is then dependent on either dimension that corresponds with the actual image dimension,
             // not the other suppressed.
-            const curr_ratio = $el.height() / $el.width()
-            const ratio = curr_ratio > orig_ratio ? $el.width() / nat($el, "Width") : $el.height() / nat($el, "Height")
-            $el.data("wzoom_get_ratio", () => ratio)
+            entry.ratio = height / width > orig_ratio ? width / FrameZoom._natural(el, "Width") : height / FrameZoom._natural(el, "Height")
         }
-        refresh_viewport()
-        $(window).on("resize.wzoom", refresh_viewport)
+        entry.resize()
+        $(window).on("resize.wzoom", entry.resize)
+        this._zoomed.set(el, entry)
 
         $el
             .off("wheel").on("wheel", event => {
@@ -132,10 +161,8 @@ class FrameZoom {
                 const isTouchpad = /** @type {WheelEvent} */ (event.originalEvent).deltaMode === 0 && !Number.isInteger(/** @type {WheelEvent} */ (event.originalEvent).deltaY)
                 wzoom.options.speed = isTouchpad ? TOUCHPAD_SPEED : WHEEL_SPEED
             })
-            .data("wzoom_resize_off", () => $(window).off("resize.wzoom", refresh_viewport))
             // zooming modifiable from the outside
             .attr("sli-wzoom", "true")
-            .data("wzoom", wzoom)
 
         if (image) {// we have zoomed in, do not playback further
             // These events trigger zooming. We cannot detect zooming itself
@@ -148,16 +175,20 @@ class FrameZoom {
         }
 
         return wzoom
+    }
 
-        function nat($el, prop) {
-            if ($el[0] instanceof HTMLImageElement) {
-                return $el.prop("natural" + prop)
-            } else if ($el[0] instanceof HTMLVideoElement) {
-                return $el.prop("video" + prop)
-            } else {
-                throw new Error("Slidershow> Unknown element type")
-            }
+    /**
+     * @param {HTMLElement} el
+     * @param {"Width"|"Height"} dimension
+     * @returns {number}
+     */
+    static _natural(el, dimension) {
+        if (el instanceof HTMLImageElement) {
+            return el["natural" + dimension]
+        } else if (el instanceof HTMLVideoElement) {
+            return el["video" + dimension]
         }
+        throw new Error("Slidershow> Unknown element type")
     }
 
     /**
@@ -165,20 +196,16 @@ class FrameZoom {
      * @param {WZoom} wzoom
      */
     init_keys(wzoom) {
-        if (this.keys || !this._allowKeys) {
+        if (this.keys || !this._allowKeys || this.effect) {
             return
         }
         const jump = 50
         const pressed = { "ArrowUp": 0, "ArrowDown": 0, "ArrowLeft": 0, "ArrowRight": 0 }
 
-        // We use WH to suppress default application arrow shortcuts.
-        // However as we need to monitor two arrow presses,
-        // we use custom keyup methods. These needs to be deregistered.
-        // Which would be a piece of cake with jQuery, however,
-        // the WH would consume the event and jQuery events would have never triggered.
-        // So, we have to use native addEventListener that needs references
-        // to real functions, hence the attributes. (We cannot use methods as the functions
-        // use local scope.)
+        // The WebHotkeys group claims the arrows (so the playback's own arrow shortcuts do not fire while
+        // the zoomed photo is being panned) but cannot tell us two arrows are held at once – hence our own
+        // keydown/keyup next to it. Registered natively: WebHotkeys consumes the event, so a jQuery handler
+        // would never run.
         this.keys = wh.group("Frame navigation", [
             ["ArrowLeft", "Navigate left", () => { }],
             ["ArrowRight", "Navigate right", () => { }],
@@ -194,16 +221,6 @@ class FrameZoom {
             if (guard(e)) {
                 pressed[e.key] = 1
                 const { currentScale: scale, currentLeft: left, currentTop: top } = wzoom.content
-                // goniometry keeps ArrowLeft horizontal even when rotated
-                // const angle = prop("rotate", this.frame.$actor, 0, null, true) * (Math.PI / 180) // deg → rad
-                // const cos = Math.cos(angle)
-                // const sin = Math.sin(angle)
-                // const vertic = pressed["ArrowUp"] * jump + pressed["ArrowDown"] * -jump
-                // const horiz = pressed["ArrowLeft"] * jump + pressed["ArrowRight"] * -jump
-                //         wzoom.transform(
-                //             top + cos * vertic + -sin * horiz,
-                //             left + cos * horiz + sin * vertic,
-                //             scale)
                 wzoom.transform(
                     top + (pressed["ArrowUp"] * jump) + (pressed["ArrowDown"] * -jump),
                     left + (pressed["ArrowLeft"] * jump) + (pressed["ArrowRight"] * -jump),
@@ -222,19 +239,14 @@ class FrameZoom {
     // destruct zooming while leaving the frame
     destroy() {
         this._allowKeys = false
-        $("[sli-wzoom]", this.frame.$frame).each((_, el) => {
-            const $el = $(el)
-            // Maybe no more needed as this method got into .left().
-            // setTimeout(() => { // we have to timeout - wzoom bug, has to finish before it can be destroyed
-            $el.data("wzoom").destroy()
-            $el.data("wzoom_resize_off")()
-            $el
-                .data("wzoom", null)
-                .data("wzoom_get_ratio", null)
-                .data("wzoom_resize_off", null)
-                .attr("sli-wzoom", null)
-            this.destroy_keys()
-        })
+        this.effect?.skip()
+        for (const [el, { wzoom, resize }] of this._zoomed) {
+            wzoom.destroy()
+            $(window).off("resize.wzoom", resize)
+            $(el).attr("sli-wzoom", null)
+        }
+        this._zoomed.clear()
+        this.destroy_keys()
     }
 
     destroy_keys() {
@@ -250,83 +262,197 @@ class FrameZoom {
 
     /**
      * @param {JQuery} $el
-     * @returns {[number, number, number]} x, y, zoom
+     * @returns {ZoomPosition}
      */
     get($el) {
         const { currentLeft, currentTop, currentScale } = this.init($el).content
-        const ratio = $el.data("wzoom_get_ratio")()
-        return /** @type {[number, number, number]} */ ([currentLeft / ratio / currentScale, currentTop / ratio / currentScale, currentScale].map(n => Math.round(n * 10) / 10))
+        const ratio = this.ratio($el)
+        return /** @type {ZoomPosition} */ ([currentLeft / ratio / currentScale, currentTop / ratio / currentScale, currentScale].map(n => Math.round(n * 10) / 10))
     }
 
     /**
+     * @param {JQuery} $el
+     * @returns {?WZoom} The element's WZoom, if it has been zoomed in this frame.
+     */
+    wzoom_of($el) {
+        return this._zoomed.get($el[0])?.wzoom ?? null
+    }
+
+    /**
+     * The current position, without starting WZoom on a media nobody has zoomed yet.
+     * @param {JQuery} $el
+     * @returns {ZoomPosition}
+     */
+    position($el) {
+        return this._zoomed.has($el[0]) ? this.get($el) : /** @type {ZoomPosition} */ ([...FrameZoom.DEFAULT_ZOOM])
+    }
+
+    /**
+     * Screen pixels per natural pixel of the media as it fits the screen now.
+     * @param {JQuery} $el
+     * @returns {number}
+     */
+    ratio($el) {
+        this.init($el)
+        return this._zoomed.get($el[0]).ratio
+    }
+
+    /**
+     * Move the media to a position (and rotation), animated.
+     *
+     * Resolves when the movement has finished – on the `transitionend` of the moved properties, or after its
+     * nominal duration (+ `SETTLE_GRACE`) at the latest: a move to where the media already is runs no CSS
+     * transition at all, and the media may carry other transitions (ex: the thumbnail's blur fading out)
+     * whose own `transitionend` must not end this one early.
      * @param {JQuery} $el Zoomed element
-     * @param {number} left
-     * @param {number} top
-     * @param {number} scale
-     * @param {?number} transition_duration
-     * @param {?number} duration
-     * @param {?number} rotate
-     * @returns {number} After zoom step duration.
-    */
-    set($el, left = 0, top = 0, scale = 1, transition_duration = null, duration = null, rotate = 0) {
-        if ($el.data("wzoom") || !FrameZoom.isDefault([left, top, scale])) { // Do not starting zoom just because of the default position.
-            // we will start zooming (and register keys) only if we zoom to something interesting, not the default position
+     * @param {number[]} position `[left, top, scale]` (`ZoomPosition`); missing values mean the default.
+     * @param {{transition?: number, rotate?: ?number, easing?: string}} options
+     *  `transition` (s), `rotate` (deg; null keeps the current one), `easing` (CSS timing function, ex. "linear").
+     * @returns {Promise<void>}
+     */
+    moveTo($el, [left = 0, top = 0, scale = 1] = [], { transition = 0, rotate = null, easing = "" } = {}) {
+        const el = /** @type {HTMLElement} */ ($el[0])
+        const moves = []
+        // Do not start zooming just because of the default position – a never-zoomed media needs no WZoom.
+        if (this._zoomed.has(el) || !FrameZoom.isDefault([left, top, scale])) {
             const wzoom = this.init($el)
-            transition_duration ??= prop("step-transition-duration", $el, null, "transition-duration")
-            const ratio = $el.data("wzoom_get_ratio")()
+            const ratio = this.ratio($el)
+            const { currentLeft, currentTop, currentScale } = wzoom.content
+            const [x, y] = [left * ratio * scale, top * ratio * scale]
+            if (x !== currentLeft || y !== currentTop || scale !== currentScale) {
+                moves.push("translate", "scale")
+            }
             const orig = wzoom.options.smoothTime
-            wzoom.options.smoothTime = transition_duration
-            wzoom.transform(top * ratio * scale, left * ratio * scale, scale)
+            wzoom.options.smoothTime = transition
+            wzoom.transform(y, x, scale)
             wzoom.options.smoothTime = orig
-            this.frame.add_effect(r => {
-                if (!transition_duration) {
-                    // No CSS transition actually runs (smoothTime 0) -> "transitionend" never fires, which
-                    // would otherwise hang this effect's promise forever (Promise.all in waitAndGo/goNext).
-                    r()
-                } else {
-                    // .one, not .on: repeated set() calls on the same $el would otherwise pile up listeners
-                    // that never get removed.
-                    $el.one("transitionend", () => r())
+            // Register keys immediately, do not wait the transition to end so that the user does not end up on a different frame.
+            this._adjustKeys(wzoom)
+        }
+        if (rotate !== null && parseFloat($el.css("rotate") || "0") !== rotate) {
+            moves.push("rotate")
+            FrameZoom._transition(el, "rotate", transition)
+            el.style.rotate = rotate + "deg"
+        }
+        if (easing) {
+            // WZoom writes `translate Xs, scale Xs` – the shorthand resets the timing function to `ease`
+            el.style.transition = el.style.transition.replace(/\b(translate|scale|rotate) ([\d.]+m?s)( [a-z-]+)?/g, `$1 $2 ${easing}`)
+        }
+        if (!transition || !moves.length) {
+            return Promise.resolve()
+        }
+        return new Promise(resolve => {
+            const done = () => {
+                clearTimeout(timer)
+                $el.off("transitionend.frame-zoom")
+                resolve()
+            }
+            const pending = new Set(moves)
+            const timer = setTimeout(done, (transition + FrameZoom.SETTLE_GRACE) * 1000)
+            $el.off("transitionend.frame-zoom").on("transitionend.frame-zoom", e => {
+                const name = /** @type {TransitionEvent} */ (e.originalEvent).propertyName
+                if (e.target === el && pending.delete(name) && !pending.size) {
+                    done()
                 }
             })
-
-            // Register keys immediately, do not wait the transition to end so that the user does not end up on a different frame.
-            this._adjustKeys(wzoom, scale)
-        }
-
-        // rotation
-        if (rotate || prop("rotate", $el, null, null, true) !== null) { // set new rotation or unset rotation
-            $el.attr("sli-rotate", rotate)
-            prop_invalidate()
-            this.frame.add_effect(r =>
-                $el.animate({ rotate: rotate + "deg" }, transition_duration * 1000, "linear",
-                    () => r()))
-            if (rotate === prop("rotate", $el.parent(), null, null, false)) {
-                // We are not able to distinguish, whether the rotation is set to 0 or undefined. We assume it is undefined.
-                // The good side:
-                // 1. Import images and export
-                // 2. Check the HTML, they have no sli-rotate attribute.
-                // 3. If they had, opening the exported file and rotating their section
-                // 4. Would have no effect. As their superfluous sli-rotate=0 would prevail.
-                //
-                // The bad side:
-                // 1. We set image rotation to 0
-                // 2. We set its section rotation to 90
-                // 3. The image should not be affected but it is.
-                $el.removeAttr("sli-rotate")
-                prop_invalidate()
-            }
-        }
-        return duration ?? prop("step-duration", $el, null, "duration")
+        })
     }
 
     /**
-     * Turn on or off the keys.
-     * @param {WZoom} wzoom
-     * @param {number} scale
+     * Set (or drop, for 0) the element's own transition of a single CSS property, keeping the others.
+     * @param {HTMLElement} el
+     * @param {string} property
+     * @param {number} time (s)
      */
-    _adjustKeys(wzoom, scale) {
-        if (scale === 1) {
+    static _transition(el, property, time) {
+        const rules = el.style.transition.split(",").map(r => r.trim()).filter(r => r && !r.startsWith(property + " "))
+        if (time) {
+            rules.push(`${property} ${time}s`)
+        }
+        el.style.transition = rules.join(", ")
+    }
+
+    /**
+     * Move to a step-point (or any point list position) as a step of the frame: the playback waits for it.
+     * @param {JQuery} $el
+     * @param {PointPosition} point `[left, top, scale, transition_duration, duration, rotate]`
+     * @param {boolean} instant Land there at once (ex: arriving at the frame is not a step).
+     * @returns {number} How long the frame should stay at the point (s).
+     */
+    step($el, point, instant = false) {
+        const [left, top, scale, transition_duration, duration, rotate] = point
+        const transition = instant ? 0 : transition_duration ?? prop("step-transition-duration", $el, null, { fallback: "transition-duration" })
+        this.frame.add_effect(resolve => this.moveTo($el, [left, top, scale], {
+            transition,
+            // a point without its own rotation shows the media's base rotation (its sli-rotate)
+            rotate: rotate ?? prop("rotate", $el),
+        }).then(resolve))
+        return duration ?? prop("step-duration", $el, null, { fallback: "duration" })
+    }
+
+    /**
+     * Run an automatic movement (the panorama) through the given positions. Until it ends, the user does
+     * not control the media: a click, a tap or the wheel on it ends the effect at once (landing on the last
+     * position) instead of zooming in or pausing the playback. The frame's playback waits for it.
+     * @param {JQuery} $el
+     * @param {{position: number[], transition: number, easing?: string}[]} moves
+     */
+    play_effect($el, moves) {
+        this.effect?.skip()
+        const el = $el[0]
+        let skipped = false
+        const last = moves[moves.length - 1]
+        const end = () => {
+            el.parentElement?.removeEventListener("mousedown", onPointer, true)
+            el.parentElement?.removeEventListener("touchstart", onPointer, true)
+            el.parentElement?.removeEventListener("wheel", onPointer, true)
+            if (this.effect?.$el[0] === el) {
+                this.effect = null
+            }
+        }
+        /** @type {?() => void} */
+        let settle = null
+        const skip = () => {
+            if (!skipped) {
+                skipped = true
+                this.moveTo($el, last.position, { transition: 0 })
+                end()
+                settle?.() // the playback does not wait for the rest of a move that is not going to happen
+            }
+        }
+        // Captured on the parent: WZoom listens on the media itself, so it never sees the gesture.
+        const onPointer = (/** @type {Event} */ e) => {
+            if (e.target === el) {
+                e.stopPropagation()
+                e.preventDefault()
+                skip()
+            }
+        }
+        el.parentElement?.addEventListener("mousedown", onPointer, true)
+        el.parentElement?.addEventListener("touchstart", onPointer, true)
+        el.parentElement?.addEventListener("wheel", onPointer, true)
+        this.effect = { $el, skip }
+        this.destroy_keys()
+
+        this.frame.add_effect(async resolve => {
+            settle = resolve
+            for (const { position, transition, easing } of moves) {
+                if (skipped) {
+                    break
+                }
+                await this.moveTo($el, position, { transition, easing })
+            }
+            end()
+            resolve()
+        })
+    }
+
+    /**
+     * Arrow keys pan the media while it is zoomed in, and only then.
+     * @param {WZoom} wzoom
+     */
+    _adjustKeys(wzoom) {
+        if (wzoom.content.currentScale === 1) {
             this.destroy_keys()
         } else {
             this.init_keys(wzoom)

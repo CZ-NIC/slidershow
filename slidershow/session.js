@@ -43,8 +43,7 @@ class Session {
                     // Auto-forward from the hash. Overrides the authored default by
                     // setting `sli-duration` on <main>, where prop() ends its walk.
                     if (!isNaN(parseFloat(value))) {
-                        $main.attr("sli-duration", parseFloat(value))
-                        prop_invalidate()
+                        prop_write($main, "duration", parseFloat(value))
                     }
                     break;
                 case "editing":
@@ -64,36 +63,30 @@ class Session {
                     }
                     break;
                 case "tag-names":
-                    $main.attr("sli-tag-names", value)
-                    prop_invalidate()
+                    prop_write($main, "tag-names", value)
                     break;
                 case "loop-presentation":
                     // Wrap from the last frame back to the first (kiosk playback). Sets the same
                     // <main sli-loop-presentation> the toggle command and the menu "Kiosk" button write.
-                    $main.attr("sli-loop-presentation", "true")
-                    prop_invalidate()
+                    prop_write($main, "loop-presentation", "true")
                     break;
                 case "backdrop":
                     // Blurred backdrop behind photos: auto/blur/none, the same <main sli-backdrop> Shift+B cycles.
-                    $main.attr("sli-backdrop", value)
-                    prop_invalidate()
+                    prop_write($main, "backdrop", value)
                     break;
                 case "transition":
                     // Frame transition move/fade/none – the same <main sli-transition> the authored default sits on.
-                    $main.attr("sli-transition", value)
-                    prop_invalidate()
+                    prop_write($main, "transition", value)
                     break;
                 case "transition-duration":
                     if (!isNaN(parseFloat(value))) {
-                        $main.attr("sli-transition-duration", parseFloat(value))
-                        prop_invalidate()
+                        prop_write($main, "transition-duration", parseFloat(value))
                     }
                     break;
                 case "tag-hidden-mode":
                     // Presenter's live override of how hidden-tag frames are treated (Operation._cycleTagHiddenMode).
                     // Sets the same <main sli-tag-hidden-mode> the cycle command writes.
-                    $main.attr("sli-tag-hidden-mode", value)
-                    prop_invalidate()
+                    prop_write($main, "tag-hidden-mode", value)
                     break;
                 case "progress":
                     // Countdown-to-next bar. Off by default; presetting it from the hash mirrors thumbnails/grid.

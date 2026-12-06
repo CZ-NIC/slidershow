@@ -5,7 +5,7 @@ const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/points.html")
 
 /** Current wzoom state of the image, or null when it has never been zoomed. */
 const zoom = page => page.evaluate(() => {
-    const w = $("#triple").data("wzoom")
+    const w = playback.frame.zoom.wzoom_of($("#triple"))
     return w ? [w.content.currentScale, w.content.currentLeft, w.content.currentTop] : null
 })
 

@@ -7,7 +7,7 @@ const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/points.html")
 const ZOOMED = 3
 
 /**
- * Enter the presentation and record every FrameZoom.set call, so that a test can tell an instant
+ * Enter the presentation and record every FrameZoom.step call, so that a test can tell an instant
  * jump to a point from a `sli-step-transition-duration` long animation into it.
  */
 async function spy(page) {
@@ -15,11 +15,12 @@ async function spy(page) {
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(0)
     await page.evaluate(() => {
         window.zooms = []
-        const original = FrameZoom.prototype.set
-        FrameZoom.prototype.set = function ($el, left, top, scale, transition_duration, ...rest) {
-            // the id keeps the neighbouring frames' own refresh_actor calls out of the way
-            window.zooms.push({ id: $el.attr("id"), left, top, scale, transition_duration })
-            return original.call(this, $el, left, top, scale, transition_duration, ...rest)
+        const original = FrameZoom.prototype.step
+        FrameZoom.prototype.step = function ($el, point, instant, ...rest) {
+            // the id keeps the neighbouring frames out of the way
+            const [left, top, scale, transition_duration] = point
+            window.zooms.push({ id: $el.attr("id"), left, top, scale, transition_duration: instant ? 0 : transition_duration })
+            return original.call(this, $el, point, instant, ...rest)
         }
     })
 }
@@ -53,10 +54,11 @@ test("the very first frame of the presentation opens in its first point too", as
     await expect.poll(() => page.evaluate(() => typeof FrameZoom !== "undefined")).toBe(true)
     await page.evaluate(() => {
         window.zooms = []
-        const original = FrameZoom.prototype.set
-        FrameZoom.prototype.set = function ($el, left, top, scale, transition_duration, ...rest) {
-            window.zooms.push({ id: $el.attr("id"), left, top, scale, transition_duration })
-            return original.call(this, $el, left, top, scale, transition_duration, ...rest)
+        const original = FrameZoom.prototype.step
+        FrameZoom.prototype.step = function ($el, point, instant, ...rest) {
+            const [left, top, scale, transition_duration] = point
+            window.zooms.push({ id: $el.attr("id"), left, top, scale, transition_duration: instant ? 0 : transition_duration })
+            return original.call(this, $el, point, instant, ...rest)
         }
     })
     await page.locator("#start").click()
