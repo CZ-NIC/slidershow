@@ -479,7 +479,9 @@ class Operation {
                 }
             }],
             ["Alt+Shift+n", "&#128221;", "Presenter's notes…", () => this._notesDialog()],
-            ["Escape", "✔️", "Stop editing", () => $(":focus").blur(), "stop-editing"]
+            // Only an affordance of the Escape dispatcher (back()), which leaves the edited element: the
+            // button is enabled while editing only (Frame.make_editable), and a click keeps the focus there.
+            ["Escape", "✔️", "Stop editing", () => this.back(), "stop-editing"]
         ]).toggle(pl.editing_mode)
     }
 
@@ -769,16 +771,8 @@ class Operation {
         const pl = this.playback
         /** @returns {GridController} */
         const g = () => pl.hud.grid
+        // Enter and Escape of the grid are the Global group's dispatchers (back(), enter()).
         return this._group("Grid", [
-            // When the keyboard cursor is pinned on a ribbon (pasteTarget – an empty/collapsed section
-            // with no frame to land on, see _currentSection's doc comment) there is no frame to "enter";
-            // toggle that section's collapse state instead of falling through to toggle_grid(), which
-            // would otherwise just leave the grid on whatever frame was current before the cursor moved.
-            ["Enter", "Enter the frame (hides the grid), or toggle collapse when the cursor is on a section", () => g().pasteTarget ? g().toggleCurrentSectionCollapse() : pl.hud.toggle_grid()],
-            // Escape drops the clipboard, the selection, the pinned ribbon, one per press (only then
-            // closes the embed or toggles the menu – see the Global group's own Escape for why)
-            ["Escape", "Clear selection / menu", () => g().clearOneLayer() || (embed_bridge ? embed_bridge.close() : pl.hud.toggleMenu())],
-
             // Ctrl+Arrow – move the whole selection (or the cursor frame alone) as one block
             ["Ctrl+ArrowUp", "Move selection up", () => g().moveSelection("up")],
             ["Ctrl+ArrowDown", "Move selection down", () => g().moveSelection("down")],
@@ -820,7 +814,7 @@ class Operation {
         ],
             [
                 ["Alt+?", "✥", "Navigation help", () =>
-                    new $.Zebra_Dialog("Arrows move the cursor.<br>Shift+Arrow selects a range (Shift+Up grabs the row above), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Escape clears the selection.<br>Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>PageUp/Down, Home/End.<br>Enter to access the frame.", {
+                    new $.Zebra_Dialog("Arrows move the cursor.<br>Shift+Arrow selects a range (Shift+Up grabs the row above), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>PageUp/Down, Home/End.<br>Enter to access the frame (on a section: collapse / expand it).<br>Escape drops the clipboard, the selection, the pinned section, one per press; then it closes the grid back on the frame you came from.<br>F10 (or Alt+h) toggles the menu.", {
                         title: "Grid navigation help",
                         buttons: false
                     })],
@@ -894,15 +888,18 @@ class Operation {
 
     globalInit() {
         const menu = this.playback.menu
-        return this._group("Global", null, [
-            // Embedded mode has no splash/menu screen to fall back to (see EmbedBridge) – Escape reports
-            // back to the host and hides the overlay instead of toggling a menu the embed contract hid.
-            // On the splash screen, there is no playback menu to toggle – the key is left alone.
-            ["Escape", "☰", "Toggle menu", () => embed_bridge ? embed_bridge.close() : (onSplash() ? false : this.playback.hud.toggleMenu())],
+        return this._group("Global", [
+            // The one Escape and the one Enter of the whole application (issue 250) – their priority
+            // follows the steps in back() / enter(), not the order the groups got enabled in.
+            ["Escape", "Back: close, clear, or go to the grid", () => this.back()],
+            ["Enter", "Open the grid / enter the frame", () => this.enter()],
+        ], [
+            // F10 is the usual menu key (Chromium and Firefox let a page take it over); Alt+h for keyboards
+            // without handy F-keys. Both are taken over in the embed too, where the menu stays hidden.
+            [["F10", "Alt+h"], "☰", "Toggle menu", () => embed_bridge || onSplash() ? false : this.playback.hud.toggleMenu()],
             [["/", "?"], "🎨", "Command palette", () => this.playback.hud.palette.focus()],
-            // Same reasoning as Escape above: embedded mode has no splash/menu screen to fall back to,
-            // and its recent-presentations list / drag&drop-upload zone have no business appearing inside
-            // a foreign page's embed.
+            // Embedded mode has no splash/menu screen to fall back to, and its recent-presentations list /
+            // drag&drop-upload zone have no business appearing inside a foreign page's embed.
             // Not Alt+m – that is Media's "Toggle muted"; a slip there must not end the presentation.
             ["Alt+Shift+m", "🧰", "Show splashscreen", () => embed_bridge || onSplash() ? null : menu.stop_playback()],
             ["Alt+w", "&#127916;", "Auxiliary window", () => menu.aux_window.open()],
@@ -936,5 +933,96 @@ class Operation {
         function onSplash() {
             return menu.$menu.is(":visible")
         }
+    }
+
+    /**
+     * Run the first step whose condition holds; a step acting returns anything but false.
+     * @param {[condition: () => any, action: () => any][]} steps
+     * @returns {boolean} false when no step acted – the key then goes on natively.
+     */
+    _dispatch(steps) {
+        for (const [condition, action] of steps) {
+            if (condition()) {
+                return action() !== false
+            }
+        }
+        return false
+    }
+
+    /**
+     * Escape (issue 250): close the innermost thing that is open, one per press; with nothing left, head
+     * for the grid. A modal dialog never gets here – the `modal` option of WebHotkeys keeps every hotkey
+     * away from it (slidershow.js) – nor does a field handling its Escape itself (the command palette,
+     * the inline editors, a search field holding a text): WebHotkeys gives the field the key first.
+     * @returns {boolean}
+     */
+    back() {
+        const pl = this.playback
+        const hud = pl.hud
+        const grid = hud.grid
+        return this._dispatch([
+            // the splash screen: nothing
+            [() => pl.menu.$menu.is(":visible"), () => false],
+            // the overlays, one per press: the palette (shown alone), the menu (the palette with it)...
+            [() => hud.palette_visible && !hud.menu_visible, () => hud.palette.hide()],
+            [() => hud.menu_visible, () => hud.show_menu(false)],
+            // ...a field without an Escape of its own: leave it (ex: the panel's filter, focused on opening)...
+            [() => Operation.isTextField(document.activeElement), () => /** @type {HTMLElement} */ (document.activeElement).blur()],
+            // ...the panel
+            [() => hud.properties_visible, () => hud.toggle_properties()],
+            // a zoomed-in photo or video
+            [() => !hud.grid_visible && this._zoomedIn(), () => pl.frame.zoom.wzoom_of(pl.frame.$actor).maxZoomDown()],
+            // the grid: the clipboard, the selection, the pinned ribbon, one per press...
+            [() => hud.grid_visible && grid.clearOneLayer(), () => true],
+            // ...then close the embed, or the grid back onto the frame it was opened from
+            [() => hud.grid_visible && embed_bridge, () => embed_bridge.cancel()],
+            [() => hud.grid_visible, () => hud.close_grid_back()],
+            // the playback: the embed closes at once, unless the visitor has used the grid since it opened
+            [() => embed_bridge && !embed_bridge.gridUsed, () => embed_bridge.cancel()],
+            [() => true, () => hud.toggle_grid()],
+        ])
+    }
+
+    /**
+     * Enter (issue 250): the grid and the frame are a toggle – the playback opens the grid on the current
+     * frame, the grid enters the frame under the cursor. A field gets its Enter (WebHotkeys leaves it to
+     * it, the editing Enter of an edited text is an `inInput` hotkey of its own), so does a focused button.
+     * @returns {boolean}
+     */
+    enter() {
+        const pl = this.playback
+        const hud = pl.hud
+        return this._dispatch([
+            // the splash screen: the browser's own (the focused Start button)
+            [() => pl.menu.$menu.is(":visible"), () => false],
+            // The cursor pinned on a ribbon (pasteTarget – an empty/collapsed section with no frame to land
+            // on, see GridController._currentSection) has no frame to enter: toggle the section's collapse.
+            [() => hud.grid_visible && hud.grid.pasteTarget, () => hud.grid.toggleCurrentSectionCollapse()],
+            // the embed picker: Enter confirms the pick (Escape cancels it)
+            [() => embed_bridge?.pickerMode, () => embed_bridge.close()],
+            [() => true, () => hud.toggle_grid()],
+        ])
+    }
+
+    /**
+     * Whether Escape should leave this element: a text field or an edited text, where the keys are typing.
+     * @param {?Element} el
+     * @returns {boolean}
+     */
+    static isTextField(el) {
+        return el instanceof HTMLElement && (el.isContentEditable
+            || $(el).is("textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=range], [type=color], [type=file])"))
+    }
+
+    /**
+     * The current frame's photo or video is zoomed in by the user. A photo with step points is left out:
+     * its zoom is the presentation's own (the step), not something to undo. So is a running panorama.
+     * @returns {boolean}
+     */
+    _zoomedIn() {
+        const frame = this.playback.frame
+        const $actor = frame.$actor
+        const wzoom = $actor?.length ? frame.zoom.wzoom_of($actor) : null
+        return Boolean(wzoom && wzoom.content.currentScale > 1 && !frame.zoom.effect && !frame.prop("step-points", $actor)?.length)
     }
 }

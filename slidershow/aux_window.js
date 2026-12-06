@@ -39,8 +39,12 @@ class AuxWindow {
         this.render()
 
         $(document).on("keydown", e => {
-            if ($(e.target).closest("input, select, textarea, button, .ZebraDialog").length) {
-                return // the layout dialog is being operated – its keys are not playback controls
+            // The layout dialog is being operated – its keys are not playback controls, wherever the focus
+            // is (a click on the dialog's backdrop leaves it on the body). Everything else is the remote
+            // control's, Escape and Enter included: they open/leave the grid on the projector.
+            if ($(e.target).closest("input, select, textarea, button, .ZebraDialog").length
+                || $(".ZebraDialog:visible, .ZebraDialogBackdrop:visible").length) {
+                return
             }
             this.master.postMessage({
                 "action": "pressed-key", "key": {

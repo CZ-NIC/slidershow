@@ -47,6 +47,8 @@ class Hud {
         this._grid_suspended = null
         /** @type {?boolean} Whether auto-forward ran when the grid opened – closing it resumes only then (toggle_grid). */
         this._grid_was_moving = null
+        /** @type {?HTMLElement} The frame the grid was opened from – Escape closes the grid back onto it (close_grid_back). */
+        this._grid_origin = null
         this._grid_stuck_check = new Interval(() => this._checkStuckGridFrames(), GRID_STUCK_MS / 4)
         this.$hud_grid_retry = $("#hud-grid-retry").on("click", () => this._retryGridFrames())
         this.$hud_selection = $("#hud-selection")
@@ -106,7 +108,7 @@ class Hud {
 
         // Playback icon shows the menu
         this.playback_icon_interval = new Interval(() => this.$hud_hideable.fadeOut(500, () => this.$playback_icon.html("☰")), 1000)
-        this.$playback_icon = $("<div/>", { id: "playback-icon", html: "☰" })
+        this.$playback_icon = $("<div/>", { id: "playback-icon", html: "☰", title: "Menu (F10, Alt+h)" })
             .appendTo(this.$control_icons)
             // the bottom nav's ☰ button is the same control on mobile – shares the click behavior and
             // mirrors the same transient icon (play/pause, video rate, …)
@@ -148,16 +150,16 @@ class Hud {
         $("<div/>", { html: "▷" })
             .appendTo(this.$control_icons)
             .on("click", () => pl.goNext())
-        $("<div/>", { html: "&#9638;", title: "Grid overview" })
+        $("<div/>", { html: "&#9638;", title: "Grid overview (Esc, Enter, g)" })
             .appendTo(this.$control_icons)
             .on("click", () => this.toggle_grid())
 
         // Embedded mode has no splash/menu screen to fall back to (see EmbedBridge) – a close icon takes
         // its place right in the existing icon row instead of the host having to draw its own button.
         if (IS_EMBED) {
-            $("<div/>", { id: "hud-embed-close", html: "&#10006;", title: "Close" })
+            $("<div/>", { id: "hud-embed-close", html: "&#10006;", title: "Close (Esc)" })
                 .appendTo(this.$control_icons)
-                .on("click", () => embed_bridge.close())
+                .on("click", () => embed_bridge.cancel())
         }
 
         // Bottom mobile nav bar (touch devices, see the `pointer: coarse` media query).
@@ -306,17 +308,46 @@ class Hud {
             this.palette.$wrapper.show(0)
             return
         }
+        this.show_menu(!(this.menu_visible || this.palette_visible))
+    }
 
-        const menuVisible = this.$hud_menu.is(":visible")
-        const paletteVisible = this.palette.$wrapper.is(":visible")
+    /**
+     * Fade the HUD menu ☰ in or out, the command palette with it.
+     * @param {boolean} on
+     */
+    show_menu(on) {
+        this.fade(this.$hud_menu, on)
+        this.fade(this.palette.$wrapper, on)
+    }
 
-        if (menuVisible || paletteVisible) {
-            this.$hud_menu.fadeOut(500)
-            this.palette.$wrapper.fadeOut(500)
-        } else {
-            this.$hud_menu.fadeIn(500)
-            this.palette.$wrapper.fadeIn(500)
-        }
+    /**
+     * Fade an overlay in or out (500 ms). A fade still running is finished first, so a quick second key
+     * press acts on the state the first one asked for (see shown()).
+     * @param {JQuery} $el
+     * @param {boolean} on
+     */
+    fade($el, on) {
+        $el.stop(true, true).data("fading-out", !on)[on ? "fadeIn" : "fadeOut"](500, () => $el.data("fading-out", false))
+    }
+
+    /**
+     * Visible and not on its way out – a fading-out overlay is still `:visible` for 500 ms, yet a second
+     * Escape must already go on to the next thing to close, not close it once more.
+     * @param {JQuery} $el
+     * @returns {boolean}
+     */
+    shown($el) {
+        return $el.is(":visible") && !$el.data("fading-out")
+    }
+
+    /** @type {boolean} The HUD menu ☰ is shown (F10, Alt+h). */
+    get menu_visible() {
+        return this.shown(this.$hud_menu)
+    }
+
+    /** @type {boolean} The command palette is shown – with the menu, or alone (opened by "/"). */
+    get palette_visible() {
+        return this.shown(this.palette.$wrapper)
     }
 
 
@@ -349,6 +380,11 @@ class Hud {
             // closing the grid resume it (goToFrame's `moving` below) – unless it was paused already.
             this._grid_was_moving = this.playback.moving
             this.playback.play_pause(false)
+            // Escape with nothing left to drop closes the grid back onto this frame (close_grid_back)
+            this._grid_origin = frameReady ? this.playback.frame.$frame[0] : null
+            if (embed_bridge) {
+                embed_bridge.gridUsed = true
+            }
         }
         if (on && frameReady) {
             this._suspend_videos()
@@ -372,6 +408,18 @@ class Hud {
         }
         this.playback.operation.grid.toggle(on)
         this.playback.session.store()
+    }
+
+    /**
+     * Close the grid back onto the frame it was opened from (Escape, Operation.back), not onto the one
+     * under the cursor (Enter). Should that frame be gone meanwhile (deleted in the grid), the cursor's one.
+     */
+    close_grid_back() {
+        const index = this.playback.$articles.index(this._grid_origin)
+        if (index !== -1 && index !== this.playback.index) {
+            this.playback.goToFrame(index) // with the grid open, this merely moves the cursor
+        }
+        this.toggle_grid()
     }
 
     /**

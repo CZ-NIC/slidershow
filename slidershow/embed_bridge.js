@@ -20,6 +20,10 @@ class EmbedBridge {
         /** @type {boolean} Whether `_open` has pushed a history entry still waiting to be consumed by
          * `close()`/`_onPopstate()`. */
         this._historyPushed = false
+        /** @type {boolean} Whether the grid has been shown since the last `_open` – then Escape during the
+         * playback leads back to the grid first instead of closing at once (Operation.back). Set by
+         * Hud.toggle_grid. */
+        this.gridUsed = false
         /** @type {?string} Origin of the hosting page – learned from its first command, then enforced on
          * every later one. An embedded page cannot know in advance which foreign site will load it, so
          * there is nothing to check the very first message against. */
@@ -101,6 +105,7 @@ class EmbedBridge {
      */
     _open(options = {}) {
         this.pickerMode = options.mode === "picker"
+        this.gridUsed = false // before the grid below, which sets it again
         // The grid's empty-selection hint bar (Hud.refresh_selection_info) is off by default in embeds –
         // it teaches an editing affordance (multi-select) that a foreign page embedding a viewer/picker
         // has no use for.
@@ -150,16 +155,18 @@ class EmbedBridge {
         }
         this._historyPushed = false
         window.removeEventListener("popstate", this._onPopstate)
-        this.close()
+        this.cancel()
     }
 
     /**
      * Hide the overlay. In picker mode, reports back every frame carrying tag 1 – the picker's one and
      * only "selected" marker for this first version (digit key 1 / the grid's tag-selection toggles it).
-     * A richer selection UI (dedicated tag names, a "confirm" affordance separate from closing) is an open
-     * question left for a follow-up – see the GH issue.
+     * A richer selection UI (dedicated tag names) is an open question left for a follow-up – see the GH issue.
+     * The host's `close` command and Enter in picker mode come here; the visitor's own way out (Escape,
+     * the ✕ icon, Back) is cancel().
+     * @param {boolean} cancelled In picker mode, report `cancelled` instead of the selection.
      */
-    close() {
+    close(cancelled = false) {
         if (this._historyPushed) {
             // Closed via Escape/✕/host command rather than the browser's own Back button – the pushed
             // entry is still sitting on top of history and would otherwise linger there.
@@ -168,7 +175,9 @@ class EmbedBridge {
             history.back()
         }
         this.menu.stop_playback()
-        if (this.pickerMode) {
+        if (this.pickerMode && cancelled) {
+            this._post("cancelled")
+        } else if (this.pickerMode) {
             const selected = this._embedFrames()
                 .filter(({ frame }) => frame?.get_tags().includes(1))
                 .map(({ id, frame }) => ({ id, tags: frame.get_tags() }))
@@ -176,6 +185,11 @@ class EmbedBridge {
         } else {
             this._post("closed")
         }
+    }
+
+    /** The visitor leaves (Escape, ✕, Back): in picker mode, nothing gets picked. */
+    cancel() {
+        this.close(true)
     }
 
     destroy() {

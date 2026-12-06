@@ -26,17 +26,17 @@ A `postMessage` command carries no user gesture, so a fresh iframe never has key
 
 If you keep the iframe hidden until it's opened (a common pattern for a fullscreen overlay embed), hide it with `opacity: 0; pointer-events: none`, **not** `visibility: hidden` or `display: none`. A `visibility: hidden`/`display: none` element cannot receive focus at all, so the `window.focus()` call above silently no-ops while the iframe is still hidden – by the time you reveal it (e.g. on the `opened` event), nothing retries the focus, and hotkeys stay dead until the user clicks into the iframe manually. `opacity: 0` keeps the iframe focusable while invisible, so the built-in `window.focus()` succeeds on its own.
 
-`Escape` closes the embed (same as sending the `close` command) instead of toggling the normal in-app "☰" menu, which the embed contract keeps hidden – this also applies from inside the grid overview, where Escape first clears any clipboard/selection as usual and only closes on a second press. `Alt+Shift+m` ("show splashscreen", which normally stops playback and reopens the full splash/recent-list/drag&drop-upload screen) is a no-op in embed mode for the same reason – that screen has no business appearing inside a foreign page's embed.
+`Escape` during the playback closes the embed at once (the in-app "☰" menu stays hidden in an embed, <kbd>F10</kbd>/<kbd>Alt+H</kbd> do nothing). Once the visitor has used the grid overview since the last `_open` (`Enter` opens it, as in the normal app, and `_open({grid: true})` counts too), Escape leads from the frame to the grid first and closes only from there. In the grid, Escape first clears any clipboard/selection as usual, and closes the embed when there is nothing left to clear. In [picker mode](#picker-mode), Escape cancels (`cancelled`) and `Enter` confirms (`confirmed`). `Alt+Shift+m` ("show splashscreen", which normally stops playback and reopens the full splash/recent-list/drag&drop-upload screen) is a no-op in embed mode for the same reason – that screen has no business appearing inside a foreign page's embed.
 
 ## Back button
 
-`_open()` pushes a history entry by default, so the browser's own Back button closes the overlay (firing `closed`, same as the `close` command) instead of navigating the host page away – without this, a fullscreen embed looks to the user like "a whole new page" they can't back out of with the button they'd normally reach for. Closing any other way (Escape, the ✕ icon, a `close` command) consumes that entry with a `history.back()` call of its own, so it never lingers.
+`_open()` pushes a history entry by default, so the browser's own Back button closes the overlay (firing `closed`, or `cancelled` in picker mode) instead of navigating the host page away – without this, a fullscreen embed looks to the user like "a whole new page" they can't back out of with the button they'd normally reach for. Closing any other way (Escape, the ✕ icon, a `close` command) consumes that entry with a `history.back()` call of its own, so it never lingers.
 
 This is opt-out, not opt-in (`_open({historyEntry: false})` disables it), so weigh whether it fits your host page before relying on the default: a host that does its own `pushState`-based routing may see its own `popstate` handling fire unexpectedly, and a page embedding several of these iframes at once can stack a Back-press per gallery opened. Repeated `_open()` calls on an already-open iframe (e.g. switching to a different gallery without closing first) never stack a second entry – only the first one 'sticks' until closed.
 
 ## Close icon
 
-The top-right icon row (prev/next/grid) grows its own ✕ close icon while embedded, wired to the same `close()` the `Escape` key sends. There's no need to draw a custom close button on the host page over the iframe.
+The top-right icon row (prev/next/grid) grows its own ✕ close icon while embedded, doing the same as the `Escape` key that closes the embed (in picker mode: cancels). There's no need to draw a custom close button on the host page over the iframe.
 
 ## Commands
 
@@ -44,7 +44,7 @@ The top-right icon row (prev/next/grid) grows its own ✕ close icon while embed
 |----------|----------------------------------------------------------------|--------|
 | `_load`  | `{photos: [{id, src, thumb?, type?, caption?}]}`                 | Replaces the whole presentation. `type` is `"image"` or `"video"`, guessed from the extension when omitted. `caption`, if given, shows as a caption over the bottom of that photo's frame (see [Captions](#captions)). |
 | `_open`  | `{mode?: "view"\|"picker", startIndex?: number, grid?: boolean, hints?: boolean, fileInfo?: boolean, historyEntry?: boolean, captions?: boolean}` | Shows the overlay and starts playback (skipping the splash screen). `grid: true` opens straight into the grid overview instead of the single-frame view. `hints: true` re-enables the grid's empty-selection hint bar (off by default in embeds, see below). `fileInfo: true` re-enables the filename/GPS/device/datetime/tag overlay (also off by default; still toggleable by hand with the "i" hotkey once open). `historyEntry: false` opts out of the [Back button](#back-button) history entry (on by default). `captions: false` opts out of showing `photo.caption` (on by default, see [Captions](#captions)). |
-| `close`  | –                                                                | Hides the overlay. In picker mode, reports back the selection (see below). |
+| `close`  | –                                                                | Hides the overlay. In picker mode, reports back the selection (`confirmed`, see below). |
 | `destroy`| –                                                                | Detaches the bridge's `message` listener. |
 
 ## Events
@@ -53,8 +53,9 @@ The top-right icon row (prev/next/grid) grows its own ✕ close icon while embed
 |-------------|------------------------------------|------|
 | `ready`     | –                                  | Once, right after the bridge attaches – the earliest point at which the host may send commands. |
 | `opened`    | –                                  | After `_open` finishes. |
-| `closed`    | –                                  | After `close()` in view mode. |
-| `confirmed` | `{selected: [{id, tags}]}`          | After `close()` in picker mode. |
+| `closed`    | –                                  | The overlay closed in view mode (the `close` command, Escape, ✕, Back). |
+| `confirmed` | `{selected: [{id, tags}]}`          | Picker mode: the `close` command, or `Enter` pressed by the visitor. |
+| `cancelled` | –                                  | Picker mode: the visitor left without picking (Escape, ✕, Back). |
 | `error`     | `{message}`                        | A command handler threw. |
 
 ## Captions
@@ -67,7 +68,7 @@ The grid overview normally shows a faint always-there bar teaching the multi-sel
 
 ## Picker mode
 
-In picker mode (`_open({mode: "picker"})`), the user marks photos while browsing normally – pressing the digit key `1` (or toggling it from the grid overview) tags the current frame. `close()` reads back every frame carrying tag `1` as the selection; there is no dedicated "select" affordance or "confirm" button yet, tag `1` is simply overloaded for this first version.
+In picker mode (`_open({mode: "picker"})`), the user marks photos while browsing normally – pressing the digit key `1` (or toggling it from the grid overview) tags the current frame. Pressing `Enter` (or the host sending `close`) confirms: every frame carrying tag `1` is read back as the selection (`confirmed`). Escape, the ✕ icon and the browser's Back button cancel instead (`cancelled`, no selection) (up to 1.4, Escape confirmed). There is no dedicated "select" affordance yet, tag `1` is simply overloaded for this first version. (In the grid, `Enter` on a pinned section ribbon still collapses/expands it.)
 
 ## Full example
 
@@ -103,6 +104,9 @@ In picker mode (`_open({mode: "picker"})`), the user marks photos while browsing
 
       if (event === "confirmed") {
         console.log("User picked:", data.selected) // [{id: "2", tags: [1]}, ...]
+      }
+      if (event === "cancelled") {
+        console.log("User left without picking")
       }
     })
   </script>

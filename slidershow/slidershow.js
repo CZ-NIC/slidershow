@@ -329,6 +329,6 @@ function get_menu() {
                 </form>
             </details>
         </div>
-        <div id="menu-hint">In the show press <kbd>/</kbd> for the command palette · <kbd>Esc</kbd> for menu</div>
+        <div id="menu-hint">In the show press <kbd>/</kbd> for the command palette · <kbd>Esc</kbd> or <kbd>Enter</kbd> for the grid · <kbd>F10</kbd> for the menu</div>
     </menu>`)
 }

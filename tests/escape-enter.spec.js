@@ -157,11 +157,8 @@ test.describe("dialogs keep Escape and Enter", () => {
         await start(page)
         await page.keyboard.press("Shift+l") // toasts "Loop presentation enabled"
         await expect(page.locator(".hud-info-toast")).toBeVisible()
-        const before = await menuVisible(page)
-        await page.keyboard.press("Escape")
-        await settle(page)
-        expect(await menuVisible(page)).toBe(!before)
-        await openGrid(page)
+        await page.keyboard.press("Escape") // the grid (issue 250)
+        await expect.poll(() => gridVisible(page)).toBe(true)
     })
 })
 
@@ -187,14 +184,17 @@ test("suspendHotkeys() nests: an outer release does not bring the hotkeys back e
 test.describe("HUD buttons keep no focus after a mouse click", () => {
     test("Enter does not press the clicked button again and Space goes on", async ({ page }) => {
         await start(page)
-        await page.keyboard.press("Escape") // menu
+        await page.keyboard.press("F10") // menu
         await expect(page.locator("#hud-menu")).toBeVisible()
         await page.locator("#hud-menu button[data-hotkey=j]").click()
         await expect(page.locator("#hud-thumbnails")).toBeVisible()
         expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BUTTON")
 
-        await page.keyboard.press("Enter")
+        await page.keyboard.press("Enter") // the page's: opens the grid (issue 250)
+        await expect.poll(() => gridVisible(page)).toBe(true)
         await expect(page.locator("#hud-thumbnails")).toBeVisible()
+        await page.keyboard.press("Enter") // and back
+        await expect.poll(() => gridVisible(page)).toBe(false)
         await page.keyboard.press("Space")
         await expect.poll(() => page.url()).toContain("#2")
     })
@@ -202,7 +202,7 @@ test.describe("HUD buttons keep no focus after a mouse click", () => {
     test("in the grid, Enter enters the frame instead of pressing the clicked button", async ({ page }) => {
         await start(page)
         await openGrid(page)
-        await page.keyboard.press("Escape")
+        await page.keyboard.press("F10")
         await expect(page.locator("#hud-menu")).toBeVisible()
         await page.evaluate(() => { window.clicks = 0; $("#hud-menu button[data-hotkey=Alt\\+a]").on("click", () => window.clicks++) })
         await page.locator("#hud-menu button[data-hotkey='Alt+a']").click()
@@ -215,7 +215,7 @@ test.describe("HUD buttons keep no focus after a mouse click", () => {
     test("the edited text keeps the focus when a button is clicked", async ({ page }) => {
         await start(page, "editing")
         await page.keyboard.press("Alt+e")
-        await page.keyboard.press("Escape")
+        await page.keyboard.press("F10")
         await page.locator("main li").first().click()
         await expect(page.locator("main li").first()).toBeFocused()
         await page.locator("#hud-menu button[data-hotkey=j]").click()
@@ -225,7 +225,7 @@ test.describe("HUD buttons keep no focus after a mouse click", () => {
     test("a button reached by Tab is pressed by Enter (Chromium)", async ({ page, browserName }) => {
         test.skip(browserName !== "chromium", "Firefox starts Tab from the previous focus after a mousedown preventDefault")
         await start(page)
-        await page.keyboard.press("Escape")
+        await page.keyboard.press("F10")
         await expect(page.locator("#hud-menu")).toBeVisible()
         await page.evaluate(() => { window.clicked = []; $("#hud-menu button").on("click", e => window.clicked.push(e.currentTarget.dataset.hotkey)) })
         await page.locator("#hud-menu button[data-hotkey=j]").click()
@@ -336,23 +336,25 @@ test.describe("Escape in the command palette and in the fields", () => {
         expect(await gridVisible(page)).toBe(true)
     })
 
-    test("the properties filter: Escape clears the text, then toggles the menu", async ({ page }) => {
+    test("the properties filter: Escape clears the text, leaves the field, then closes the panel", async ({ page }) => {
         await start(page)
         await page.keyboard.press("Alt+p")
         const $filter = page.locator("input.prop-filter")
         await $filter.click()
         await page.keyboard.type("dur")
-        const before = await menuVisible(page)
 
         await page.keyboard.press("Escape")
         await expect($filter).toHaveValue("")
-        await settle(page)
-        expect(await menuVisible(page)).toBe(before)
+        await expect($filter).toBeFocused()
+
+        await page.keyboard.press("Escape") // issue 250: the empty field is left
+        await expect($filter).not.toBeFocused()
+        await expect(page.locator("#hud-properties")).toBeVisible()
 
         await page.keyboard.press("Escape")
-        await settle(page)
-        expect(await menuVisible(page)).toBe(!before)
-        await expect($filter).toBeFocused() // decision: the focus stays in the field
+        await expect(page.locator("#hud-properties")).toBeHidden()
+        expect(await gridVisible(page)).toBe(false)
+        expect(await menuVisible(page)).toBe(false)
     })
 
     test("the inline section rename discards on Escape, the grid gets nothing", async ({ page }) => {
@@ -410,7 +412,7 @@ test.describe("grid", () => {
         await expect.poll(() => page.url()).toContain("#3")
     })
 
-    test("Escape drops the clipboard, the selection, the pin, one per press, then toggles the menu", async ({ page }) => {
+    test("Escape drops the clipboard, the selection, the pin, one per press, then closes the grid", async ({ page }) => {
         await page.evaluate(() => {
             const g = playback.hud.grid
             g.toggleSelect(0)
@@ -429,10 +431,10 @@ test.describe("grid", () => {
         expect(await state()).toEqual([false, 0, true])
         await page.keyboard.press("Escape")
         expect(await state()).toEqual([false, 0, false])
+        expect(await gridVisible(page)).toBe(true)
+        await page.keyboard.press("Escape")
+        await expect.poll(() => gridVisible(page)).toBe(false)
         await settle(page)
         expect(await menuVisible(page)).toBe(before)
-        await page.keyboard.press("Escape")
-        await settle(page)
-        expect(await menuVisible(page)).toBe(!before)
     })
 })

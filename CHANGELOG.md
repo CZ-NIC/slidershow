@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Keys (Escape/Enter, phase 2: the grid is home)
+* feat: <kbd>Escape</kbd> closes the innermost open thing, one per press – an edited text or field, the command palette, the menu, the properties panel, a zoomed-in photo, the grid's clipboard/selection/pinned section – and with nothing left it opens the grid on the current frame; in the grid it returns to the frame the grid was opened from. The kiosk mode too (the grid pauses the auto-forward, closing it resumes it)
+* feat: <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor (on a pinned section it collapses/expands it, as before)
+* enh: the menu ☰ moved from <kbd>Escape</kbd> to <kbd>F10</kbd> (taken over from the browser's own menu, Chromium and Firefox) and <kbd>Alt+H</kbd>
+* enh: embed – Escape during the playback still closes at once, but once the visitor has used the grid it leads frame → grid → close; picker mode: Escape, the ✕ icon and Back report the new `cancelled` event instead of `confirmed`, <kbd>Enter</kbd> confirms
+* fix: the auxiliary window forwarded keys to the projector while its own layout dialog was open (with the focus outside the dialog)
+
 ### Keys (Escape/Enter, phase 1)
 * enh: WebHotkeys 2.0.0 – Escape in a text field goes to the field first, Enter/Space on a focused button press it, a dialog keeps its own keys
 * fix: "Show splashscreen" moved from <kbd>Alt+M</kbd> to <kbd>Alt+Shift+M</kbd> – on a frame without a video, the mute key ended the presentation; "Rename presentation…" moved from <kbd>Alt+N</kbd> (taken by "Insert new frame" in editing mode) to <kbd>F2</kbd>
