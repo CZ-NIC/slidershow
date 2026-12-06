@@ -29,6 +29,8 @@
  * @property {number} [step] `<input type=number>` step.
  * @property {(pl: Playback, el: Element) => void} [applied] Side effect after a write (re-layout, repaint…);
  *  the actor's own refresh (`Frame.refresh_actor`) runs for every property anyway.
+ * @property {{text: string, title: string, when: (pl: Playback) => boolean, action: (pl: Playback) => void}} [button]
+ *  An extra button on the media's own row.
  */
 
 /** Panel groups in their display order. */
@@ -46,6 +48,10 @@ const PROPERTIES = {
     "panorama": {
         type: "tokens", group: "Transform", levels: ACTOR_LEVELS, kinds: ["img"], default: "auto 1.6",
         placeholder: "auto | none | always · left right up down · 1.6 · 8s",
+        button: {
+            text: "→ step-points", title: "Turn this panorama into step-points to fine-tune it by hand",
+            when: pl => Boolean(pl.frame.panorama_plan), action: pl => pl.frame.panorama_to_points(),
+        },
     },
     "step-points": { type: "points", group: "Transform", levels: ACTOR_LEVELS, kinds: ["img"], nonscalar: true, hotkey: "Alt+s" },
     "video-points": { type: "points", group: "Video", levels: ACTOR_LEVELS, kinds: ["video"], nonscalar: true, hotkey: "Alt+v" },

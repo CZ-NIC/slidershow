@@ -94,3 +94,59 @@ test("an array-valued property stays an array, whatever its numbers look like", 
 
     expect(values).toEqual({ video: [[2]], step: [[]] })
 })
+
+test("a point list comes back frozen – the cached copy is shared by every caller", async ({ page }) => {
+    await page.goto(FIXTURE)
+    await expect(page.locator("#start")).toBeVisible()
+    const r = await page.evaluate(() => {
+        $("#a1").attr("sli-step-points", "[[1,2,3],[4,5,6]]")
+        prop_invalidate()
+        const points = prop("step-points", $("#a1"))
+        try {
+            points[0][0] = 99
+        } catch (e) { }
+        return { frozen: Object.isFrozen(points) && Object.isFrozen(points[0]), again: prop("step-points", $("#a1"))[0][0] }
+    })
+    expect(r).toEqual({ frozen: true, again: 1 })
+})
+
+test("prop_write sets or removes the attribute, invalidates the cache and announces the change", async ({ page }) => {
+    await page.goto(FIXTURE)
+    await expect(page.locator("#start")).toBeVisible()
+    const r = await page.evaluate(() => {
+        const seen = []
+        document.addEventListener("sli-prop", e => seen.push(e.detail.property))
+        const $a1 = $("#a1")
+        prop("duration", $a1) // cached
+        prop_write($a1, "duration", 7)
+        const written = prop("duration", $a1)
+        prop_write($a1, "duration", null)
+        return { written, removed: $a1.attr("sli-duration"), inherited: prop("duration", $a1), seen }
+    })
+    expect(r).toEqual({ written: 7, removed: undefined, inherited: 2, seen: ["duration", "duration"] })
+})
+
+test("prop() options: a fallback property, and the live CSS of an actor", async ({ page }) => {
+    await page.goto(FIXTURE)
+    await expect(page.locator("#start")).toBeVisible()
+    const r = await page.evaluate(() => {
+        const $a1 = $("#a1")
+        const fallback = prop("step-duration", $a1, null, { fallback: "duration" })
+        $a1.css("rotate", "33deg")
+        return { fallback, css: prop("rotate", $a1, null, { css: true }), dom: prop("rotate", $a1) }
+    })
+    expect(r).toEqual({ fallback: 1, css: 33, dom: 90 })
+})
+
+test("set_prop is undoable and goes back to the frame it was made in", async ({ page }) => {
+    await page.goto(FIXTURE + "#1?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(0)
+    await page.evaluate(() => playback.set_prop($("#a1"), "duration", 9))
+    expect(await page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("9")
+    await page.evaluate(() => playback.goToFrame(2))
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => playback.frame.index)).toBe(0)
+    expect(await page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("1")
+    await page.evaluate(() => playback.changes.redo())
+    expect(await page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("9")
+})

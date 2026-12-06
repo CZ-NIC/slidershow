@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – tokens `auto|always|none`, a threshold relative to the screen's proportion (default `1.6`: a 2.17:1 phone photo no longer pans, a real panorama does), a direction `right|left|down|up` (tall photos pan too) and a duration like `8s`; inherited token by token. The panorama now runs on the step-points engine: Space or a click skips it without leaving the frame or pausing the playback, step-points on the image win over it, and *→ step-points* in the properties panel turns it into editable points
+* feat: the properties panel lists every property, including the ones with their own shortcut (shown as a clickable badge, kept in sync when the shortcut is used): backdrop, tags, loop-presentation, hidden-tag mode, step-li/step-class/step-shown and more; enum and yes/no properties are drop-downs, a value set on the element is outlined and has a × to remove it
+* enh: properties panel keyboard – Alt+P focuses the filter, ↓/Enter go to the first field, ↑/↓ (Ctrl+↑/↓ from a list) move between fields, Alt+PageUp/PageDown switch levels; Space/Enter act on the focused button or heading instead of moving the presentation on
+* fix: properties panel – typing points JSON doubled the pills, the filter reopened collapsed groups, and an edit undone from another frame did not return to it; text fields preview live and make one undo step
+* enh: rotating (r, Shift+R) is undoable
 * fix: sorting a section by date put every photo dated from its file (a phone's converted photo, a video) before every EXIF-dated one of the same hour – the file time is now written as `2019-06-01T12:30:00` like the EXIF one, and a presentation exported with the older `12-30-00` sorts right too
 * fix: grouping by day/month/hour used UTC, so a photo taken shortly after midnight landed in the previous day – the photo's own (local) time decides now
 * fix: opening the grid during auto-forward silently moved one frame on behind it and then stalled, and closing the grid stopped auto-forward for good – the grid now pauses it and closing the grid resumes it (a presentation paused beforehand stays paused)

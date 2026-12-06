@@ -96,7 +96,27 @@ It costs next to nothing: the photo (its [thumbnail](#thumbnail-preview-sli-thum
 
 ## Panoramic images
 
-When an image is much longer than the screen, we show it slowly first before resizing it to fit the screen. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). It starts when the image proportion width / height > `sli-panorama-threshold=2`.
+### `sli-panorama`
+A photo much wider (or taller) than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). Space or a click on the photo skips the panorama.
+
+The value is a list of tokens, each optional, in any order:
+
+| token | meaning |
+|---|---|
+| `auto` (default) / `always` / `none` | plan the panorama only for a photo wide enough / for any photo larger than the screen / never |
+| a number, ex. `1.6` (default) | the threshold: how many times the photo's proportion has to exceed the **screen's** one. A 2.17:1 phone photo on a 16:9 screen is 1.22 times wider – no panorama; a 5:1 panorama is 2.8 times wider. |
+| `right` `left` `down` `up` | where the camera travels to. Default: `right` for a wide photo (starts at its left edge), `down` for a tall one. |
+| a duration, ex. `8s` | how long the pan takes; default about 100 px of the screen per second, at most 15 s |
+
+Tokens are inherited one by one: `<section sli-panorama="none">` switches the panoramas of a whole section off, an image inside it with `sli-panorama="always"` keeps them, while `sli-panorama="left"` on an image only changes the direction, keeping the mode and the threshold from above.
+
+```html
+<main sli-panorama="2"> <!-- only photos twice as wide as the screen -->
+    <article><img src="beach.jpg" sli-panorama="left 8s" /></article>
+</main>
+```
+
+The panorama is played by the same engine as [`sli-step-points`](#sli-step-points), and an image with step-points has no panorama. To fine-tune one, click *→ step-points* next to `panorama` in the properties panel (<kbd>Alt+P</kbd>): the panorama is written as three step-points (start, end, the whole photo) and the image gets `sli-panorama="none"`. Undoable.
 
 ## Preload
 When you have thousands of images, your browser may choke. Use `sli-src` instead of `src` as a preload.

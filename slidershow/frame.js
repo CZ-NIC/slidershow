@@ -133,7 +133,7 @@ class Frame {
      * (Zero aware, you can safely set `sli-prop=0`.)
      * @param {string} property
      * @param {JQuery|null} $actor What element to check the prop of. If null, frame is checked.
-     * @param {any} def Custom default value if not set in DOM (when PROP_DEFAULT default value is not desirable).
+     * @param {any} def Custom default value if not set in DOM (when the PROPERTIES default is not desirable).
      * @returns
      */
     prop(property, $actor = null, def = null) {
@@ -1590,6 +1590,31 @@ class Frame {
                 { position: FrameZoom.DEFAULT_ZOOM, transition: 1 },
             ])
         }
+    }
+
+    /**
+     * Replace the automatic panorama with the very same route as `sli-step-points` – to fine-tune it by hand
+     * (Alt+P, the point pills). One undoable step: the points on the photo, `sli-panorama="none"`.
+     * The route was computed for this screen's proportions; on a different screen it is kept as it is.
+     */
+    panorama_to_points() {
+        const plan = this.panorama_plan
+        if (!plan) {
+            return
+        }
+        const pl = this.playback
+        const el = this.$actor[0]
+        const index = this.index
+        const before = { points: el.getAttribute("sli-step-points"), panorama: el.getAttribute("sli-panorama") }
+        const round = (/** @type {number[]} */ p) => p.map(n => Math.round(n * 10) / 10)
+        // the first point is where the frame opens; then along the photo (and stay), then out to the whole of it
+        const points = JSON.stringify([round(plan.start), [...round(plan.end), Math.round(plan.duration * 10) / 10, 0], [0, 0, 1, 1]])
+        const apply = (/** @type {?string} */ points, /** @type {?string} */ panorama) => {
+            prop_write(el, "step-points", points)
+            prop_write(el, "panorama", panorama)
+            pl.goToFrame(index) // prepare the frame anew – the steps, the (no) panorama
+        }
+        pl.changes.undoable("Panorama → step-points", () => apply(points, "none"), () => apply(before.points, before.panorama))
     }
 
     /**
