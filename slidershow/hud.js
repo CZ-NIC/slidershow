@@ -95,18 +95,12 @@ class Hud {
          * ten-thousand-frame presentation froze the tab for minutes on every reset(). */
         this.thumbnailIndex = new Map()
         this.propertyPanel = new PropertyPanel(this)
-        /** @type {?PropertyPanelPoints} The step-points editor for the current frame's own <img>, if any – set by properties(). Used by the Alt+s shortcut so it never guesses via the DOM. */
-        this.ownStepPoints = null
-        /** @type {?PropertyPanelPoints} Same as ownStepPoints, for the current frame's own <video> video-points. Used by the Alt+v shortcut. */
-        this.ownVideoPoints = null
-        /** @type {string} Which property-panel level tab (Frame/Section/Main) was last active – restored across properties() rebuilds. */
-        this._activePropLevel = "Frame"
-        /** @type {Set<string>} Names of the property-panel's thematic <details> groups that are open – restored across properties() rebuilds. All open by default; the user's own collapses persist from then on. */
-        this._openPropGroups = new Set(["Notes", "Transform", "Video", "Timing"])
         /** @type {?{page: string, text: string}[]} Documentation pages, once fetched (see fetch_help). */
         this._help = null
         /** @type {?Promise<{page: string, text: string}[]>} In-flight docs download – shared so concurrent callers fetch once. */
         this._helpPromise = null
+        /** @type {?{docs: {page: string, text: string}[], texts: Map<string, ?string>}} get_help() results for `docs` */
+        this._helpMemo = null
         this.palette = new CommandPalette(this)
         this.init_grid()
 
@@ -408,20 +402,8 @@ class Hud {
         suspended.videos.forEach(v => v.play().catch(() => { })) // a rejected play() just means it stays paused
     }
 
-    async toggle_properties() {
-        this.$hud_properties.toggle()
-        // Both the panel and the Escape menu live in the top-right corner; the class lets the
-        // stylesheet move the menu column aside for as long as the panel is there (style.css).
-        $hud.toggleClass("properties-open", this.properties_visible)
-        this.refresh_points_badge()
-        if (this.properties_visible && this.playback.frame) {
-            // when restoring session from the hash, frame is not ready yet
-            await this.properties()
-        }
-        // NOTE: operation.properties is intentionally never enabled/disabled here – its Alt+s / Alt+v /
-        // Alt+[ / Alt+] shortcuts open this very panel on demand, so they must work regardless of
-        // whether it's currently visible (see propertiesInit()).
-        this.playback.session.store()
+    toggle_properties() {
+        return this.propertyPanel.toggle()
     }
     toggle_progress() {
         this.$hud_progress.toggleClass("on")
@@ -1093,14 +1075,7 @@ class Hud {
         if (this.grid_visible) {
             this.display_grid(scrollToCurrent)
         }
-        if (this.properties_visible) {
-            this.properties()
-        } else {
-            // The point editors belong to the (now stale) panel rows built for a previous frame –
-            // drop them so Alt+s / Alt+v rebuild them for this one instead of editing the old frame.
-            this.ownStepPoints = null
-            this.ownVideoPoints = null
-        }
+        this.propertyPanel.frame_changed()
         this.refresh_points_badge()
         this.refresh_data_saver()
         // Whether *this* frame is standing in for something is only settled once its media has been
@@ -1143,252 +1118,29 @@ class Hud {
      * edited right there – no need to open the panel at all. An image or a video always gets the
      * badge, even with no points yet – the trailing "+" is the only hint the frame can carry them.
      *
-     * Pills are fully interactive, the same as the properties panel's own point list (built via
-     * `panel.new_point()`, reused as-is): clicking one activates it directly (state 2 – live
-     * drag-editing for a step-point, the rule dialog for a video-point) without opening the
-     * properties panel; the currently active pill, or the one matching wherever the presentation
-     * currently stands (state 1, see `Frame.currentPointIndex`), gets a details row with its
-     * transition/duration inputs and a remove button (see `_pointDetails()`). Requires the
-     * `PropertyPanelPoints` instance – `ensureOwnPoints()` builds it (cheaply, without opening or
-     * rebuilding the whole panel) on first need.
+     * Pills are fully interactive – one more view of the same `PointsEditor` the panel shows: clicking one
+     * activates it directly (state 2) without opening the properties panel; the active pill, or one just
+     * added, gets a details row with its fields and a remove button.
      * Editing mode only – during a plain playthrough they are noise.
      */
     refresh_points_badge() {
         const $badge = this.$hud_points.empty()
-        const frame = this.playback.frame
-        const $actor = frame?.$actor
+        const $actor = this.playback.frame?.$actor
         if (this.properties_visible || !this.playback.editing_mode || !$actor?.length) {
             return $badge.hide()
         }
-
-        const tagName = $actor.prop("tagName")
-        let any = false
-        for (const kind of Hud.POINT_KINDS) {
-            const { p, icon, tag, which } = kind
-            if (tagName !== tag) {
-                continue
-            }
-            any = true
-            const panel = this.ensureOwnPoints(which)
-            const $row = $("<div/>", { "class": "points-row" })
-                .append($("<span/>", { "class": "points-icon", text: icon, title: `sli-${p}` }))
-            panel?.points.forEach((point, i) => {
-                // Drag-reordering is a panel-only affordance – in this small a pill, a real user's
-                // (and Playwright's) double-click-to-remove is prone to reading as a drag start once
-                // draggable="true" is in play, so the badge turns it off.
-                const $pill = panel.new_point(point).removeAttr("draggable").off("dragstart dragend dragover drop")
-                if (i === frame.currentPointIndex) {
-                    $pill.addClass("current")
-                }
-                if (panel.activePoint === point) {
-                    $pill.addClass("active")
-                }
-                $row.append($pill)
-                if (panel.activePoint === point || panel.justAddedPoint === point) {
-                    $row.append(this._pointDetails(panel, point, $pill, p))
-                }
-            })
-            // Same "+" as the panel's own point-adding button, so it works even with the panel closed.
-            // stopPropagation: a click anywhere on a pill activates it – this button is not a pill.
-            $row.append($("<div/>", { "class": "hud-point hud-point-add", title: tag === "IMG" ? "Add step point (Alt+S)" : "Add video point (Alt+V)" })
-                .append($("<span/>", { text: "+" }))
-                .on("click", e => {
-                    e.stopPropagation()
-                    this.playback.operation.addPoint(which, tag === "VIDEO")
-                }))
-                .appendTo($badge)
+        const p = $actor.is("img") ? "step-points" : "video-points"
+        const editor = this.propertyPanel.points(p)
+        if (!editor) {
+            return $badge.hide()
         }
-        $badge.toggle(any)
-    }
-
-    /** Property name / icon / tag / `Hud` field for each kind of point badge – shared by
-     * `refresh_points_badge()` and `ensureOwnPoints()`.
-     * @type {{p: string, tag: string, which: "ownStepPoints"|"ownVideoPoints", videoStep: boolean, icon: string}[]} */
-    static POINT_KINDS = [
-        { p: "step-points", tag: "IMG", which: "ownStepPoints", videoStep: false, icon: "📸" },
-        { p: "video-points", tag: "VIDEO", which: "ownVideoPoints", videoStep: true, icon: "🎬" },
-    ]
-
-    /**
-     * Build (once) the `PropertyPanelPoints` instance for `which` ("ownStepPoints"/"ownVideoPoints"),
-     * without opening or rebuilding the whole properties panel – just the one input row it needs, the
-     * same way `properties()` resolves it (see `_ownedInput()`). Shared by the corner badge (so its
-     * pills are always interactive) and `Operation.addPoint()`'s Alt+s / Alt+v shortcuts.
-     * @param {"ownStepPoints"|"ownVideoPoints"} which
-     * @returns {?PropertyPanelPoints}
-     */
-    ensureOwnPoints(which) {
-        if (this[which]) {
-            return this[which]
-        }
-        const $actor = this.playback.frame?.$actor
-        const kind = Hud.POINT_KINDS.find(k => k.which === which)
-        if (!$actor?.length || $actor.prop("tagName") !== kind.tag) {
-            return null
-        }
-        const $rows = this.propertyPanel.input_ancestored(kind.p, $actor)
-        // Attach the rows into the (hidden) panel DOM, even though the rest of the panel is never
-        // built: a property's undo callback re-locates its <input> with a document-wide `[name=…]`
-        // selector (PropertyPanel._field()), which only finds elements actually in the document –
-        // a detached <input> would silently desync from `pl.changes.undo()`.
-        $rows.appendTo(this.$hud_properties)
-        const $input = this._ownedInput($rows, kind.p)
-        this[which] = $input ? new this.propertyPanel.points(this.playback, $input, kind.videoStep) : null
-        return this[which]
-    }
-
-    /**
-     * Detail row for a state-2 (active) or just-added point: its own fields, on their own line
-     * rather than squeezed into the pill, plus a remove button – shown only for that one point (see
-     * `refresh_points_badge()`), so a plain pill stays uncluttered. A step-point carries just the
-     * transition/duration of its zoom; a video point carries its whole rule set (see
-     * `_videoPointFields()`). Live-updates the pill's label while typing (mirrors how dragging a
-     * point live-updates its position, see `PropertyPanelPoints.enter()`) and only commits an undo
-     * step on `change` (blur / spinner release / Enter) – see `PropertyPanelPoints.refresh_points()`.
-     * @param {PropertyPanelPoints} panel
-     * @param {PointStep} point
-     * @param {JQuery} $pill
-     * @param {string} attr `step-points` or `video-points` – for the input titles only.
-     * @returns {JQuery}
-     */
-    _pointDetails(panel, point, $pill, attr) {
-        const mnemonic = panel._mnemonic.bind(panel)
-        // Live: only reflect the value in the point's own label, same as dragging a point live-
-        // updates its position (PropertyPanelPoints.enter()) – .hud-point-label, not the plain
-        // <span> refresh_points() itself targets, since that would also catch the mnemonic <span>s.
-        const relabel = () => $pill.find(".hud-point-label").text(point.toString())
-        // Commit: persist the whole points array to the <input> and register one undo step.
-        const commit = () => panel.refresh_points()
-        // A click anywhere on a pill activates it – these controls are not the pill.
-        const stop = (/** @type {JQuery.Event} */ e) => e.stopPropagation()
-        const number = (/** @type {*} */ value, /** @type {Object} */ attrs) => $("<input/>",
-            Object.assign({ type: "number", step: 0.1, class: "hud-point-duration", value: value ?? "" }, attrs))
-            .on("click", stop)
-
-        /** transition-duration / duration of the point's zoom, ie. `position[index]` */
-        const zoomField = (/** @type {string} */ label, /** @type {string} */ key, /** @type {number} */ index, /** @type {string} */ title) => {
-            const $input = number(point.position[index], {
-                min: 0, title,
-                placeholder: prop(index === 3 ? "step-transition-duration" : "step-duration", this.playback.frame.$actor),
-            })
-            $input
-                .on("input", () => {
-                    // A default-position point's array is empty (or shorter than 3) – holes there read as
-                    // `undefined` for now (FrameZoom.set()'s own defaults apply), but `JSON.stringify` turns
-                    // them into real `null`s once saved, which would break the reload (null fails the `??`
-                    // fallback that `undefined` passes). Fill them with the actual identity/current position
-                    // first, so the point keeps meaning "default view" after a reload too.
-                    if (point.position.length < 3) {
-                        point.position = panel.zoom.get(panel.$actor)
-                    }
-                    point.position[index] = $input.val() === "" ? undefined : Number($input.val())
-                    relabel()
-                })
-                .on("change", commit)
-            return $("<label/>", { class: "hud-point-duration-label", title }).append(mnemonic(label, key, $input), $input)
-        }
-        const $remove = $("<button/>", { type: "button", "class": "hud-point-remove", text: "✕", title: "Remove this point" })
-            .on("click", e => {
-                e.stopPropagation()
-                if (panel.activePoint === point) {
-                    panel.activePoint = null
-                }
-                if (panel.justAddedPoint === point) {
-                    panel.justAddedPoint = null
-                }
-                point.remove(panel)
-                this.refresh_points_badge()
-            })
-        if (point.videoStep) {
-            return $("<div/>", { "class": "hud-point-details hud-video-point" }).append(
-                ...this._videoPointFields(panel, point, { number, mnemonic, relabel, commit, stop }),
-                // A video point's `duration` would mean nothing – it is not a step that ends, the video
-                // itself decides when the next point comes. Only the zoom's transition applies.
-                zoomField("Transition", "i", 3, `sli-${attr}: how long the zoom to this point takes (s)`),
-                $remove)
-        }
-        return $("<div/>", { "class": "hud-point-details" }).append(
-            zoomField("Transition", "i", 3, `sli-${attr}: transition-duration of this point (s)`),
-            zoomField("Duration", "u", 4, `sli-${attr}: duration of this point (s)`),
-            $remove)
-    }
-
-    /**
-     * The video-point half of `_pointDetails()`: the rule set (`[startTime, "goto:…", "rate:…",
-     * "pause", "mute"]`) that a plain position cannot express. Edited here, in place, rather than in
-     * a dialog over the video – the point describes one exact moment, so the moment has to stay
-     * visible while its rules are tuned (`PropertyPanelPoints._activate()` pauses the video and parks
-     * it there; the zoom is taken live from whatever the user pans/zooms the video to meanwhile).
-     * The Alt+v dialog is left with the one question that only a *new* point can be asked – whether
-     * the marked time starts a point or finishes the cut before it.
-     *
-     * Only the fields whose word holds a still-unused letter get a mnemonic – most of the alphabet is
-     * taken by the global Alt hotkeys (see operation.js), and a duplicate accesskey silently wins over one.
-     * @param {PropertyPanelPoints} panel
-     * @param {PointStep} point
-     * @param {{number: function(*, Object=): JQuery, mnemonic: function(string, string, JQuery): JQuery,
-     *   relabel: function(): void, commit: function(): void, stop: function(JQuery.Event): void}} tools
-     * @returns {JQuery[]}
-     */
-    _videoPointFields(panel, point, { number, mnemonic, relabel, commit, stop }) {
-        const video = /** @type {HTMLVideoElement} */ (panel.$actor[0])
-        const label = (/** @type {string} */ title, /** @type {JQuery[]} */ ...content) =>
-            $("<label/>", { class: "hud-point-duration-label", title }).append(...content)
-
-        const $time = number(point.startTime, { min: 0, step: 0.01, title: "sli-video-points: the moment this point takes effect (s)" })
-            .on("input", () => {
-                point.startTime = $time.val() === "" ? 0 : Number($time.val())
-                relabel()
-            })
-            // Seek there too, so the video shows the moment the number talks about. (The seek's own
-            // `timeupdate` writes the very same time back through the live sync, see PointStep.enter().)
-            .on("change", () => {
-                video.currentTime = Number($time.val())
-                commit()
-            })
-
-        /** Checkbox + number pair for an optional numeric rule (`goto`, `rate`). */
-        const rule = (/** @type {string} */ text, /** @type {?string} */ key, /** @type {string} */ name,
-            /** @type {number} */ fallback, /** @type {string} */ title, /** @type {number} */ step = 0.1) => {
-            const $on = $("<input/>", { type: "checkbox", checked: point[name] != null }).on("click", stop)
-            const $value = number(point[name] ?? fallback, { title, step })
-            const sync = () => {
-                point[name] = $on.prop("checked") && $value.val() !== "" ? Number($value.val()) : undefined
-                relabel()
-            }
-            $value.on("input", sync).on("change", () => { sync(); commit() })
-            $on.on("change", () => { sync(); commit() })
-            return label(title, $on, key ? mnemonic(text, key, $on) : $("<span/>", { text }), $value)
-        }
-
-        const $pause = $("<input/>", { type: "checkbox", checked: !!point.pause })
-            .on("click", stop)
-            .on("change", () => {
-                point.pause = $pause.prop("checked") || undefined
-                relabel()
-                commit()
-            })
-        const $sound = $("<select/>", { class: "hud-point-sound", title: "sli-video-points: mute/unmute the video from here on" })
-            .append(
-                $("<option/>", { value: "", text: "🔊 keep" }),
-                $("<option/>", { value: "mute", text: "🔇 mute" }),
-                $("<option/>", { value: "unmute", text: "🔊 unmute" }))
-            .val(point.mute ? "mute" : point.unmute ? "unmute" : "")
-            .on("click", stop)
-            .on("change", () => {
-                point.mute = $sound.val() === "mute"
-                point.unmute = $sound.val() === "unmute"
-                relabel()
-                commit()
-            })
-
-        return [
-            label("sli-video-points: the moment this point takes effect (s)", $("<span/>", { text: "⏱" }), $time),
-            rule(" jump to ", "j", "goto", null, "sli-video-points: jump to this time when the point is reached (s)", 0.01),
-            rule(" rate ×", null, "rate", video.playbackRate, "sli-video-points: playback rate from here on"),
-            label("sli-video-points: pause the video here", $pause, mnemonic(" pause", "u", $pause)),
-            $sound,
-        ]
+        const $row = $("<div/>", { "class": "points-row" })
+            .append($("<span/>", { "class": "points-icon", text: p === "step-points" ? "📸" : "🎬", title: `sli-${p}` }))
+            .appendTo($badge)
+        // the pills follow the editor from now on (no drag-reordering in so small a pill row – a
+        // double-click-to-remove would be prone to reading as a drag start)
+        editor.view($("<span/>", { "class": "points-pills" }).appendTo($row))
+        $badge.show()
     }
 
     /**
@@ -1535,9 +1287,7 @@ class Hud {
         this._grid_failed.clear()
         this._updateGridRetryBadge()
         this.reset_thumbnails()
-        this.$hud_properties.html("")
-        this.ownStepPoints = null
-        this.ownVideoPoints = null
+        this.propertyPanel.reset()
         this.reset_grid()
     }
 
@@ -1556,224 +1306,6 @@ class Hud {
                 this.grid.scrollToAnchor(pos)
             }
         }
-    }
-
-    /**
-     * `input_ancestored()` returns one <input> row per ancestor level (actor first, then its
-     * parents) for a property that can be set at any of them (ex: `sli-step-points` set on the
-     * <article> instead of the <img> itself, see docs/images.md). Pick the row whose own element
-     * actually carries the attribute – not just the actor's (often empty) row – so
-     * `ownStepPoints`/`ownVideoPoints` end up pointed at the points that are really in effect.
-     * Falls back to the actor's own row when nothing carries the attribute yet (ex: no points added).
-     * @param {JQuery} $rows Rows as returned by `pp.input_ancestored()`
-     * @param {string} p Property name (ex: 'step-points')
-     * @returns {?HTMLElement}
-     */
-    _ownedInput($rows, p) {
-        const $inputs = $rows.find("input")
-        return $inputs.filter((_, el) => $(el).data("target")?.hasAttribute(`sli-${p}`)).get(0) ?? $inputs.get(0) ?? null
-    }
-
-    /**
-     * Properties pane. Builds the raw rows (unchanged generation logic – input_ancestored/input/
-     * textarea, undo wiring and all) bucketed by theme, then hands them to _renderPropertyPanel()
-     * which lays them out as level tabs (Frame/Section/Main) with collapsible groups + a filter box.
-    */
-    async properties() {
-        await this.fetch_help()
-        const pp = this.propertyPanel
-        const frame = this.playback.frame
-        const $frame = frame.$frame
-        const $actor = frame.$actor
-
-        this.ownStepPoints = null
-        this.ownVideoPoints = null
-
-        /** @type {Record<string, HTMLElement[]>} theme name -> row <div>s, mixed ancestor levels (split by data-el-tag in _renderPropertyPanel) */
-        const groups = { "Notes": [], "Transform": [], "Video": [], "Timing": [] }
-
-        // rotate/step-points/video-points/playback-rate/video can ALSO be set on the frame's own
-        // <article> (applying to every media element inside it, per docs/images.md), duplicating the
-        // actor's own row for a case that's only ever relevant with more than one image/video per
-        // frame – which is rare. Hide that duplicate by default (a "+ …" link in the group reveals it)
-        // unless it's already carrying a value or there's actually more than one actor to justify it.
-        const hasMultipleActors = $frame.find("video, img").length > 1
-        const markFrameRowHideable = (/** @type {HTMLElement[]} */ rows, /** @type {string} */ p) => {
-            if (hasMultipleActors || $frame.attr(`sli-${p}`) !== undefined) {
-                return
-            }
-            const articleRow = rows.find(row => row.getAttribute("data-el-tag") === "ARTICLE")
-            if (articleRow) {
-                articleRow.classList.add("frame-override")
-                articleRow.hidden = true
-            }
-        }
-
-        // Presenter's notes. Unlike everything else here they live in an HTML comment, not in an
-        // sli-* attribute, hence the custom writer instead of `input_ancestored`. First, because
-        // it is the field one actually writes in – the rest are values one occasionally tweaks.
-        groups.Notes.push(...pp.textarea("notes", $frame, frame.get_notes_raw(),
-            "Shown in the auxiliary window (Alt+W)",
-            v => {
-                frame.set_notes(v || "")
-                this.playback.refresh_aux()
-            },
-            "Presenter's notes for this frame, shown in the auxiliary window (Alt+W). Markdown supported.").get())
-
-        // element properties
-        if ($actor.length) {
-            // handle media properties
-            const rotateRows = pp.input_ancestored("rotate", $actor).get()
-            markFrameRowHideable(rotateRows, "rotate")
-            groups.Transform.push(...rotateRows)
-
-            if ($actor.prop("tagName") === "IMG") {
-                // step-points property
-                const $rows = pp.input_ancestored("step-points", $actor)
-                const $stepInput = this._ownedInput($rows, "step-points")
-                this.ownStepPoints = $stepInput ? new pp.points(this.playback, $stepInput, false) : null
-                const stepPointRows = $rows.get()
-                markFrameRowHideable(stepPointRows, "step-points")
-                groups.Transform.push(...stepPointRows)
-            } else if ($actor.prop("tagName") === "VIDEO") {
-                // playback-rate property
-                const rateRows = pp.input_ancestored("playback-rate", $actor, "number").get()
-                markFrameRowHideable(rateRows, "playback-rate")
-                groups.Video.push(...rateRows)
-
-                // video-cut property
-                const cut = frame.getVideoCut($actor)
-                const original = [cut.start, cut.stop].filter(v => v !== undefined).join(",") || undefined
-                groups.Video.push(...pp.input("video-cut", $actor, "", original, "text", "START[,STOP]", val => {
-                    const [start, stop] = val ? val.split(",").map(v => v === "" ? undefined : Number(v)) : [undefined, undefined]
-                    if (!frame.setVideoCut($actor, start, stop)) {
-                        this.info("Not implemented changing this syntax of video URL")
-                    }
-                }).get())
-
-                // video-points property
-                const $vrows = pp.input_ancestored("video-points", $actor)
-                const $videoInput = this._ownedInput($vrows, "video-points")
-                this.ownVideoPoints = $videoInput ? new pp.points(this.playback, $videoInput, true) : null
-                const videoPointRows = $vrows.get()
-                markFrameRowHideable(videoPointRows, "video-points")
-                groups.Transform.push(...videoPointRows)
-
-                // video property
-                // The `video` attribute can be derived also from the real HTML attributes which is not here implemented to bear.
-                const videoRows = pp.input_ancestored("video", $actor).get()
-                markFrameRowHideable(videoRows, "video")
-                groups.Video.push(...videoRows)
-            }
-        }
-
-        // frame properties
-        // XX step-li might be checkbox, some of them can go to any element, not just its frame
-        const timingProps = ["duration", "transition-duration", "step-li", "step-duration", "step-class", "step-shown", "step-transition-duration"]
-        for (const p of timingProps) {
-            groups.Timing.push(...pp.input_ancestored(p, $frame).get())
-        }
-        // XX sli-step could be implemented for any focused element
-
-        this._renderPropertyPanel(groups)
-    }
-
-    /**
-     * Lay the collected property rows out as level tabs (Frame/Section/Main, each only rendered
-     * when it actually has rows) with collapsible thematic <details> groups inside, plus a name
-     * filter that reveals matching rows across every tab regardless of collapsed state.
-     * @param {Record<string, HTMLElement[]>} groups theme name -> row <div>s (mixed ancestor levels)
-     */
-    _renderPropertyPanel(groups) {
-        const LEVEL_TAGS = { Frame: ["IMG", "VIDEO", "ARTICLE"], Section: ["SECTION"], Main: ["MAIN"] }
-        // Section/Main tabs hold exactly one ancestor level each, so a row's "(section)"/"(main)"
-        // qualifier (see property_panel.js's _field()) is redundant with the tab it's already sitting
-        // in – only the Frame tab actually mixes two levels (the actor itself vs. its <article>) and
-        // needs to keep the qualifier to tell those apart.
-        const REDUNDANT_QUALIFIER = { Section: "(section)", Main: "(main)" }
-        const $props = this.$hud_properties.empty()
-        const $filter = $("<input/>", { type: "search", placeholder: "🔍 Filter properties…", "class": "prop-filter" })
-        const $tabs = $("<div/>", { "class": "prop-tabs" })
-        /** @type {Record<string, JQuery>} level name -> its tab-content container (only populated levels) */
-        const $levels = {}
-
-        const activate = level => {
-            this._activePropLevel = level
-            $tabs.children().each((_, btn) => { $(btn).toggleClass("active", $(btn).text() === level) })
-            Object.entries($levels).forEach(([l, $el]) => $el.toggleClass("active", l === level))
-        }
-
-        for (const [level, tags] of Object.entries(LEVEL_TAGS)) {
-            const $level = $("<div/>", { "class": "prop-tab-content" })
-            for (const [theme, rows] of Object.entries(groups)) {
-                const own = rows.filter(row => tags.includes(row.getAttribute("data-el-tag")))
-                if (!own.length) {
-                    continue
-                }
-                if (REDUNDANT_QUALIFIER[level]) {
-                    own.forEach(row => {
-                        const $label = $(row).children("label")
-                        $label.text($label.text().replace(` ${REDUNDANT_QUALIFIER[level]}`, ""))
-                    })
-                }
-                const $details = $("<details/>", { "class": "prop-group" })
-                    .prop("open", this._openPropGroups.has(theme))
-                    .on("toggle", e => {
-                        this._openPropGroups[$(e.target).prop("open") ? "add" : "delete"](theme)
-                    })
-                    .append($("<summary/>", { text: theme }))
-                    .append(own)
-                    .appendTo($level)
-
-                // rows hidden by markFrameRowHideable() (hud.js's properties()) – reveal them on demand
-                const hiddenOverrides = own.filter(row => row.hidden)
-                if (hiddenOverrides.length) {
-                    $("<a/>", { "class": "reveal-frame-override", "href": "#", "text": "+ set for the whole frame too" })
-                        .on("click", e => {
-                            e.preventDefault()
-                            hiddenOverrides.forEach(row => { row.hidden = false })
-                            $(e.currentTarget).remove()
-                        })
-                        .appendTo($details)
-                }
-            }
-            if (!$level.children().length) {
-                continue // ex: no <section> ancestor between the frame and <main> – skip that tab entirely
-            }
-            $levels[level] = $level
-            $("<button/>", { type: "button", text: level }).on("click", () => activate(level)).appendTo($tabs)
-        }
-
-        if (!$levels[this._activePropLevel]) {
-            this._activePropLevel = Object.keys($levels)[0]
-        }
-
-        $filter.on("input", () => {
-            const q = String($filter.val()).trim().toLowerCase()
-            $props.toggleClass("searching", Boolean(q))
-            $props.find(".prop-group").each((_, det) => {
-                const $det = $(det)
-                let anyVisible = false
-                $det.children("[data-property]").each((_, row) => {
-                    const $row = $(row)
-                    const match = !q || $row.attr("data-property").toLowerCase().includes(q) || $row.find("label").text().toLowerCase().includes(q)
-                    if (match && row.hidden) {
-                        // surfaced by a search hit – permanently reveal, same as the "+ set for the
-                        // whole frame too" link (a plain $row.toggle() can't override [hidden] alone)
-                        row.hidden = false
-                    }
-                    $row.toggle(match)
-                    anyVisible ||= match
-                })
-                $det.toggle(anyVisible)
-                if (q) {
-                    $det.prop("open", true)
-                }
-            })
-        })
-
-        $props.append($("<p/>", { "class": "prop-hint", "text": "Properties panel (Alt+P)" }), $filter, $tabs, ...Object.values($levels))
-        activate(this._activePropLevel)
     }
 
     /**
@@ -1798,6 +1330,9 @@ class Hud {
         if (!this._help) {
             this.fetch_help()
             text = "Loading docs, try again"
+        } else if (this._helpMemo?.docs === this._help && this._helpMemo.texts.has(`${short}:${property}`)) {
+            // every panel row asks for its tooltip on every render – the regex scan of all the docs is not cheap
+            text = this._helpMemo.texts.get(`${short}:${property}`)
         } else {
             const real_name = "sli-" + property
             // A heading may cover several properties at once (ex: "## `sli-x`, `sli-y`"),
@@ -1824,6 +1359,10 @@ class Hud {
                 }
                 break
             }
+            if (this._helpMemo?.docs !== this._help) {
+                this._helpMemo = { docs: this._help, texts: new Map() }
+            }
+            this._helpMemo.texts.set(`${short}:${property}`, text)
         }
 
         const error = `Cannot fetch help for ${property}`
@@ -1836,22 +1375,5 @@ class Hud {
         } else {
             return text || error
         }
-    }
-
-    /**
-     * Reveal the docs for a property inline, right under its row in the Properties panel.
-     * Since the panel became a tabbed, scrollable pane, a transient HUD notification was both
-     * easy to miss and liable to cover the very field one was reading about; the help now stays
-     * open next to the field until clicked away.
-     * @param {string} property ex: 'duration'
-     * @param {HTMLElement} row The property row (the <div data-property> wrapping label + field).
-     */
-    async toggle_property_help(property, row) {
-        const $row = $(row)
-        if ($row.children(".prop-help").remove().length) {
-            return // it was open – the click closed it
-        }
-        await this.fetch_help()
-        $("<div/>", { "class": "prop-help", html: this.get_help(property, false, false) }).appendTo($row)
     }
 }

@@ -14,11 +14,6 @@ const FRAME_SECTION_SELECTOR = FRAME_SELECTOR + ",main,main section"
 const VIDEO_EXTENSIONS = ["mp4", "mov", "avi", "vob", "ogv", "webm", "mts", "3gp", "mpg", "mpeg", "wmv", "hevc"]
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "jxl", "png", "gif", "avif", "webp", "heic"]
 
-// prop() memoization store – declared up here (above the main() call below) so it's initialized before
-// any load-time prop() read. See prop() / prop_invalidate() for the caching contract.
-/** @type {WeakMap<Element, Map<string, {gen:number, def:any, defProperty:?string, value:any}>>} */
-const _propCache = new WeakMap()
-let _propGen = 0
 
 /** Base for fetching the raw documentation sources (the `sli-*` reference lives in docs/*.md) */
 const DOCS_URI = "https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow@main/docs/"
@@ -71,8 +66,7 @@ Private attributes that are not documented in the README because the user should
 * Img with wzoom:
 *   [sli-wzoom] Wzoom active
 *   trigger("zoom.slidershow") new position
-*   data("wzoom_get_ratio") screen aware ratio
-*   data("wzoom_resize_off") event destructor
+*   FrameZoom keeps the WZoom instance and its screen aware ratio (FrameZoom.ratio())
 *   $(window).on("resize.wzoom")
 * Actor event "actor.slidershow" – on ex: rotate change.
     If the event has a sli- attribute associated, it happens in the frame.refresh_actor.
@@ -163,43 +157,6 @@ const AUX_SIZE_NAMES = ["Columns (left : right)", "Left column (top : bottom)", 
 const AUX_SIZE_DEFAULT = [50, 67, 67]
 const AUX_SIZE_MIN = 10
 const AUX_SIZE_MAX = 90
-
-const PROP_DEFAULT = {
-    "duration": 0,
-    "step-duration": 0,
-    "transition": "move",
-    "transition-duration": 0,
-    "step-transition-duration": 1,
-    "playback-rate": 1,
-    "video": "autoplay controls",
-    "fit": "auto",
-    "panorama-threshold": 2,
-    "start": false,
-    "loop-presentation": false,
-    "backdrop": "auto",
-    "spread-frames": "spiral",
-    "step-shown": false,
-    "rotate": 0,
-    "thumb": "",
-    "fallback": ""
-}
-const PROP_NONSCALAR = {
-    "step-points": true,
-    "video-points": true
-}
-
-// For the media, infer the property from the CSS, not from the DOM.
-const PROP_CALLBACKS = {
-    // We infer the rotation from a step.
-    // The user clicks rotate left, the actor has no sli-rotate set
-    // but the step rotated it. We return deg.
-    "rotate": $el => {
-        // computed `rotate` is "none" for a never-rotated element -> parseFloat gives NaN,
-        // which must not short-circuit the DOM walk in prop()
-        const deg = parseFloat($el.css("rotate"))
-        return isNaN(deg) ? undefined : deg
-    }
-}
 
 main()
 
@@ -352,95 +309,3 @@ function slugify(s) {
         .replace(/[-.]+$/, "") // also clears any separator the slice re-exposed at the end
 }
 
-/**
- * Return closest prop, defined in the step or DOM.
- * Ex: prop("rotate", img) -> checks current step, then img[sli-rotate],
- *  then article[sli-rotate], then sections[sli-rotate], then main[sli-rotate]
- * (Zero aware, you can safely set `sli-prop=0`.)
- * @param {string} property Ex: for "sli-start" use just "start"
- * @param {JQuery} $el What element to check the prop of.
- * @param {any} def Custom default value if not set in DOM or via defProperty. If null, the PROP_DEFAULT default value is used.
- * @param {?string} defProperty Name of a property whose value should be used as a default.
- * @param {boolean} css Check element CSS first before investigating DOM.
- * @returns {undefined|boolean|number|string} Undefined if not set neither in the def param, nor in the PROP_DEFAULT.
- */
-/**
- * Invalidate the prop() memoization. O(1) (just bumps a generation counter), so callers over-invalidate
- * freely: bumping too often only lowers the cache hit-rate, it can never return a stale value. Call it
- * right after writing any `sli-*` attribute that prop() resolves (rotate, duration, tag-names, …), and
- * after structural DOM changes (reset/regroup) that could move which ancestor a lookup resolves to.
- */
-function prop_invalidate() { _propGen++ }
-
-/**
- * Drop the memoized prop() lookups of a single element (its whole property map). Use this instead of the
- * global prop_invalidate() when only one element's own `sli-*` changed and no ancestor moved – ex. an async
- * EXIF write sets `sli-datetime` on one leaf actor, so bumping the global generation (and losing every other
- * frame's cache during a bulk import) is wasteful. Safe because actors are leaves: nothing resolves through them.
- * @param {Element} el
- */
-function prop_invalidate_el(el) { _propCache.delete(el) }
-
-function prop(property, $el, def = null, defProperty = null, css = false) {
-    // First, we might have to check the CSS. This has sense for actors only.
-    // The CSS might have been altered by a step so that the value in the DOM
-    // is not relevant.
-    if (css) {
-        const val = PROP_CALLBACKS[property]?.($el)
-        if (val !== undefined) {
-            return val
-        }
-    }
-    // Memoize the closest()+data() DOM walk (a single goToFrame does dozens of prop() reads, ex.
-    // positionFrames reads the constant `spread-frames` once per frame). Never cache a live-CSS read
-    // (css=true with a PROP_CALLBACKS entry depends on computed style, not the DOM) nor a multi/zero
-    // element set. Any sli-* write bumps _propGen via prop_invalidate(), dropping the whole cache.
-    const el = ($el.length === 1 && !(css && PROP_CALLBACKS[property])) ? $el[0] : null
-    if (el) {
-        const hit = _propCache.get(el)?.get(property)
-        if (hit && hit.gen === _propGen && hit.def === def && hit.defProperty === defProperty) {
-            return hit.value
-        }
-    }
-    const value = _prop_resolve(property, $el, def, defProperty)
-    if (el) {
-        let byProp = _propCache.get(el)
-        if (!byProp) {
-            _propCache.set(el, byProp = new Map())
-        }
-        byProp.set(property, { gen: _propGen, def, defProperty, value })
-    }
-    return value
-}
-
-function _prop_resolve(property, $el, def, defProperty) {
-    const $found = $el.closest(`[sli-${property}]`)
-    let v = $found.length ? $found.attr(`sli-${property}`) : undefined
-    if (v !== undefined && PROP_NONSCALAR[property]) {
-        // ex: step-points, video-points - array-valued attributes, stored as JSON in the DOM.
-        // Returned right away – the scalar coercions below stringify their argument, so a
-        // single-number point list would come back as a number ([[2]] -> "2" -> 2) and [[]] as true.
-        return JSON.parse(v)
-    }
-    switch (v) {
-        case "false": // <main sli-start='false'> -> false
-            return false
-        case "":
-        // mere presence of an attribute resolves to true: <main sli-start>
-        // (unfortunately undistinguishable from `<main sli-start=''>` both in Chrome and FF)
-        case "true": // <main sli-start='true'> -> true
-            return true;
-        case undefined:
-            if (defProperty) {
-                return prop(defProperty, $el, def)
-            }
-            return def !== null ? def : PROP_DEFAULT[property]
-        default:
-            const numeric_only = /^[-+]?\d*\.?\d+$/
-            if (numeric_only.test(v)) { // <main sli-start='0'> -> Boolean(Number(0)) === false
-                return parseFloat(v)
-            } else {
-                return v
-            }
-    }
-}

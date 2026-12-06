@@ -349,23 +349,16 @@ class Operation {
             const hiddenBefore = $main.attr("sli-tag-hidden") || ""
             pl.changes.undoable("Name & hide tags",
                 () => {
-                    $main.attr("sli-tag-names", value)
+                    prop_write($main, "tag-names", value)
                     value ? localStorage.setItem(key, value) : localStorage.removeItem(key)
-                    hiddenValue ? $main.attr("sli-tag-hidden", hiddenValue) : $main.removeAttr("sli-tag-hidden")
-                    prop_invalidate()
+                    prop_write($main, "tag-hidden", hiddenValue)
                     pl.hud.reset_grid()
                     pl.goToFrame(pl.index)
                 },
                 () => {
-                    if (before) {
-                        $main.attr("sli-tag-names", before)
-                        localStorage.setItem(key, before)
-                    } else {
-                        $main.removeAttr("sli-tag-names")
-                        localStorage.removeItem(key)
-                    }
-                    hiddenBefore ? $main.attr("sli-tag-hidden", hiddenBefore) : $main.removeAttr("sli-tag-hidden")
-                    prop_invalidate()
+                    prop_write($main, "tag-names", before)
+                    before ? localStorage.setItem(key, before) : localStorage.removeItem(key)
+                    prop_write($main, "tag-hidden", hiddenBefore)
                     pl.hud.reset_grid()
                     pl.goToFrame(pl.index)
                 })
@@ -401,12 +394,8 @@ class Operation {
         const pl = this.playback
         const modes = ["dim", "hide", "show", "lock"]
         const next = modes[(modes.indexOf(pl.tag_hidden_mode) + 1) % modes.length]
-        $main.attr("sli-tag-hidden-mode", next)
-        prop_invalidate()
-        pl.hud.reset_grid()
-        pl.goToFrame(pl.index)
+        pl.set_prop($main, "tag-hidden-mode", next) // a viewing preference: no undo, kept in the URL hash
         pl.hud.info(`Hidden tags: ${next}`)
-        pl.session.store()
     }
 
     editingInit() {
@@ -502,9 +491,7 @@ class Operation {
                 () => frame.set_notes(before),
                 () => {
                     pl.refresh_aux()
-                    if (pl.hud.properties_visible) {
-                        pl.hud.properties()
-                    }
+                    pl.hud.propertyPanel.changed()
                 })
         }
 
@@ -539,8 +526,8 @@ class Operation {
                 ["PageUp", "◁", "Prev step", () => pl.goPrev(), "prev-step"],
                 ["ArrowLeft", "◁", "Prev step", () => pl.goPrev(), "prev-step not-video"],
                 ["Space", "⏯", "Next", () => {
-                    if (pl.frame.$actor.is(':animated')) { // skips the panorama
-                        pl.frame.$actor.finish()
+                    if (pl.frame.skip_effects()) { // ex: the panorama
+                        return
                     } else if (!pl.frame.getDuration()) { // the frame would stay indefinitely, go straight further
                         pl.goNext()
                     } else { // toggle play and pause
@@ -568,7 +555,7 @@ class Operation {
                                 // If playback was moving, no icon would be displayed.
                                 // If not, this icon will be replaced by pl.play_pause internally.
                                 pl.hud.playback_icon(`▶`)
-                                $main.attr("sli-duration", parseFloat(seconds))
+                                pl.set_prop($main, "duration", parseFloat(seconds) || null, { title: `Auto-forward ${seconds} s` })
                                 pl.goNext()
                             }
                         }]
@@ -611,8 +598,7 @@ class Operation {
                 // navigated to afterwards pick it up on their own via Frame.prepare() → refresh_actor().
                 ["Alt+r", "🔄", "Rotate whole view 90°", () => {
                     const old = Number($main.attr("sli-rotate")) || 0
-                    $main.attr("sli-rotate", (old + 90) % 360)
-                    pl.frame.refresh_actor("rotate")
+                    pl.set_prop($main, "rotate", (old + 90) % 360 || null, { title: "Rotate whole view 90°" })
                 }, "mobile"],
             ],
             [
@@ -690,34 +676,29 @@ class Operation {
         }
 
         function rotate(deg) {
-            const old = prop("rotate", act(), null, null, true)
-            const val = old + deg
-            act().attr("sli-rotate", val % 360)
-            pl.frame.refresh_actor("rotate", old)
+            const old = prop("rotate", act(), null, { css: true })
+            pl.set_prop(act(), "rotate", (old + deg) % 360, { title: `Rotate ${deg}°` })
         }
     }
 
     /**
-     * Adds a point without requiring the properties panel to be open. The point editor lives in
-     * the panel's rows, so with the panel never opened (or opened for a different frame) there is
-     * none yet – `Hud.ensureOwnPoints()` builds just that one row, silently; only the corner badge
-     * shows the result. Shared by the Alt+s / Alt+v shortcuts and the "+" button in the #hud-points
-     * corner badge.
-     * @param {"ownStepPoints"|"ownVideoPoints"} which
-     * @param {boolean} dialog
+     * Adds a point to the current media, with or without the properties panel open (the corner badge
+     * shows the result). The Alt+s / Alt+v shortcuts.
+     * @param {"step-points"|"video-points"} p
+     * @param {boolean} dialog Ask for a video point's rules first.
      */
-    addPoint(which, dialog = false) {
+    addPoint(p, dialog = false) {
         const pl = this.playback
-        const panel = pl.hud.ensureOwnPoints(which)
-        if (!panel) {
-            return pl.hud.info(which === "ownStepPoints"
+        const editor = pl.hud.propertyPanel.points(p)
+        if (!editor) {
+            return pl.hud.info(p === "step-points"
                 ? "Step points can only be added to an image"
                 : "Video points can only be added to a video")
         }
         if (dialog) { // the dialog persists (and refreshes the badge) itself, once confirmed
-            return panel.pointDialog()
+            return editor.pointDialog()
         }
-        panel.addPoint()
+        editor.addPoint()
         pl.hud.refresh_points_badge()
     }
 
@@ -728,9 +709,9 @@ class Operation {
         // however that panel currently sits.
         return this._group("Properties", null,
             [
-                ["Alt+s", "📸", "Add step point", () => this.addPoint("ownStepPoints")],
-                ["Alt+v", "🎬", "Add video point…", () => this.addPoint("ownVideoPoints", true)],
-                ["Shift+Alt+v", "🎬", "Add video point (no dialog)", () => this.addPoint("ownVideoPoints")],
+                ["Alt+s", "📸", "Add step point", () => this.addPoint("step-points")],
+                ["Alt+v", "🎬", "Add video point…", () => this.addPoint("video-points", true)],
+                ["Shift+Alt+v", "🎬", "Add video point (no dialog)", () => this.addPoint("video-points")],
                 ["Alt+,", "⏱", "Mark video trim start", () => setTrim("start")],
                 ["Alt+.", "⏱", "Mark video trim end", () => setTrim("stop")],
             ])
@@ -762,11 +743,11 @@ class Operation {
             // collapsed it earlier, so the result of the mark is always actually visible, not just
             // written to the DOM.
             async function revealVideoCutInput() {
-                pl.hud._openPropGroups.add("Video")
+                pl.hud.propertyPanel.openGroups.add("Video")
                 if (!pl.hud.properties_visible) {
                     await pl.hud.toggle_properties()
                 } else {
-                    pl.hud.properties()
+                    pl.hud.propertyPanel.render()
                 }
             }
         }
@@ -861,10 +842,8 @@ class Operation {
                 ["Ctrl+Alt+s", "👣", "Steps", () => pl.toggle_steps()],
                 ["Shift+l", "&#128257;", "Loop presentation", () => {
                     const on = !prop("loop-presentation", $main)
-                    $main.attr("sli-loop-presentation", on ? "true" : "false")
-                    prop_invalidate()
+                    pl.set_prop($main, "loop-presentation", on ? "true" : "false") // a viewing preference: no undo, kept in the URL hash
                     pl.hud.info(`Loop presentation ${on ? "enabled" : "disabled."}`)
-                    pl.session.store()
                 }],
                 ["Shift+b", "🌫️", "Blurred backdrop (auto / always / off)", () => pl.cycle_backdrop()],
                 ["Shift+c", "&#9203;", "Countdown bar", () => pl.hud.toggle_progress()],

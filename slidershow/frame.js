@@ -51,7 +51,8 @@ class Frame {
         this.$video_pause_listener = null
         /**  @type {JQuery} Main media element of the frame. Might be empty if there is none, just text. */
         this.$actor = this.$frame.find("video, img").not("figcaption *").first() // an icon in the caption is not the medium
-        this.panorama_starter = null
+        /** @type {?{start: number[], end: number[], duration: number}} The panorama planned in `prepare()`, played in `enter()`. */
+        this.panorama_plan = null
         this.loop_interval = new Interval()
         this.zoom = new FrameZoom(this)
 
@@ -157,7 +158,7 @@ class Frame {
         // main media action
         this.loaded.then(() => {
             if (this.$actor.prop("tagName") === "IMG") {
-                this.panorama()
+                this.panorama_prepare()
             }
         })
 
@@ -189,32 +190,25 @@ class Frame {
      * @param {*} oldVal If this is a user direct change, we might use the old value to compensate the change.
      */
     refresh_actor(propertyName = true, oldVal = null) {
-        prop_invalidate() // a property write (rotate, fit, …) typically precedes a refresh – re-read fresh
-        if (this.$actor.length) {
-            if (propertyName === true || propertyName === "rotate") {
-                const old = this.zoom.get(this.$actor)
-                const rotate = this.prop("rotate", this.$actor)
-                this.$actor.css("rotate", rotate + "deg") // sets immediately, preventing the animated set in the zoom
-                let transition_duration = null
-
-                if (oldVal !== null) {
-                    // An old value is needed to compensate the rotate change.
-                    // The image rotate by its center. However, we want visually stick to a place, i.g. a face.
-                    // Therefore, we edit the translation accordingly.
-                    // This does not look smooth while having a transition, there is a jumpy behaviour which is hard to suppress.
-                    transition_duration = 0 // as there is an old value, this is a user direct change, do not animate
-
-                    const angle = (rotate - oldVal) * (Math.PI / 180) // deg → rad
-                    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
-                    const [horiz, vertic] = [old[0], old[1]]
-                    old[0] = cos * horiz + -sin * vertic
-                    old[1] = cos * vertic + sin * horiz
-                }
-
-                this.zoom.set(this.$actor, ...old, transition_duration, null, rotate)
-                this.$actor.trigger('actor.slidershow', { rotate: rotate })
-            }
+        prop_invalidate() // a raw sli-* write (not through prop_write) may precede a refresh – re-read fresh
+        const $actor = this.$actor
+        if (!$actor.length || (propertyName !== true && propertyName !== "rotate")) {
+            return
         }
+        const rotate = this.prop("rotate", $actor)
+        const position = this.zoom.position($actor)
+        if (oldVal !== null && !FrameZoom.isDefault(position)) {
+            // A user's direct change: the media rotates around its centre, yet the viewer should keep looking
+            // at the same spot (ex: a face) – turn the translation along.
+            const angle = (rotate - oldVal) * (Math.PI / 180) // deg → rad
+            const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+            const [horiz, vertic] = position
+            position[0] = cos * horiz + -sin * vertic
+            position[1] = cos * vertic + sin * horiz
+        }
+        // instant – entering a frame, or the user turning the photo, is not a step to animate
+        this.zoom.moveTo($actor, position, { transition: 0, rotate })
+        $actor.trigger('actor.slidershow', { rotate: rotate })
     }
 
     /**
@@ -248,11 +242,8 @@ class Frame {
                      *  something else: when the author fills it in, they ask for an intro zoom on frame enter.
                      * @returns {number} After zoom step duration.
                      */
-                    const zoom_to = (point, immediate, initial = false) => {
-                        const [left, top, scale, transition_duration, duration, rotate] = point
-                        const instant = immediate && !(initial && transition_duration != null)
-                        return this.zoom.set($el, left, top, scale, instant ? 0 : transition_duration, duration, rotate)
-                    }
+                    const zoom_to = (point, immediate, initial = false) =>
+                        this.zoom.step($el, point, immediate && !(initial && point[3] != null))
                     if (points.length === 1) {
                         // There is an image with a single step.
                         // Normally, the first step is already active. However, the author defined only a single one.
@@ -1122,7 +1113,7 @@ class Frame {
             if (tag === "IMG") {
                 // when EXIF arrives late, refresh the HUD file info – unless the user already moved on
                 Frame.exif($actor, null, () => this === this.playback.frame && this.playback.hud.file_info(this))
-                this.panorama_starter?.()
+                this.panorama_start()
                 Promise.all(this.effects).then(() => {
                     this.zoom.init(this.$actor, true)
 
@@ -1287,7 +1278,7 @@ class Frame {
             // to bold the one currently playing.
             let index = -1
             $actor.on('timeupdate.slidershow-video', () => {
-                if (this.playback.hud.propertyPanel.points.beingEdited) {
+                if (this.playback.hud.propertyPanel.editing_point) {
                     // Why checking being edited? Due to performance reasons, we do not want to flood the trigger with no sense.
                     $actor.trigger('actor.slidershow', { currentTime: video.currentTime })
                     return
@@ -1365,7 +1356,7 @@ class Frame {
         this.steps = []
         // These images might have been zoomed by a step.
         // Either when we suddenly jumped to another frame (without completing steps one by one) or when there is an image with a single step.
-        this.getImagesWithStepPoints().each((_, el) => { this.zoom.set($(el), ...FrameZoom.DEFAULT_ZOOM) })
+        this.getImagesWithStepPoints().each((_, el) => { this.zoom.step($(el), FrameZoom.DEFAULT_ZOOM, true) })
     }
 
     /**
@@ -1390,7 +1381,7 @@ class Frame {
         // Plain array concat, not jQuery's .add(...spread) - .add(selector, context) only takes 2 args, so
         // spreading more than 2 durations into it silently dropped the rest.
         const durations = $zooms.map((_, el) => $(el).data("callback")(shown, immediate)).get()
-            .concat($tags.map((_, el) => prop("step-duration", $(el), null, "duration")).get())
+            .concat($tags.map((_, el) => prop("step-duration", $(el), null, { fallback: "duration" })).get())
         // step-duration is either 0 (if any of the elements sets it) or the max value or the frame default
         // Why checking length? Prevent `Math.max(empty) -> -Infinity`
         this.step_duration = durations.length ? durations.includes(0) ? 0 : Math.max(...durations) : null
@@ -1456,7 +1447,7 @@ class Frame {
         }
 
         this.playback.hud_map?.hide()
-        this.playback.hud.propertyPanel.points.save() // this is not duplicated in finalize_frames, I do not know how
+        this.playback.hud.propertyPanel.save_points() // this is not duplicated in finalize_frames, I do not know how
         this.unmake_editable()
         return true
     }
@@ -1475,7 +1466,6 @@ class Frame {
      */
     left() {
         this.loop_interval?.stop()
-        this.$actor.finish() // remove the panorama effect
         this.$frame.find("[sli-templated]").remove()
         this.clean_steps()
         this.zoom.destroy()
@@ -1514,58 +1504,104 @@ class Frame {
                         .index)))
     }
 
-    panorama() {
+    /**
+     * The panorama of a photo that does not fit the screen's proportions, as `sli-panorama` sets it up:
+     * which way it pans (if at all), from where to where, how long. See docs/images.md#panoramic-images.
+     * @returns {?{start: number[], end: number[], duration: number}} FrameZoom positions; null for no panorama.
+     */
+    panorama_compute() {
         const $actor = this.$actor
-        this.panorama_starter = null
-
-        // get image dimensions
-        $actor.css({
-            width: "unset",
-            height: "unset",
-            "max-width": "unset",
-            "max-height": "unset",
-        })
-        const [w, h, main_w, main_h] = [$actor.width(), $actor.height(), window.innerWidth, window.innerHeight]
-        const small_height = main_w / (w / h)
-        const medium_width = w / (h / main_h)
-        const trailing_width = Math.round(medium_width - main_w)
-
-        $actor.removeAttr("style")
-
-        if (w > main_w && w / h > this.prop("panorama-threshold", $actor)) {
-            if (this.getImagesWithStepPoints().length) {
-                console.debug("Panorama disabled due to step points")
-                return
-            }
-            // the image is wider than the sceen (would been shrinked) and its proportion looks like a panoramatic
-            // 100 px / 1s, for wider panoramas 200 px / 1 s but max 15 sec
-            const speed = (trailing_width < 500 ? trailing_width / 100 : Math.min((trailing_width / 200), 15)) * 1000
-
-            $actor.css({
-                width: "unset",
-                height: "unset",
-                "max-width": "unset",
-                "max-height": main_h,
-                "position": "absolute",
-                "left": 0
-            })
-            const quickEnd = () => this.$actor.finish()
-            this.panorama_starter = () => this.add_effect(resolve => $actor
-                .on("click", quickEnd)
-                .animate({
-                    left: -trailing_width,
-                }, speed, () => $actor
-                    .animate({
-                        left: 0,
-                        width: main_w,
-                        top: (main_h / 2) - (small_height / 2) + "px"
-                    }, 1000, () => {
-                        $actor
-                            .removeAttr("style")
-                            .off("click", quickEnd)
-                        resolve()
-                    })))
+        const el = /** @type {HTMLImageElement} */ ($actor[0])
+        const t = prop_tokens("panorama", $actor, Frame.panorama_token)
+        if (t.mode === "none" || this.getImagesWithStepPoints().length) {
+            return null // ex: step-points – a hand-made route wins over the automatic one
         }
+        const [w, h] = [el.naturalWidth, el.naturalHeight]
+        const [main_w, main_h] = [window.innerWidth, window.innerHeight]
+        if (!w || !h || !main_w || !main_h) {
+            return null
+        }
+        // How many times the photo is wider (or taller) than the screen, proportion-wise.
+        const wide = (w / h) / (main_w / main_h)
+        const tall = 1 / wide
+        const threshold = t.mode === "always" ? 1 : Number(t.threshold)
+        const direction = t.direction
+        const horizontal = direction ? ["left", "right"].includes(direction) : wide >= tall
+        const factor = horizontal ? wide : tall
+        // a photo smaller than the screen would just get blurry when zoomed to fill it
+        const big_enough = horizontal ? w > main_w : h > main_h
+        if (factor <= threshold || factor <= 1 || !big_enough) {
+            return null
+        }
+        // Zoom so that the photo fills the screen across the panning axis, then travel along it.
+        const ratio = this.zoom.ratio($actor) // screen px per natural px when the photo fits the screen
+        const scale = factor
+        const travel = horizontal ? (w * ratio * scale - main_w) / 2 : (h * ratio * scale - main_h) / 2 // screen px from the centre
+        const offset = travel / ratio / scale // the same in natural px, as FrameZoom positions are
+        // the camera travels towards `direction` – the photo moves the other way
+        const towards = direction ?? (horizontal ? "right" : "down")
+        const sign = ["right", "down"].includes(towards) ? 1 : -1
+        const at = (/** @type {number} */ d) => horizontal ? [d, 0, scale] : [0, d, scale]
+        // 100 px / 1 s, for longer panoramas 200 px / 1 s but max 15 s – unless the author says how long
+        const distance = travel * 2
+        const duration = t.duration ? parseFloat(t.duration) : distance < 500 ? distance / 100 : Math.min(distance / 200, 15)
+        return { start: at(sign * offset), end: at(-sign * offset), duration }
+    }
+
+    /**
+     * Which slot of `sli-panorama` a token fills, see `prop_tokens()`.
+     * @param {string} token
+     * @returns {?string}
+     */
+    static panorama_token(token) {
+        if (["auto", "none", "always"].includes(token)) {
+            return "mode"
+        }
+        if (["left", "right", "up", "down"].includes(token)) {
+            return "direction"
+        }
+        if (/^\d*\.?\d+s$/.test(token)) {
+            return "duration"
+        }
+        if (/^\d*\.?\d+$/.test(token)) {
+            return "threshold"
+        }
+        return null
+    }
+
+    /**
+     * Plan the panorama and show the photo at its start, before the frame appears (`prepare()`).
+     */
+    panorama_prepare() {
+        this.panorama_plan = this.panorama_compute()
+        if (this.panorama_plan) {
+            this.zoom.moveTo(this.$actor, this.panorama_plan.start, { transition: 0 })
+        }
+    }
+
+    /**
+     * Play the planned panorama (`enter()`): along the photo, then back out to the whole of it.
+     */
+    panorama_start() {
+        const plan = this.panorama_plan
+        if (plan) {
+            this.zoom.play_effect(this.$actor, [
+                { position: plan.end, transition: plan.duration, easing: "linear" },
+                { position: FrameZoom.DEFAULT_ZOOM, transition: 1 },
+            ])
+        }
+    }
+
+    /**
+     * Cut short whatever automatic movement (the panorama) is running – Space, a click on the photo.
+     * @returns {boolean} Whether there was one.
+     */
+    skip_effects() {
+        if (!this.zoom.effect) {
+            return false
+        }
+        this.zoom.effect.skip()
+        return true
     }
 
     /**
@@ -1585,8 +1621,8 @@ class Frame {
      */
     get_preview(suppress_step_animation = true, keep_step_state = false) {
         const $clone = this.$frame.clone().removeAttr("style")
-        if (this.panorama_starter) { // remove panorama styling
-            $clone.find("video, img").first().removeAttr("style")
+        if (this.panorama_plan) { // the preview shows the whole photo, not where the panorama happens to be
+            $clone.find("video, img").first().css({ translate: "", scale: "", transition: "" })
         }
 
         // The media may not have arrived yet (`preload()` only starts the downloads), in which case the
@@ -1956,7 +1992,7 @@ class Frame {
         }
         const tag = tagCache ? tagCache.get(name) : localStorage.getItem("sli:tag:" + name)
         if (tag) {
-            this._tagTarget().attr("sli-tag", tag)
+            prop_write(this._tagTarget(), "tag", tag)
         }
     }
 
@@ -2094,10 +2130,10 @@ class Frame {
         const value = tokens.join(" ")
         if (value) {
             if (name) localStorage.setItem("sli:tag:" + name, value)
-            $target.attr("sli-tag", value)
+            prop_write($target, "tag", value)
         } else {
             if (name) localStorage.removeItem("sli:tag:" + name)
-            $target.removeAttr("sli-tag")
+            prop_write($target, "tag", null)
         }
         this.playback.hud.tag(this)
     }
