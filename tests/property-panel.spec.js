@@ -13,6 +13,9 @@ async function start(page, fixture = PROPS, frame = 1) {
     page.on("pageerror", e => errors.push(e.message))
     await page.goto(`${fixture}#${frame}?start`)
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
+    // `?start` auto-forwards (a frame here lasts 1 s) – on a loaded machine it would move on under the test
+    await page.evaluate(i => playback.goToFrame(i), frame - 1)
+    await expect.poll(() => page.evaluate(() => playback.frame.index)).toBe(frame - 1)
     await page.evaluate(() => playback.hud._help = [{ page: "structure", text: "### `sli-duration`\n\nHow long a frame lasts.\n" }])
     await page.keyboard.press("Alt+p")
     await expect(page.locator("#hud-properties")).toBeVisible()

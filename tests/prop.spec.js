@@ -140,7 +140,8 @@ test("prop() options: a fallback property, and the live CSS of an actor", async 
 
 test("set_prop is undoable and goes back to the frame it was made in", async ({ page }) => {
     await page.goto(FIXTURE + "#1?start")
-    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(0)
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
+    await page.evaluate(() => playback.goToFrame(0)) // stop the auto-forward of `?start`
     await page.evaluate(() => playback.set_prop($("#a1"), "duration", 9))
     expect(await page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("9")
     await page.evaluate(() => playback.goToFrame(2))

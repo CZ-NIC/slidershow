@@ -228,14 +228,14 @@ class PropertyPanel {
                 const rows = groups[group]
                 const $details = $("<details/>", { "class": "prop-group", "data-group": group })
                     .prop("open", this.openGroups.has(group))
-                    .on("toggle", e => {
-                        const open = /** @type {HTMLDetailsElement} */ (e.currentTarget).open
-                        // a search opens every group for a while – that is not the user's choice
-                        if (!this.$root.hasClass("searching") && e.currentTarget.isConnected) {
-                            this.openGroups[open ? "add" : "delete"](group)
+                    .append($("<summary/>", { text: group }).on("click", e => {
+                        // The user's choice is taken from the click (Space/Enter on the summary click too),
+                        // not from the "toggle" event: that one comes asynchronously, so it could arrive
+                        // when a search has already opened every group for a while – and be ignored.
+                        if (!this.$root.hasClass("searching")) {
+                            this.openGroups[$details.prop("open") ? "delete" : "add"](group)
                         }
-                    })
-                    .append($("<summary/>", { text: group }), rows)
+                    }), rows)
                     .appendTo($level)
                 const hidden = rows.filter(row => row.hidden)
                 if (hidden.length) {
