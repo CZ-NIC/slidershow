@@ -2,43 +2,29 @@
 
 ## Unreleased
 
-### Keys (Escape/Enter, phase 2: the grid is home)
-* feat: <kbd>Escape</kbd> closes the innermost open thing, one per press – an edited text or field, the command palette, the menu, the properties panel, a zoomed-in photo, the grid's clipboard/selection/pinned section – and with nothing left it opens the grid on the current frame; in the grid it returns to the frame the grid was opened from. The kiosk mode too (the grid pauses the auto-forward, closing it resumes it)
-* feat: <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor (on a pinned section it collapses/expands it, as before)
-* enh: the menu ☰ moved from <kbd>Escape</kbd> to <kbd>F10</kbd> (taken over from the browser's own menu, Chromium and Firefox) and <kbd>Alt+H</kbd>
-* enh: embed – Escape during the playback still closes at once, but once the visitor has used the grid it leads frame → grid → close; picker mode: Escape, the ✕ icon and Back report the new `cancelled` event instead of `confirmed`, <kbd>Enter</kbd> confirms
-* fix: the auxiliary window forwarded keys to the projector while its own layout dialog was open (with the focus outside the dialog)
+### Keys
+* feat: <kbd>Escape</kbd> closes the innermost open thing, one per press (edited text, palette, menu, properties panel, zoomed photo, grid clipboard/selection/pinned section); with nothing left it opens the grid, and in the grid it returns to the frame it was opened from. <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor
+* enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
+* enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
+* fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
+* fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
-### Keys (Escape/Enter, phase 1)
-* enh: WebHotkeys 2.0.0 – Escape in a text field goes to the field first, Enter/Space on a focused button press it, a dialog keeps its own keys
-* fix: "Show splashscreen" moved from <kbd>Alt+M</kbd> to <kbd>Alt+Shift+M</kbd> – on a frame without a video, the mute key ended the presentation; "Rename presentation…" moved from <kbd>Alt+N</kbd> (taken by "Insert new frame" in editing mode) to <kbd>F2</kbd>
-* fix: the splash screen let the hidden presentation's keys through – <kbd>Delete</kbd> removed a frame unseen, <kbd>Enter</kbd> went to the grid left open instead of the Start button, <kbd>Escape</kbd> opened the playback menu over the splash; leaving the presentation closes the grid now
-* fix: <kbd>Escape</kbd> closing a dialog (Go to frame, Rename, F1, Set auto-forward, the grid help…) also toggled the menu or dropped the grid's selection behind it, and <kbd>Enter</kbd> in a dialog over the grid closed the grid; the auto-closing notices still leave the keys alone
-* fix: hotkeys came back while a nested dialog was still open
-* fix: after a mouse click on a HUD menu button, <kbd>Enter</kbd> pressed the button again (in the grid instead of entering the frame) – the buttons take no focus from a click now, so an edited text keeps its cursor too; a button reached by <kbd>Tab</kbd> is pressed by <kbd>Enter</kbd> as before
-* fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again (it put a `<div><br></div>` in the item, exported as such), in a heading or a paragraph it ends the editing (<kbd>Shift+Enter</kbd> breaks the line); <kbd>Delete</kbd> on an emptied element and <kbd>Shift+Delete</kbd> on any edited one remove it again. The "Insert new &lt;li&gt;" menu button is gone
-* fix: <kbd>Escape</kbd> in the command palette closes it at once (a key typed during its fade no longer lands in it); in the grid, the first Escape closes the palette, the next one drops the selection
-* fix: <kbd>Escape</kbd> in the property filter clears it again (only an Escape in the empty filter toggles the menu)
-* fix: grid – <kbd>Escape</kbd> drops the pinned section too (clipboard, selection, pin, one per press); <kbd>Alt+O</kbd> collapsing the cursor's own section pins its ribbon instead of leaving the cursor on a hidden frame
+### Playback
+* feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – `auto|always|none`, a direction and a duration (e.g. `8s`); Space or a click skips the pan, *→ step-points* turns it into editable points
+* feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
+* feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
+* feat: `sli-spread-frames` accepts `row` and `column`
+* fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
 
-* feat: `sli-panorama` replaces `sli-panorama-threshold` – tokens `auto|always|none`, a threshold relative to the screen's proportion (default `1.6`: a 2.17:1 phone photo no longer pans, a real panorama does), a direction `right|left|down|up` (tall photos pan too) and a duration like `8s`; inherited token by token. The panorama now runs on the step-points engine: Space or a click skips it without leaving the frame or pausing the playback, step-points on the image win over it, and *→ step-points* in the properties panel turns it into editable points
-* feat: the properties panel lists every property, including the ones with their own shortcut (shown as a clickable badge, kept in sync when the shortcut is used): backdrop, tags, loop-presentation, hidden-tag mode, step-li/step-class/step-shown and more; enum and yes/no properties are drop-downs, a value set on the element is outlined and has a × to remove it
-* enh: properties panel keyboard – Alt+P focuses the filter, ↓/Enter go to the first field, ↑/↓ (Ctrl+↑/↓ from a list) move between fields, Alt+PageUp/PageDown switch levels; Space/Enter act on the focused button or heading instead of moving the presentation on
-* fix: properties panel – typing points JSON doubled the pills, the filter reopened collapsed groups, and an edit undone from another frame did not return to it; text fields preview live and make one undo step
-* enh: rotating (r, Shift+R) is undoable
-* fix: sorting a section by date put every photo dated from its file (a phone's converted photo, a video) before every EXIF-dated one of the same hour – the file time is now written as `2019-06-01T12:30:00` like the EXIF one, and a presentation exported with the older `12-30-00` sorts right too
-* fix: grouping by day/month/hour used UTC, so a photo taken shortly after midnight landed in the previous day – the photo's own (local) time decides now
-* fix: opening the grid during auto-forward silently moved one frame on behind it and then stalled, and closing the grid stopped auto-forward for good – the grid now pauses it and closing the grid resumes it (a presentation paused beforehand stays paused)
-* fix: auto-forward stalled forever on a video that cannot be played (deleted file, unsupported codec) – it is passed over after a 2 s pause now, long enough to see the "Unsupported or unreadable file" notice
-* fix: every export of an exported presentation grew the file by blank lines (one after `<head>`, several before `</body>`, left behind by the app's own HUD/menu) – re-exporting is byte-stable now, and a file bloated by the earlier versions gets cleaned up on its next export
-* feat: `sli-transition="move|fade|none"` – how the next frame comes in: the camera flight (default), a crossfade (View Transitions, independent of the layout; the HUD does not fade, the new photo and its backdrop are awaited first) or an instant jump; inherited, the target frame decides; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades for 1.2 s by default; `transition=` and `transition-duration=` in the URL hash. The broken old `fade` and the dead `scroll-down` (now `none`) are gone; a step arriving while a transition still runs (a held arrow key) is instant
-* feat: `sli-spread-frames` accepts `row` (a horizontal strip) and `column` (a vertical one, swiped up/down); touch devices keep `column` and show any other layout as a row, as before
-* enh: the blurred backdrop of a photo from another origin is painted cheaply too when its server allows CORS (fetched once more, skipped in the data saver); otherwise it stays a live CSS blur
-* feat: blurred backdrop – the letterbox around a photo of a different shape than the screen (a portrait photo on a projector) is filled with a blurred, darkened copy of it instead of black; on by default for photo frames, `sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>, `backdrop=` in the URL hash; drawn once into a tiny picture, so it costs nothing while frames move
-* feat: a `<figcaption>` next to a frame's photo/video is shown as a caption over the bottom of the frame (white text on a dark fade); the media keeps filling the whole frame, the caption is not zoomed with it and moves together with its frame
-* enh: embed – a photo's `caption` is a `<figcaption>` inside its frame (moves and fades with it) instead of a HUD overlay; still plain text and opt-out via `_open({captions: false})`
-* fix: an unknown action of a grid section menu threw instead of showing a notice; dragging a thumbnail onto itself in the grid is a no-op again instead of a pointless undo step
-* enh: regrouping, sorting sections (and their undo) and flattening subsections is much faster on thousands of frames
+### Properties
+* feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>)
+* enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+
+### Grid & export
+* fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
+* fix: every export of an exported presentation grew the file by blank lines – re-exporting is byte-stable now and bloated files get cleaned up
+* enh: regrouping, sorting and flattening sections is much faster on thousands of frames
 
 ## 1.4.0 (2026-09-20)
 
