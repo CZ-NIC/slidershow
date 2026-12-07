@@ -11,7 +11,7 @@
 
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
-* feat: `sli-panorama` replaces `sli-panorama-threshold` – `auto|always|none`, a direction and a duration (e.g. `8s`); Space or a click skips the pan, *→ step-points* turns it into editable points
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – `auto|always|none`, a direction and a duration (e.g. `8s`) – only wide photos pan by default, `down`/`up` pans a tall one; Space or a click skips the pan, *→ step-points* turns it into editable points
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 * feat: `sli-spread-frames` accepts `row` and `column`
@@ -21,7 +21,14 @@
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
 
-### Grid & export
+### Grid
+* enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen
+* fix: a photo zoomed in before a cut/paste/move showed up zoomed (a piece of sky) in the grid – thumbnails always show the whole photo
+* enh: the menus shown when hovering a section header float over the photos below instead of pushing them down
+* fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon shows where it drops (a bar between sections, an outline to nest) and nests only when dropped into a section
+* enh: every grid ribbon button is searchable in the command palette by a clear name, with new "Add section here / at the beginning / at the end", "Clear tag filter" and retry commands
+
+### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: every export of an exported presentation grew the file by blank lines – re-exporting is byte-stable now and bloated files get cleaned up
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
