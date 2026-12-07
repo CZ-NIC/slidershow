@@ -657,14 +657,27 @@ class GridController {
                 () => this.hud.grid_visible,
                 navtext
             ])
+            const cap = text => text.charAt(0).toUpperCase() + text.slice(1)
+            // Searchable names: "Add subsection to the beginning", "Sort frames by name ⇓", "Delete section"…
+            const rowButtonNames = {
+                "untag-all": `Untag all frames in ${navtext}`,
+                "flatten-subsections": `Flatten subsections of ${navtext}`,
+                "delete": `Delete ${navtext}`,
+            }
 
             $sc.find(".section-menu").each((_, menu) => {
                 const group = $(menu).find("span").first().text().replace(" ▾", "").trim()
-                $(menu).find("button").each((_, btn) => { addCmd(`${group} ${$(btn).text()}`, btn) })
+                const label = $(menu).closest(".section-menu-row").find(".section-menu-row-label").first().text().trim()
+                    .replace(/s$/, "") // "frames" -> "frame"
+                $(menu).find("button").each((_, btn) => {
+                    const text = $(btn).text()
+                    // "Add subsection to the beginning", "Sort frame by name ⇓", "Collapse all subsection"
+                    addCmd(cap(text.startsWith(group) ? `${text} ${label}` : `${group} ${label} ${text}`), btn)
+                })
             })
 
             $sc.find(".section-menu-row > button").each((_, btn) => {
-                addCmd($(btn).text(), btn)
+                addCmd(rowButtonNames[btn.dataset.role] || cap($(btn).text()), btn)
             })
         }
         return commands
@@ -680,7 +693,7 @@ class GridController {
                             <div class="section-menu">
                                 <span title="Insert a new empty subsection">add ▾</span>
                                 <div class="dropdown">
-                                    <button data-role='add-subsection' data-param='before' title="Insert a new empty subsection at the very beginning">to the begginning</button>
+                                    <button data-role='add-subsection' data-param='before' title="Insert a new empty subsection at the very beginning">to the beginning</button>
                                     <button data-role='add-subsection' data-param='after' title="Insert a new empty subsection at the very end">to the end</button>
                                 </div>
                             </div>

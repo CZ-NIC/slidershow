@@ -928,6 +928,18 @@ class Operation {
             // which is the properties panel.)
             ['Alt+Shift+p', "&#128424;", "Export to PDF…", () => menu.pdf.dialog()],
             ['F1', "&#9432;", "Help", () => menu.help()],
+        ], [
+            // The grid ribbons' buttons without a hotkey (the ones of a section's ribbon are mirrored by
+            // GridController.getHotkeys(), but only while the grid is open and under unsearchable names).
+            ["Add section here", () => {
+                const $section = this.playback.frame.$frame.closest("section")
+                this.playback.section_controller.insertNewSection($section.length ? $section : $main)
+            }, () => true, "section"],
+            ["Add section at the beginning", () => this.playback.section_controller.insertNewSection($main, true), () => true, "section"],
+            ["Add section at the end", () => this.playback.section_controller.insertNewSection($main), () => true, "section"],
+            ["Clear tag filter", () => this.playback.set_tag_filter([]), () => this.playback.tag_filter.length > 0, "tags"],
+            ["Retry downloading this frame", () => this.playback.hud._retryCurrentFrame(), () => !!this.playback.frame?.load_failed, "loading"],
+            ["Retry failed grid thumbnails", () => this.playback.hud._retryGridFrames(), () => this.playback.hud._grid_failed.size > 0, "loading"],
         ])
 
         function onSplash() {
