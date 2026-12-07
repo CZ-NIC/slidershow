@@ -407,8 +407,9 @@ class GridController {
     /**
      * Initial load around current frame, bind scroll handler
      * @param {boolean} scrollToCurrent
+     * @param {?{frameIndex: number}} anchor Centre the loaded window on this tile instead of the current frame.
     */
-    load(scrollToCurrent = false) {
+    load(scrollToCurrent = false, anchor = null) {
         this.$framesSections = $(FRAME_SECTION_SELECTOR).filter((_, el) => this._matchesFilter(el))
         this.columns = GRID_COLUMNS
         this.$container.css("--columns", GRID_COLUMNS) // keep the CSS var in sync (esp. on the very first load)
@@ -432,7 +433,12 @@ class GridController {
             }
         })
 
-        const currentPos = this._currentPos()
+        let currentPos = this._currentPos()
+        if (anchor) {
+            const anchorEl = this.pl.$articles[anchor.frameIndex]
+            const anchorPos = anchorEl ? this.$framesSections.index(anchorEl) : -1
+            if (anchorPos >= 0) currentPos = anchorPos
+        }
         const startFrom = this._snapToRowStart(Math.max(0, currentPos - this.preload_radius))
         const startTo = Math.min(this.$framesSections.length, currentPos + this.preload_radius)
 

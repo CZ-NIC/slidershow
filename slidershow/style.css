@@ -1302,10 +1302,19 @@ frame-preview {
                    GridController.load()). A max-height/overflow:hidden collapse was tried first, but that
                    clips .dropdown (a .section-menu child positioned outside the collapsed box) instead of
                    just hiding it – display:none avoids that since a non-rendered box clips nothing. */
+                /* Floats over the tiles below the ribbon (absolute, out of flow) – showing it on hover must
+                   never reflow the photos under it. Right-aligned, where the ▾ cue sits. */
                 .section-menus {
                     display: none;
                     flex-direction: column;
                     gap: 4px;
+                    position: absolute;
+                    top: 100%;
+                    right: 0;
+                    padding: 6px 8px 8px;
+                    background: var(--bg-dark);
+                    border-radius: 0 0 4px 4px;
+                    box-shadow: 0 4px 8px rgba(0, 0, 0, .5);
                 }
 
                 &:hover .section-menus {

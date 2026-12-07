@@ -651,11 +651,12 @@ class Hud {
      * Reposition grid
      * Grid is called every frame change. Reposition frames accordingly to the current ordering.
      * @param {boolean} scrollToCurrent
+     * @param {?{frameIndex: number}} anchor Scroll anchor to centre the freshly loaded window on (a rebuild).
      */
-    display_grid(scrollToCurrent = false) {
+    display_grid(scrollToCurrent = false, anchor = null) {
         if (!this.grid.isDisplayed) {
             this.$hud_grid.empty()
-            this.grid.load(scrollToCurrent)
+            this.grid.load(scrollToCurrent, anchor)
         } else {
             this.grid.focusFrame(scrollToCurrent)
         }
@@ -672,7 +673,10 @@ class Hud {
     assureThumbnail(frame, $container, prepend = false) {
         const pl = this.playback
         let $thumbnail = this.getThumbnail(frame, $container)
-        if (!$thumbnail.length) { // this thumbnail does not exist yet
+        const reused = !$thumbnail.length && this._adoptTile(frame)
+        if (reused) {
+            $thumbnail = reused
+        } else if (!$thumbnail.length) { // this thumbnail does not exist yet
             // go to frame
             $thumbnail = $("<frame-preview/>", { "data-ref": frame.index, class: "loading" })
                 .append($("<span/>", { class: "loading-percent" }))
@@ -743,6 +747,7 @@ class Hud {
                     }
 
                     $thumbnail.removeClass("loading fetching").html(html)
+                    $thumbnail.data("sig", this._tileSignature(frame))
                     if (!$thumbnail.text().trim()) {
                         // Strange bug. When having just a full-stretched image in the frame, vertical scrollbar appeared unless font-size or line-height were zero.
                         // When I copied full HTML, no scrollbar was visible, albeit I found no single difference in the DevTools.
@@ -816,6 +821,31 @@ class Hud {
         }
         this.indexThumbnail($thumbnail[0])
         return $thumbnail
+    }
+
+    /** What a grid tile's picture depends on – a kept tile is only re-adopted while this is unchanged. */
+    _tileSignature(frame) {
+        const el = frame.$frame[0]
+        const attrs = [...el.attributes].filter(a => a.name.startsWith("sli-")).map(a => `${a.name}=${a.value}`)
+        return attrs.join("|") + "\n" + el.innerHTML
+    }
+
+    /**
+     * Re-adopt a tile kept by reset_grid() for `frame` (same index, same content) – `.loaded` look, no spinner.
+     * @param {Frame} frame
+     * @returns {?JQuery}
+     */
+    _adoptTile(frame) {
+        const el = this._reusableTiles?.get(frame.index)
+        if (!el) return null
+        this._reusableTiles.delete(frame.index)
+        const $tile = $(el)
+        if ($tile.data("sig") !== this._tileSignature(frame)) return null
+        $tile.removeClass("selected cut copied dragging grid-collapsed grid-tag-hidden grid-tag-dimmed")
+        // The caption falls back to "#<number>" for a frame with neither file name nor heading.
+        const $name = $tile.find(".tile-label b")
+        if (/^#\d+$/.test($name.text())) $name.text(`#${frame.index + 1}`)
+        return $tile
     }
 
     /**
@@ -1347,14 +1377,27 @@ class Hud {
     reset_grid() {
         const pos = this.grid.isDisplayed ? this.grid.getScrollAnchor() : null
 
+        // Keep the already-rendered tiles (frame indices were renumbered in place by positionFrames) so the
+        // rebuild below re-adopts them instead of reloading every thumbnail: no spinner flash, no relayout.
+        // Still-loading tiles are dropped as before (their fetch aborts once disconnected).
+        this._reusableTiles = null
+        if (pos && this.grid_visible) {
+            this._reusableTiles = new Map()
+            this.$hud_grid.children("frame-preview").not(".loading").each((_, el) => {
+                this._reusableTiles.set(Number(el.dataset.ref), el)
+            })
+            $([...this._reusableTiles.values()]).detach() // detach keeps the jQuery data/handlers, html("") would not
+        }
+
         this.grid.isDisplayed = false
         this.$hud_grid.html("")
         if (this.grid_visible) {
-            this.display_grid()
+            this.display_grid(false, pos)
             if (pos) {
                 this.grid.scrollToAnchor(pos)
             }
         }
+        this._reusableTiles = null
     }
 
     /**
