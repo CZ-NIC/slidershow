@@ -44,3 +44,15 @@ test("a step-point without its own rotation keeps the media's base rotation", as
     // nor does playing a step write anything into the document
     expect(await page.evaluate(() => playback.frame.$actor.attr("sli-rotate"))).toBeUndefined()
 })
+
+test("a zoomed photo's preview (grid thumbnail after cut/paste) shows the whole photo", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [40, 30, 3], { transition: 0 }))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].style.scale)).not.toBe("")
+    const styles = await page.evaluate(() => {
+        const $c = $("<div>").html(playback.frame.get_preview()).find("img, video")
+        return $c.toArray().map(el => [el.style.scale, el.style.translate])
+    })
+    expect(styles.length).toBeGreaterThan(0)
+    for (const s of styles) expect(s).toEqual(["", ""])
+})

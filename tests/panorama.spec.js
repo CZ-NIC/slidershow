@@ -42,8 +42,15 @@ test("a phone photo (2.17:1) is not a panorama – it is just fitted to the scre
     expect(errors).toEqual([])
 })
 
-test("a tall photo pans from the top down", async ({ page }) => {
+test("a tall photo does not pan by default", async ({ page }) => {
     const errors = await open(page, "f-tall")
+    await page.waitForTimeout(300)
+    expect(await plan(page)).toBeNull()
+    expect(errors).toEqual([])
+})
+
+test("a tall photo with `down` pans from the top down", async ({ page }) => {
+    const errors = await open(page, "f-tall-down")
     await expect.poll(() => plan(page)).not.toBeNull()
     const p = await plan(page)
     expect(p.start[0]).toBe(0)

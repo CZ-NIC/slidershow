@@ -1526,7 +1526,8 @@ class Frame {
         const tall = 1 / wide
         const threshold = t.mode === "always" ? 1 : Number(t.threshold)
         const direction = t.direction
-        const horizontal = direction ? ["left", "right"].includes(direction) : wide >= tall
+        // a tall photo pans only on request (`up`/`down`) – by default only wide photos do
+        const horizontal = direction ? ["left", "right"].includes(direction) : true
         const factor = horizontal ? wide : tall
         // a photo smaller than the screen would just get blurry when zoomed to fill it
         const big_enough = horizontal ? w > main_w : h > main_h
@@ -1646,8 +1647,11 @@ class Frame {
      */
     get_preview(suppress_step_animation = true, keep_step_state = false) {
         const $clone = this.$frame.clone().removeAttr("style")
-        if (this.panorama_plan) { // the preview shows the whole photo, not where the panorama happens to be
-            $clone.find("video, img").first().css({ translate: "", scale: "", transition: "" })
+        // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
+        // happens to have left it (the clone would copy the inline translate/scale). The aux window's
+        // live frame (`suppress_step_animation` off) keeps the user's own zoom.
+        if (this.panorama_plan || suppress_step_animation) {
+            $clone.find("video, img").css({ translate: "", scale: "", transition: "" })
         }
 
         // The media may not have arrived yet (`preload()` only starts the downloads), in which case the

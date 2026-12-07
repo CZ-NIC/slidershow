@@ -97,7 +97,7 @@ It costs next to nothing: the photo (its [thumbnail](#thumbnail-preview-sli-thum
 ## Panoramic images
 
 ### `sli-panorama`
-A photo much wider (or taller) than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). Space or a click on the photo skips the panorama.
+A photo much wider than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). Space or a click on the photo skips the panorama.
 
 The value is a list of tokens, each optional, in any order:
 
@@ -105,7 +105,7 @@ The value is a list of tokens, each optional, in any order:
 |---|---|
 | `auto` (default) / `always` / `none` | plan the panorama only for a photo wide enough / for any photo larger than the screen / never |
 | a number, ex. `1.6` (default) | the threshold: how many times the photo's proportion has to exceed the **screen's** one. A 2.17:1 phone photo on a 16:9 screen is 1.22 times wider – no panorama; a 5:1 panorama is 2.8 times wider. |
-| `right` `left` `down` `up` | where the camera travels to. Default: `right` for a wide photo (starts at its left edge), `down` for a tall one. |
+| `right` `left` `down` `up` | where the camera travels to. Default: `right` (starts at the photo's left edge). A tall photo does not pan unless you ask for `down` or `up`. |
 | a duration, ex. `8s` | how long the pan takes; default about 100 px of the screen per second, at most 15 s |
 
 Tokens are inherited one by one: `<section sli-panorama="none">` switches the panoramas of a whole section off, an image inside it with `sli-panorama="always"` keeps them, while `sli-panorama="left"` on an image only changes the direction, keeping the mode and the threshold from above.
