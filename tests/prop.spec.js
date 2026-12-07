@@ -151,3 +151,21 @@ test("set_prop is undoable and goes back to the frame it was made in", async ({ 
     await page.evaluate(() => playback.changes.redo())
     expect(await page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("9")
 })
+
+test("prop() fallback: only when the fallback is set, otherwise the property's own default", async ({ page }) => {
+    await page.goto(FIXTURE)
+    await expect(page.locator("#start")).toBeVisible()
+    const r = await page.evaluate(() => {
+        const $a1 = $("#a1")
+        const read = () => prop("step-transition-duration", $a1, null, { fallback: "transition-duration" })
+        const unset = read()
+        prop_write($main, "transition-duration", 0)
+        const fallback = read()
+        prop_write($a1, "step-transition-duration", 2)
+        const own = read()
+        prop_write($a1, "step-transition-duration", null)
+        prop_write($main, "transition-duration", null)
+        return { unset, fallback, own }
+    })
+    expect(r).toEqual({ unset: 1, fallback: 0, own: 2 })
+})

@@ -564,7 +564,7 @@ class PointsEditor {
         const zoomField = (/** @type {string} */ label, /** @type {string} */ key, /** @type {number} */ index, /** @type {string} */ title) => {
             const $input = number(point.position[index], {
                 min: 0, title,
-                placeholder: prop(index === 3 ? "step-transition-duration" : "step-duration", this.$actor),
+                placeholder: prop(index === 3 ? "step-transition-duration" : "step-duration", this.$actor, null, { fallback: index === 3 ? "transition-duration" : "duration" }),
             })
             $input
                 .on("input", () => {

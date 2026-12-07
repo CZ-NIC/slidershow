@@ -161,7 +161,8 @@ function prop_invalidate_el(el) { _propCache.delete(el) }
  * @param {JQuery<any>} $el What element to check the prop of.
  * @param {any} def Custom default value if not set in DOM or via `fallback`. If null, the `PROPERTIES` default is used.
  * @param {{fallback?: ?string, css?: boolean}} options
- *  `fallback`: name of a property whose value is used when this one is not set (ex: step-duration → duration).
+ *  `fallback`: name of a property whose value is used when this one is not set but the fallback is (ex: step-duration → duration);
+ *   set neither, this property's own default applies.
  *  `css`: check the element's CSS first (`PROP_CALLBACKS`) – the actor's live state, ex. a step-point's rotation.
  * @returns {*} Undefined if set neither in the DOM, nor in `def`, nor in `PROPERTIES`.
  */
@@ -217,7 +218,8 @@ function _prop_resolve(property, $el, def, fallback) {
         return _deep_freeze(JSON.parse(v))
     }
     if (v === undefined) {
-        if (fallback) {
+        if (fallback && prop_source(fallback, $el).length) {
+            // the fallback only when it is set; otherwise this property's own default (ex: step-transition-duration 1, not transition-duration 0)
             return prop(fallback, $el, def)
         }
         return def !== null ? def : PROPERTIES[property]?.default

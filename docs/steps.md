@@ -113,7 +113,7 @@ Every contained `<li>` element is taken as having the `sli-step` attribute (see 
 How many seconds a frame step will last. By default, it takes [`sli-duration`](structure.md#sli-duration).
 
 ## `sli-step-transition-duration`
-How many seconds it will take to change to an image zoom step. By default, it takes [`sli-transition-duration`](structure.md#sli-transition-duration).
+(default `1`) How many seconds it will take to change to an image zoom step. When not set, it takes [`sli-transition-duration`](structure.md#sli-transition-duration) if that one is set, else 1 s.
 
 It applies to stepping *within* a frame only. Arriving at a frame is not a step, so its initial state
 – the first [`sli-step-points`](images.md#sli-step-points) point, or the last one when you come back
