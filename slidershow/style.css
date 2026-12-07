@@ -1014,7 +1014,9 @@ frame-preview {
                 outline-offset: -2px;
                 transition: outline-color 0.15s;
 
-                &::after {
+                /* The label sits on ::after – except on a section ribbon, whose own ::after is the in-flow ▾ hint:
+                   hijacking it for an overlay shrank the ribbon by a line, shifting the whole grid below it. */
+                &:not(section-controller)::after, &:is(section-controller)::before {
                     content: '⤓ Import here';
                     display: flex;
                     align-items: center;
@@ -1029,12 +1031,12 @@ frame-preview {
                     pointer-events: none;
                 }
 
-                &.dragging-before::after {
+                &.dragging-before:not(section-controller)::after, &.dragging-before:is(section-controller)::before {
                     inset: 0 50% 0 0;
                     border-right: 2px dashed color-mix(in srgb, var(--highlight) 40%, transparent);
                 }
 
-                &.dragging-after::after {
+                &.dragging-after:not(section-controller)::after, &.dragging-after:is(section-controller)::before {
                     inset: 0 0 0 50%;
                     border-left: 2px dashed color-mix(in srgb, var(--highlight) 40%, transparent);
                 }
@@ -1185,6 +1187,13 @@ frame-preview {
 
                 /* dragging a section ribbon: a bar in the gap above the section it would sit next to, or an
                    outline around the section it would be nested into */
+                /* a frame being dragged over the ribbon: the shared `.importable-target` sets position:relative,
+                   which would unstick the ribbon and make the whole grid jump as the pointer crosses a section
+                   border. Sticky is just as good a containing block for its "Prepend/Append" label. */
+                &.importable-target {
+                    position: sticky;
+                }
+
                 &.section-drop-before {
                     box-shadow: 0 -6px 0 0 var(--highlight);
                 }
@@ -1198,6 +1207,10 @@ frame-preview {
                    clearance from #control-icons (fixed at top:3vh right:3vw) so its own hover-menu/arrow
                    in the top-right corner isn't fought over with the fixed icons sitting on top of it. */
                 &[data-role="main"] {
+                    &.importable-target {
+                        position: relative; /* still static otherwise, but the label needs an anchor */
+                    }
+
                     padding-top: max(8px, 6vh);
                     /* Not sticky: only the CURRENT section should ever occupy the one sticky row (see
                        above) – stacking the presentation's own ribbon behind/above it would just be a
@@ -1462,11 +1475,11 @@ frame-preview {
                 flex-basis: 100%;
 
                 &.importable-target {
-                    &.dragging-before::after {
+                    &.dragging-before::before {
                         content: 'Prepend to section';
                     }
 
-                    &.dragging-after::after {
+                    &.dragging-after::before {
                         content: 'Append to section';
                     }
                 }

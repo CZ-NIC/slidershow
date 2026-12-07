@@ -489,7 +489,15 @@ class Hud {
         return this.$hud_thumbnails.is(":visible")
     }
     get grid_visible() {
-        return this.$hud_grid.is(":visible")
+        // jQuery's :visible measures layout, so every call right after a DOM change (a tile added, a
+        // thumbnail settled) forced a full relayout of the grid – hundreds of them per scroll page. The grid
+        // and its ancestors are only ever hidden through inline display (jQuery show/hide/toggle).
+        for (let el = this.$hud_grid[0]; el; el = el.parentElement) {
+            if (el.style.display === "none") {
+                return false
+            }
+        }
+        return true
     }
     /** @type {number} Thumbnail fetches queued for the grid that have not settled yet – the grid's paging
      * gate (GridController._pageOnScroll) holds further batches back while this runs high. */
@@ -1060,6 +1068,22 @@ class Hud {
 
         /** @type {?HTMLElement} The <section> whose ribbon is being dragged (null for a frame tile). */
         let draggedSection = null
+        /** @type {?HTMLElement} The thumbnail currently highlighted as the drop point (and which side of it). */
+        let lastTarget = null, lastBefore = null
+        let autoscrollRaf = 0, pointerX = 0, pointerY = 0, lastHitTest = 0
+        /** Scroll the container while the dragged thumbnail is held near its top/bottom edge – smoothly, once
+         * per frame, however still the mouse is. The synthetic mousemove makes jQuery UI re-place the helper
+         * and refresh the drop-point highlight against the new scroll position. */
+        const autoscroll = () => {
+            autoscrollRaf = requestAnimationFrame(autoscroll)
+            const el = $container[0], rect = el.getBoundingClientRect(), zone = 90
+            const depth = pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > rect.bottom - zone ? pointerY - (rect.bottom - zone) : 0
+            const before = el.scrollTop
+            el.scrollTop += Math.max(-30, Math.min(30, depth / 3))
+            if (el.scrollTop !== before) {
+                document.dispatchEvent(new MouseEvent("mousemove", { clientX: pointerX, clientY: pointerY, buttons: 1, bubbles: true }))
+            }
+        }
         pl.menu.importable($new, (frames, target, before) => {
             if (target.tagName === "SECTION-CONTROLLER") {
                 pl.section_controller.importFrames(frames, $($(target).data("section")), before ? "prepend" : before)
@@ -1080,8 +1104,11 @@ class Hud {
                     return $clone
                 },
                 snapTolerance: 30,
-                scroll: scroll,
+                scroll: false, // jQuery UI scrolls only while the mouse moves, in 20px jolts – see autoscroll()
                 start: (event, ui) => {
+                    if (scroll) {
+                        autoscrollRaf = requestAnimationFrame(autoscroll)
+                    }
                     const $el = $(event.target).closest("section-controller")
                     // the Presentation (<main>) ribbon is the root – it cannot be dragged anywhere
                     if ($el.attr("data-role") === "main") {
@@ -1090,16 +1117,32 @@ class Hud {
                     draggedSection = $el.data("section") ?? null // the helper is a clone, without jQuery data
                 },
                 drag: (event, ui) => {
-                    clean()
+                    pointerX = event.clientX
+                    pointerY = event.clientY
                     if (isSectionDrag(ui)) {
+                        clean()
                         const [$ribbon, where] = sectionDropTarget(event, ui)
                         $ribbon?.addClass(`section-drop section-drop-${where}`)
                         return
                     }
+                    // hit-testing forces a layout (a scroll page just added tiles…), so it runs at most every 50 ms
+                    const now = performance.now()
+                    if (now - lastHitTest < 50) {
+                        return
+                    }
+                    lastHitTest = now
                     const [target, before] = underlyingEl(ui)
-                    $(target).addClass(`dragging-target dragging-${before ? "before" : "after"}`)
+                    if (target === lastTarget && before === lastBefore) {
+                        return // touching the DOM on every mouse move made the drag stutter
+                    }
+                    clean()
+                    lastTarget = target
+                    lastBefore = before
+                    // "importable-target" = the same look as when files are dropped in from outside
+                    $(target).addClass(`importable-target dragging-target dragging-${before ? "before" : "after"}`)
                 },
                 stop: (event, ui) => {
+                    cancelAnimationFrame(autoscrollRaf)
                     clean()
                     if (isSectionDrag(ui)) {
                         const [$ribbon, where] = sectionDropTarget(event, ui)
@@ -1120,7 +1163,13 @@ class Hud {
                         multi ? this.grid.putSelectionIntoSection(section) : pl.section_controller.putFrameIntoSection(index, section)
                     } else {
                         const ref = target.dataset.ref
-                        multi ? this.grid.moveSelectionBeside(ref, before) : pl.section_controller.moveFrame(index, Number(ref), before)
+                        if (multi) {
+                            this.grid.moveSelectionBeside(ref, before)
+                        } else {
+                            // show the result at once; the full reset behind it follows after the paint
+                            $(`frame-preview[data-ref="${index}"]`, $container).not(target).not(".ui-draggable-dragging")[before ? "insertBefore" : "insertAfter"](target)
+                            pl.section_controller.moveFrame(index, Number(ref), before, true)
+                        }
                     }
                 }
             })
@@ -1137,7 +1186,8 @@ class Hud {
         }
 
         function clean() {
-            $(".dragging-target").removeClass("dragging-target dragging-before dragging-after")
+            lastTarget = lastBefore = null
+            $(".dragging-target").removeClass("importable-target dragging-target dragging-before dragging-after")
             $(".section-drop").removeClass("section-drop section-drop-before section-drop-into")
         }
 

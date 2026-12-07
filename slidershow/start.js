@@ -530,8 +530,10 @@ class Menu {
      */
     importable($el, onDrop) {
         let lastEvent = null
+        let staleTimer = 0
         $el.off("drop dragover dragleave")
             .on("drop", async e => {
+                clearTimeout(staleTimer)
                 const before = clean(e)
                 const items = [...e.originalEvent.dataTransfer.items].filter(i => i.kind === "file").map(i => i.getAsFile())
                 const frames = await this.loadFiles(items)
@@ -549,9 +551,19 @@ class Menu {
                     clean(lastEvent)
                 }
                 lastEvent = e
+                // the drag may be cancelled (Escape, left the window) with no dragleave (FF) – dragover keeps
+                // firing while it lives, so silence means it is over and the label must go
+                clearTimeout(staleTimer)
+                staleTimer = setTimeout(() => lastEvent && clean(lastEvent), 1000)
                 $(e.currentTarget).addClass(`importable-target dragging-target dragging-${clean(e) ? "before" : "after"}`)
-            }
-            )
+            })
+            .on("dragleave", e => {
+                if (!e.currentTarget.contains(/** @type {Node} */ (e.originalEvent.relatedTarget))) {
+                    clearTimeout(staleTimer)
+                    clean(e)
+                    lastEvent = null
+                }
+            })
         return $el
 
         function clean(e) {

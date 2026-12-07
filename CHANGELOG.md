@@ -9,6 +9,13 @@
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
+### Grid
+* enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
+* fix: dragging over a section header no longer makes the grid below it jump
+* enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
+* enh: a dropped thumbnail lands at once instead of after a freeze; scrolling the grid (and dragging in it) no longer stutters while thumbnails load
+* fix: the "Import here" label no longer stays stuck on a photo after a cancelled file drag
+
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – `auto|always|none`, a direction and a duration (e.g. `8s`) – only wide photos pan by default, `down`/`up` pans a tall one; Space or a click skips the pan, *→ step-points* turns it into editable points

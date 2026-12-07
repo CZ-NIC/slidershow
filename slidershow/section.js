@@ -180,8 +180,9 @@ class SectionController {
      * @param {number} rootIndex Target frame
      * @param {boolean} before Insert before or after the root frame
      * @returns
+     * @param {boolean} deferReset Run the heavy reset after the next paint (a drop that already moved the tile itself).
      */
-    moveFrame(frameIndex, rootIndex, before) {
+    moveFrame(frameIndex, rootIndex, before, deferReset = false) {
         if (frameIndex === rootIndex) {
             return
         }
@@ -191,7 +192,17 @@ class SectionController {
         pl.changes.undoable(`Move frame ${name}`,
             () => $frame[before ? "insertBefore" : "insertAfter"](pl.$articles[rootIndex]),
             this.redoForMoving($frame),
-            () => pl.resetAndGo(this.#focusMoved($frame))
+            () => {
+                const reset = () => pl.resetAndGo(this.#focusMoved($frame))
+                if (deferReset) {
+                    // the O(n) reset takes long enough to freeze the drop: let the caller's already-moved
+                    // tile paint first, then catch the rest up (only this first run – undo/redo stay sync)
+                    deferReset = false
+                    requestAnimationFrame(() => setTimeout(reset))
+                } else {
+                    reset()
+                }
+            }
         )
     }
 
