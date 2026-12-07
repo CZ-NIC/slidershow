@@ -680,6 +680,7 @@ class Hud {
             // go to frame
             $thumbnail = $("<frame-preview/>", { "data-ref": frame.index, class: "loading" })
                 .append($("<span/>", { class: "loading-percent" }))
+                .data("frame", frame) // lets reset_grid() re-adopt it for this very frame only
 
             const isGrid = $container.is(this.$hud_grid)
             if (isGrid) {
@@ -823,11 +824,19 @@ class Hud {
         return $thumbnail
     }
 
-    /** What a grid tile's picture depends on – a kept tile is only re-adopted while this is unchanged. */
+    /**
+     * What a grid tile's picture depends on – a kept tile is only re-adopted while this is unchanged.
+     * Load state is not part of it: moving to a frame preloads it (and unloads others), which sets/removes
+     * `sli-preloaded`, `src` (a blob URL) and friends – counting those made every frame near the focus
+     * look "changed" and respin its tile after each drag/undo.
+     */
     _tileSignature(frame) {
         const el = frame.$frame[0]
-        const attrs = [...el.attributes].filter(a => a.name.startsWith("sli-")).map(a => `${a.name}=${a.value}`)
-        return attrs.join("|") + "\n" + el.innerHTML
+        const attrs = [...el.attributes]
+            .filter(a => a.name.startsWith("sli-") && a.name !== "sli-preloaded")
+            .map(a => `${a.name}=${a.value}`)
+        const html = el.innerHTML.replace(/ (src|sli-preloaded|sli-thumb-shown|sli-data-saved|sli-autoplay-prevented|autoplay|preload|controls|style)(="[^"]*")?(?=[\s>])/g, "")
+        return attrs.join("|") + "\n" + html
     }
 
     /**
@@ -840,7 +849,9 @@ class Hud {
         if (!el) return null
         this._reusableTiles.delete(frame.index)
         const $tile = $(el)
-        if ($tile.data("sig") !== this._tileSignature(frame)) return null
+        if ($tile.data("frame") !== frame) return null // the tile belongs to another (ex. deleted) frame
+        const sig = $tile.data("sig") // unset while the tile is still loading – nothing to compare yet
+        if (sig !== undefined && sig !== this._tileSignature(frame)) return null
         $tile.removeClass("selected cut copied dragging grid-collapsed grid-tag-hidden grid-tag-dimmed")
         // The caption falls back to "#<number>" for a frame with neither file name nor heading.
         const $name = $tile.find(".tile-label b")
@@ -1426,15 +1437,22 @@ class Hud {
     }
 
     reset_grid() {
-        const pos = this.grid.isDisplayed ? this.grid.getScrollAnchor() : null
+        const anchor = this.grid.isDisplayed ? this.grid.getScrollAnchor() : null
+        // Rebuild the very window that was loaded (not a fresh one around the anchor): the extra tiles at its
+        // edges would have nothing to re-adopt and would spin.
+        const loaded = this.$hud_grid.children("frame-preview")
+        const pos = anchor && loaded.length && {
+            ...anchor, range: [loaded.first().data("fsIndex"), loaded.last().data("fsIndex") + 1, this.grid.$framesSections.length]
+        }
 
         // Keep the already-rendered tiles (frame indices were renumbered in place by positionFrames) so the
         // rebuild below re-adopts them instead of reloading every thumbnail: no spinner flash, no relayout.
-        // Still-loading tiles are dropped as before (their fetch aborts once disconnected).
+        // A still-loading tile is kept as well: it is detached only for a moment, so its fetch carries on and
+        // fills the very same element (dropping it would restart the spinner of every tile in flight).
         this._reusableTiles = null
         if (pos && this.grid_visible) {
             this._reusableTiles = new Map()
-            this.$hud_grid.children("frame-preview").not(".loading").each((_, el) => {
+            this.$hud_grid.children("frame-preview").each((_, el) => {
                 this._reusableTiles.set(Number(el.dataset.ref), el)
             })
             $([...this._reusableTiles.values()]).detach() // detach keeps the jQuery data/handlers, html("") would not

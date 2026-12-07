@@ -191,8 +191,18 @@ class SectionController {
         pl.changes.undoable(`Move frame ${name}`,
             () => $frame[before ? "insertBefore" : "insertAfter"](pl.$articles[rootIndex]),
             this.redoForMoving($frame),
-            () => pl.resetAndGo()
+            () => pl.resetAndGo(this.#focusMoved($frame))
         )
+    }
+
+    /**
+     * The moved frame becomes the focused (yellow) one and stays in view – on the drop, undo and redo alike.
+     * Only for the grid: the ribbon keeps showing the frame being presented.
+     * @param {JQuery} $frame
+     * @returns {?JQuery}
+     */
+    #focusMoved($frame) {
+        return this.playback.hud.grid_visible ? $frame : null
     }
 
     /**
@@ -266,7 +276,7 @@ class SectionController {
         pl.changes.undoable(`Prepend to section ${this.getSectionName($(section))}`,
             () => $frame.prependTo(section),
             this.redoForMoving($frame),
-            () => pl.resetAndGo())
+            () => pl.resetAndGo(this.#focusMoved($frame)))
     }
 
     /**

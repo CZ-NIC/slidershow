@@ -407,7 +407,8 @@ class GridController {
     /**
      * Initial load around current frame, bind scroll handler
      * @param {boolean} scrollToCurrent
-     * @param {?{frameIndex: number}} anchor Centre the loaded window on this tile instead of the current frame.
+     * @param {?{frameIndex: number, range?: number[]}} anchor Centre the loaded window on this tile instead of the
+     *  current frame; `range` is the [from, to) window to rebuild as it was (plus the item count it was taken from), when the anchor lies within it.
     */
     load(scrollToCurrent = false, anchor = null) {
         this.$framesSections = $(FRAME_SECTION_SELECTOR).filter((_, el) => this._matchesFilter(el))
@@ -439,8 +440,14 @@ class GridController {
             const anchorPos = anchorEl ? this.$framesSections.index(anchorEl) : -1
             if (anchorPos >= 0) currentPos = anchorPos
         }
-        const startFrom = this._snapToRowStart(Math.max(0, currentPos - this.preload_radius))
-        const startTo = Math.min(this.$framesSections.length, currentPos + this.preload_radius)
+        let startFrom = this._snapToRowStart(Math.max(0, currentPos - this.preload_radius))
+        let startTo = Math.min(this.$framesSections.length, currentPos + this.preload_radius)
+        if (anchor?.range && currentPos >= anchor.range[0] && currentPos < anchor.range[1]) {
+            startFrom = this._snapToRowStart(Math.min(anchor.range[0], currentPos))
+            // a window that reached the end of the list also covers whatever got appended to it since
+            const reachedEnd = anchor.range[1] >= anchor.range[2]
+            startTo = reachedEnd ? this.$framesSections.length : Math.min(this.$framesSections.length, Math.max(anchor.range[1], startFrom))
+        }
 
         this._loadBatch(startFrom, startTo - startFrom, false)
         this.viewportIndex = this.pl.index // until the first scroll, the frame we opened on is the centre
@@ -1723,7 +1730,9 @@ class GridController {
             return $prev.length ? () => $f.insertAfter($prev) : () => $f.prependTo($parent)
         })
         pl.changes.undoable(label, doFn, () => restores.forEach(r => r()), () => {
-            pl.resetAndGo()
+            // the cursor frame if it travelled, else the first moved one, is kept in view
+            const focus = reselectFrames.find(f => f === pl.frame) ?? reselectFrames[0]
+            pl.resetAndGo(this.isDisplayed ? focus?.$frame : null)
             this.selection = new Set(reselectFrames.map(f => f.index))
             this.anchor = null
             if (this.isDisplayed) {

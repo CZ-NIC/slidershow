@@ -386,10 +386,26 @@ class Playback {
         }, 150)
     }
 
-    resetAndGo() {
+    /**
+     * reset() and re-enter the current frame, leaving an open grid scrolled where it is.
+     * @param {?HTMLElement|JQuery} focus Article to make current instead (ex. the frame that was just moved);
+     *  it is scrolled into view if it is off-screen.
+     */
+    resetAndGo(focus = null) {
         this.reset()
-        if (this.frame?.index) { // the default dummy frame has no index
-            this.goToFrame(this.frame.index)
+        const frame = focus ? $(focus).data("frame") : this.frame
+        // The default dummy frame has no element. Frame 0 is only re-entered when asked for (`focus`): a plain
+        // reset has always left the first frame alone, and re-entering it re-reads state some callers rely on.
+        if (!frame?.$frame.length || (!focus && !frame.index)) {
+            return
+        }
+        // The grid keeps the scroll position the user is at – a reset must never drag it back to the
+        // (possibly far away) focused frame. Only a `focus`ed frame is revealed, and only if off-screen.
+        this.#grid_follows = Boolean(focus)
+        try {
+            this.goToFrame(frame.index)
+        } finally {
+            this.#grid_follows = true
         }
     }
 
@@ -890,7 +906,7 @@ class Playback {
 
         if(this.hud.grid_visible) {
             console.log("Grid", index)
-            this.hud.refresh(this.frame, Boolean(lastFrame))
+            this.hud.refresh(this.frame, Boolean(lastFrame) && this.#grid_follows)
             return
         }
         console.log("Frame", index)
@@ -1154,6 +1170,8 @@ class Playback {
 
     /** Incremented by every navigation; a pending fade that sees another value was superseded. */
     #transition_token = 0
+    /** Whether a frame change scrolls an open grid to the new current frame (off by resetAndGo()). */
+    #grid_follows = true
     /** `performance.now()` until which a transition counts as still running (a step arriving earlier is instant). */
     #transition_busy_until = 0
     /** @type {?ViewTransition} The crossfade running right now. */
