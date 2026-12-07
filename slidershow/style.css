@@ -1183,6 +1183,17 @@ frame-preview {
                 background: var(--bg-dark);
                 z-index: 10;
 
+                /* dragging a section ribbon: a bar in the gap above the section it would sit next to, or an
+                   outline around the section it would be nested into */
+                &.section-drop-before {
+                    box-shadow: 0 -6px 0 0 var(--highlight);
+                }
+
+                &.section-drop-into {
+                    outline: 4px dashed var(--highlight);
+                    outline-offset: -4px;
+                }
+
                 /* the "Presentation" (main) controller is always the grid's first row – give it enough
                    clearance from #control-icons (fixed at top:3vh right:3vw) so its own hover-menu/arrow
                    in the top-right corner isn't fought over with the fixed icons sitting on top of it. */

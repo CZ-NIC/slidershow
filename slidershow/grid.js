@@ -491,6 +491,15 @@ class GridController {
         }
     }
 
+    /** Called once a section move (or its undo/redo) has been applied and the grid rebuilt: a pinned
+     * ribbon stays pinned to the section that moved, scrolled back into view. */
+    afterSectionMove($section) {
+        if (this.pasteTarget?.is($section)) {
+            this._syncSelectionClass()
+            this._scrollToSection($section)
+        }
+    }
+
     sectionMenuAction($section, role, param) {
         const pl = this.pl
         /** @type {JQuery} Frames at this section's own level – seeing through <div> wrappers, but not into
@@ -523,6 +532,18 @@ class GridController {
             }
             case "delete":
                 pl.section_controller.deleteSection($section)
+                break
+            case "move-up":
+                pl.section_controller.moveSectionStep($section, -1)
+                break
+            case "move-down":
+                pl.section_controller.moveSectionStep($section, 1)
+                break
+            case "indent":
+                pl.section_controller.indentSection($section)
+                break
+            case "outdent":
+                pl.section_controller.outdentSection($section)
                 break
             case "untag-all":
                 pl.section_controller.untagAll($section)
@@ -736,6 +757,15 @@ class GridController {
                         <div class="section-menu-row">
                             ${this._subsectionMenuRow}
                             <button data-role='untag-all' title="Clear every tag from all frames inside, recursively">untag all</button>
+                            <div class="section-menu">
+                                <span title="Move this whole section among its siblings, or change its nesting">move ▾</span>
+                                <div class="dropdown">
+                                    <button data-role='move-up' title="Move one section up, past the previous sibling section as a whole (Ctrl+Up on the pinned ribbon)">up</button>
+                                    <button data-role='move-down' title="Move one section down, past the next sibling section as a whole (Ctrl+Down on the pinned ribbon)">down</button>
+                                    <button data-role='indent' title="Nest it as the last subsection of the section above">indent</button>
+                                    <button data-role='outdent' title="Lift it out of its parent section, right after it">outdent</button>
+                                </div>
+                            </div>
                             <button data-role='delete' title="Delete this section AND everything inside it – all its frames and subsections">delete</button>
                         </div>
                         ${this._frameMenuRow}
@@ -1698,6 +1728,11 @@ class GridController {
      */
     moveSelection(dir) {
         const pl = this.pl
+        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+            // cursor pinned on a section ribbon: Ctrl+Arrow moves that whole section one sibling step
+            pl.section_controller.moveSectionStep(this.pasteTarget, dir === "up" || dir === "left" ? -1 : 1)
+            return
+        }
         const indices = (this.hasSelection() ? [...this.selection] : [pl.index]).sort((a, b) => a - b)
         const forward = dir === "down" || dir === "right"
         const step = (dir === "up" || dir === "down") ? this.columns : 1

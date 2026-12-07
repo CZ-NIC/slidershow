@@ -1047,6 +1047,8 @@ class Hud {
             return
         }
 
+        /** @type {?HTMLElement} The <section> whose ribbon is being dragged (null for a frame tile). */
+        let draggedSection = null
         pl.menu.importable($new, (frames, target, before) => {
             if (target.tagName === "SECTION-CONTROLLER") {
                 pl.section_controller.importFrames(frames, $($(target).data("section")), before ? "prepend" : before)
@@ -1068,13 +1070,33 @@ class Hud {
                 },
                 snapTolerance: 30,
                 scroll: scroll,
-                drag: (_, ui) => {
+                start: (event, ui) => {
+                    const $el = $(event.target).closest("section-controller")
+                    // the Presentation (<main>) ribbon is the root – it cannot be dragged anywhere
+                    if ($el.attr("data-role") === "main") {
+                        return false
+                    }
+                    draggedSection = $el.data("section") ?? null // the helper is a clone, without jQuery data
+                },
+                drag: (event, ui) => {
                     clean()
+                    if (isSectionDrag(ui)) {
+                        const [$ribbon, where] = sectionDropTarget(event, ui)
+                        $ribbon?.addClass(`section-drop section-drop-${where}`)
+                        return
+                    }
                     const [target, before] = underlyingEl(ui)
                     $(target).addClass(`dragging-target dragging-${before ? "before" : "after"}`)
                 },
-                stop: (_, ui) => {
+                stop: (event, ui) => {
                     clean()
+                    if (isSectionDrag(ui)) {
+                        const [$ribbon, where] = sectionDropTarget(event, ui)
+                        if ($ribbon) {
+                            pl.section_controller.moveSectionTo($(draggedSection), $($ribbon.data("section")), where)
+                        }
+                        return
+                    }
                     const [target, before] = underlyingEl(ui)
                     if (!target) {
                         return
@@ -1105,6 +1127,35 @@ class Hud {
 
         function clean() {
             $(".dragging-target").removeClass("dragging-target dragging-before dragging-after")
+            $(".section-drop").removeClass("section-drop section-drop-before section-drop-into")
+        }
+
+        /** Whether the dragged thing is a (non-root) section ribbon rather than a frame tile. */
+        function isSectionDrag(ui) {
+            return !!draggedSection && $(ui.helper).is("section-controller")
+        }
+
+        /**
+         * Where a dragged section would land, from the pointer: the upper half of a section's ribbon is the
+         * gap right above that section (a sibling), the lower half drops INTO it (last subsection); the
+         * Presentation ribbon always means "into <main>", i.e. the very end. Nothing for the section's own
+         * ribbon or any ribbon inside it.
+         * @returns {[?JQuery, ?("before"|"into")]}
+         */
+        function sectionDropTarget(event, ui) {
+            const dragged = draggedSection
+            const el = /** @type {?HTMLElement} */ (document.elementsFromPoint(event.clientX, event.clientY)
+                .find(e => e.tagName === "SECTION-CONTROLLER" && !e.classList.contains("ui-draggable-dragging")))
+            const target = el && $(el).data("section")
+            if (!target || target === dragged || $.contains(dragged, target)) {
+                return [null, null]
+            }
+            if (target.tagName === "MAIN") {
+                return [$(el), "into"]
+            }
+            // measured on the title row: a hovered ribbon unfolds its menus and grows taller
+            const rect = (el.querySelector(".section-title") ?? el).getBoundingClientRect()
+            return [$(el), event.clientY < rect.top + rect.height / 2 ? "before" : "into"]
         }
     }
 
