@@ -89,26 +89,35 @@ loadjQuery(() => {
     }
 
     const load_launch = () => {
-        get_menu().appendTo("body")
         stop_videos()
         $(document).ready(() => {
+            // Not sooner: the scripts may all be loaded while the parser has not reached <body> yet (a slow
+            // resource in the head) or is still in its middle – the HUD would go missing or land amid the frames.
+            get_menu().appendTo("body")
             stop_videos()
             loadScript({ src: DIR + "launch.js" })
         })
     }
 
-    // meta tag check (however, if not already present, export button displays as garbage)
-    if (!$("meta[charset]", "head").length) {
-        $("head").append("<meta charset='utf-8'>")
-    }
-    // without this, mobile browsers render the layout at desktop width and scale it down,
-    // shrinking the whole UI (HUD, menu, buttons) far below a usable size.
-    // Native pinch-zoom of the whole page is disabled (maximum-scale/user-scalable) because it would let the
-    // user zoom out past the current frame and see the huge off-screen canvas the other frames are laid out on;
-    // zooming into a photo is still possible through its own zoom widget.
-    if (!$("meta[name=viewport]", "head").length) {
-        $("head").append("<meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'>")
-    }
+    // Only once the whole <head> is parsed: this callback may run while the parser still stands right
+    // after our <script> tag, before the page's own (e.g. a previous export's) meta tags – the check would
+    // miss them and every re-export would gain another copy.
+    $(() => {
+        // meta tag check (however, if not already present, export button displays as garbage)
+        if (!$("meta[charset]", "head").length) {
+            $("head").append("<meta charset='utf-8'>")
+        }
+        // without this, mobile browsers render the layout at desktop width and scale it down,
+        // shrinking the whole UI (HUD, menu, buttons) far below a usable size.
+        // Native pinch-zoom of the whole page is disabled (maximum-scale/user-scalable) because it would let the
+        // user zoom out past the current frame and see the huge off-screen canvas the other frames are laid out on;
+        // zooming into a photo is still possible through its own zoom widget.
+        const $viewport = $("meta[name=viewport]", "head")
+        if (!$viewport.length) {
+            $("head").append("<meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'>")
+        }
+        $viewport.slice(1).remove() // the copies earlier exports left in the file by losing that race
+    })
 
     // wait for all scripts to load
     Promise.all(vendor.concat(local)).then(() => {
