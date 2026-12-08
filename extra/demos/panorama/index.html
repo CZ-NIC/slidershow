@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>sli-panorama – wide / tall / both</title>
+    <script src="../../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- Demo of sli-panorama modes: every section sets one, each with a wide (8000×2208) and a tall
+         (portrait phone) photo. Personal media by absolute path. -->
+    <main sli-start>
+        <section sli-title="O co jde">
+            <article>
+                <h1><code>sli-panorama</code>: které fotky jedou</h1>
+                <p>Každá sekce má jedno nastavení a v ní širokou a vysokou fotku. Šipkou dál; mezerník nebo klik panorama přeskočí.</p>
+                <p><code>auto</code> (výchozí) = jen široké, vysoké jen s <code>up</code>/<code>down</code>
+                    · <code>wide</code> · <code>tall</code> · <code>both</code> · <code>always</code> (obojí bez prahu) · <code>none</code>
+                    <br>+ směr zvlášť pro širokou (<code>left</code>/<code>right</code>) a vysokou (<code>up</code>/<code>down</code>), práh (<code>1.6</code>), délka (<code>8s</code>).</p>
+                <p>Vlastnosti (Alt+P v editaci) ukážou, co platí na které úrovni.</p>
+            </article>
+        </section>
+        <section sli-title="1. auto">
+            <article><h1><code>&lt;section&gt;</code></h1><p>výchozí: široká jede doprava, vysoká stojí</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-title="2. auto + down">
+            <article><h1><code>&lt;section&gt; + &lt;img sli-panorama="down"&gt;</code></h1><p><code>down</code> na vysoké fotce ji rozjede (jako v Kapverdách)</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section&gt; + &lt;img sli-panorama="down"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" sli-panorama="down" /><figcaption><b>&lt;section&gt; + &lt;img sli-panorama="down"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-panorama="wide" sli-title="3. wide">
+            <article><h1><code>&lt;section sli-panorama="wide"&gt;</code></h1><p>jen široké; vysoká stojí</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="wide"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="wide"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-panorama="tall" sli-title="4. tall">
+            <article><h1><code>&lt;section sli-panorama="tall"&gt;</code></h1><p>jen vysoké; široká stojí</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="tall"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="tall"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-panorama="both" sli-title="5. both">
+            <article><h1><code>&lt;section sli-panorama="both"&gt;</code></h1><p>široká i vysoká</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="both"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="both"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-panorama="both left up 5s" sli-title="6. both left up 5s">
+            <article><h1><code>&lt;section sli-panorama="both left up 5s"&gt;</code></h1><p>obojí, obráceně, 5 s</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="both left up 5s"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="both left up 5s"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+        <section sli-panorama="always" sli-title="7. always">
+            <article><h1><code>&lt;section sli-panorama="always"&gt;</code></h1><p>obojí bez prahu (běžná 16:9 fotka na 16:9 obrazovce ale nemá kam jet)</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="always"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="always"&gt;</b> – vysoká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112558.jpg" /><figcaption><b>&lt;section sli-panorama="always"&gt;</b> – běžná 16:9 fotka</figcaption></article>
+        </section>
+        <section sli-panorama="none" sli-title="8. none">
+            <article><h1><code>&lt;section sli-panorama="none"&gt;</code></h1><p>nic</p></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /><figcaption><b>&lt;section sli-panorama="none"&gt;</b> – široká fotka</figcaption></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /><figcaption><b>&lt;section sli-panorama="none"&gt;</b> – vysoká fotka</figcaption></article>
+        </section>
+    </main>
+</body>
+
+</html>
