@@ -1,0 +1,16 @@
+html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #222; }
+#map { position: absolute; inset: 0; }
+.sc-counter {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000;
+    background: rgba(0, 0, 0, .75); color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 18px; white-space: nowrap;
+}
+.sc-num { font-weight: bold; }
+.sc-state { color: #ffd54a; font-size: 14px; }
+.sc-caption {
+    position: absolute; left: 10px; bottom: 24px; z-index: 1000; max-width: 440px;
+    background: rgba(255, 255, 255, .92); padding: 8px 12px; border-radius: 6px; font-size: 14px; line-height: 1.35;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, .3);
+}
+.sc-caption small { color: #666; display: block; margin-top: 4px; }
+.sc-caption a { margin-right: 6px; }
+.sc-caption code { background: #eee; padding: 0 3px; border-radius: 3px; }

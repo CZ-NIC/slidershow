@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Mapy – ukázky animace a čar</title>
+<style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2em auto; padding: 0 1em; line-height: 1.45; }
+    li { margin: .4em 0; }
+    code { background: #eee; padding: 0 3px; border-radius: 3px; }
+    .cmp a { display: inline-block; margin: 0 .6em .3em 0; }
+</style>
+</head>
+<body>
+<h1>Mapy – ukázky animace, zoomu, návratu a stylů čar</h1>
+<p>Všude stejná cesta: Praha → Záluží (Sušice) 🚗 → Mnichov 🚗 → Lisabon ✈ → letiště Sal ✈ → Brisa Suites 🚗 → Airbnb Orquidea 🚗.
+Listuj šipkami (←/→), číslice 1–9 = skok na snímek (jako z gridu), reload drží pozici (#číslo v URL), H skryje popisek.
+Trasy po silnici se ukládají do localStorage, takže podruhé je vše hned.
+Na stránkách 2–5 jsou skok a reload <b>bez animace</b> (kamera rovnou skočí na výřez); stránka 1 se chová jako dnes.</p>
+<ol>
+    <li><a href="1-steps.html">1 · Dnešní stav: krokovaná animace</a> – port <code>map.js</code>, včetně chyb (trhání, odzoomování na svět, zpět nechává úseky).</li>
+    <li><a href="2-flyto.html">2 · Leaflet <code>flyTo</code></a> – plynulý let, ale pevný zoom a centrování na cíl.</li>
+    <li><a href="3-flytobounds.html">3 · <code>flyToBounds</code> „fit“ + přehled na konci</a>
+        · <a href="3-flytobounds.html?grow">3b · totéž, čára roste během letu</a></li>
+    <li>Zpět / skok / reload:
+        <a href="4-back.html?mode=a">4A · překreslit podle pozice (doporučeno)</a> ·
+        <a href="4-back.html?mode=b">4B · vrstva si pamatuje snímek</a> ·
+        <a href="4-back.html?mode=c">4C · zpět smaže vše</a></li>
+    <li>Styly čar (F/R přepíná):
+        <a href="5-styles.html?flight=arc-dashed&ret=both">oblouk čárkovaný, zpět oranžově na druhou stranu</a> ·
+        <a href="5-styles.html?flight=geodesic-dashed&ret=color">ortodroma, zpět jinou barvou</a> ·
+        <a href="5-styles.html?flight=straight-dashed&ret=bend">rovná čárkovaná, zpět ohnutá</a> ·
+        <a href="5-styles.html?flight=straight&ret=color">rovná plná (dnes)</a></li>
+</ol>
+<h2>Vedle sebe</h2>
+<p>Dvě varianty v jednom okně, šipky ovládají obě najednou:</p>
+<p class="cmp">
+    <a href="compare.html?l=1-steps.html&r=2-flyto.html">1 vs 2</a>
+    <a href="compare.html?l=1-steps.html&r=3-flytobounds.html">1 vs 3</a>
+    <a href="compare.html?l=2-flyto.html&r=3-flytobounds.html">2 vs 3</a>
+    <a href="compare.html?l=3-flytobounds.html&r=3-flytobounds.html%3Fgrow">3 vs 3b</a>
+    <a href="compare.html?l=4-back.html%3Fmode%3Da&r=4-back.html%3Fmode%3Db">4A vs 4B</a>
+    <a href="compare.html?l=4-back.html%3Fmode%3Da&r=4-back.html%3Fmode%3Dc">4A vs 4C</a>
+    <a href="compare.html?l=5-styles.html%3Fflight%3Darc-dashed%26ret%3Dboth&r=5-styles.html%3Fflight%3Dgeodesic-dashed%26ret%3Dcolor">5 oblouk vs ortodroma</a>
+</p>
+</body>
+</html>

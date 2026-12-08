@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<script>
+// Line styles for flights/roads incl. the way back. Camera = flyToBounds fit, layers = model A.
+const params = new URLSearchParams(location.search)
+const FLIGHT = ["straight", "straight-dashed", "geodesic-dashed", "arc-dashed"]
+const RETURN = ["bend", "color", "both"]
+const FLIGHT_TXT = { straight: "rovná plná (dnes)", "straight-dashed": "rovná čárkovaná", "geodesic-dashed": "ortodroma (velký kruh) čárkovaná", "arc-dashed": "oblouk čárkovaný" }
+const RETURN_TXT = { bend: "oblouk na druhou stranu, stejná barva", color: "jiná barva, stejná dráha", both: "jiná barva + oblouk na druhou stranu" }
+let flight = FLIGHT.includes(params.get("flight")) ? params.get("flight") : "arc-dashed"
+let ret = RETURN.includes(params.get("ret")) ? params.get("ret") : "both"
+
+const BLUE = "#007bff", ORANGE = "#e8590c"
+const sc = new Showcase({
+    title: "5 · Styly čar (let vs. silnice, cesta zpět)",
+    caption: `Silnice = plná čára po trase, let = čárkovaná. <b>F</b> přepíná styl letu, <b>R</b> styl cesty zpět
+        (snímky 8–11 jsou zpáteční cesta po stejné trase, 12 = přehled).<br>
+        Let: <b id="f"></b><br>Zpět: <b id="r"></b>`,
+    stops: [...TRIP, ...RETURN_TRIP],
+    fitAll: true,
+    onSlide: (i, prev, how) => {
+        layers.sync(i)
+        if (how === "load" || how === "jump") sc.snapFit(i)
+        else sc.flyFit(i)
+    },
+    onKey: k => {
+        if (k === "f" || k === "F") flight = FLIGHT[(FLIGHT.indexOf(flight) + 1) % FLIGHT.length]
+        else if (k === "r" || k === "R") ret = RETURN[(RETURN.indexOf(ret) + 1) % RETURN.length]
+        else return
+        restyle()
+    },
+})
+
+function restyle() {
+    document.getElementById("f").textContent = FLIGHT_TXT[flight]
+    document.getElementById("r").textContent = RETURN_TXT[ret]
+    history.replaceState(null, "", `?flight=${flight}&ret=${ret}${location.hash}`)
+    layers.reset()
+    layers.sync(sc.index)
+}
+
+const layers = new SegmentSync(sc, async s => {
+    const color = s.back && ret !== "bend" ? ORANGE : BLUE
+    if (s.via === "road") {
+        const r = await route(s.from, s.point)
+        return L.polyline(r || [s.from, s.point], { color, weight: 4, opacity: s.back ? .85 : 1 })
+    }
+    const style = flight === "straight" ? { color, weight: 3 } : { color, weight: 3, dashArray: "8 8" }
+    let pts
+    if (flight.startsWith("geodesic")) pts = greatCircle(s.from, s.point)
+    else if (flight.startsWith("arc")) {
+        // bezierArc bulges to the right of the travel direction → the way back bulges to the other side by itself;
+        // for "same path" we mirror it so it lies exactly on the outbound arc
+        pts = s.back && ret === "color" ? bezierArc(s.point, s.from, 0.2).reverse() : bezierArc(s.from, s.point, 0.2)
+    } else pts = [s.from, s.point]
+    // straight/geodesic way back can't bend by itself – offset the "bend" variants by a gentle arc
+    if (s.back && ret !== "color" && !flight.startsWith("arc")) pts = bezierArc(s.from, s.point, 0.08)
+    return L.polyline(pts, style)
+})
+sc.ready.then(() => { document.getElementById("f").textContent = FLIGHT_TXT[flight]; document.getElementById("r").textContent = RETURN_TXT[ret] })
+</script>
+</body>
+</html>

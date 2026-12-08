@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<script>
+// Leaflet flyTo to the target with the same fixed zooms as today (6/6/6/6/11/14/16); layers by model A.
+const sc = new Showcase({
+    title: "2 · Leaflet flyTo (pevný zoom)",
+    caption: `Kamera letí plynule <code>map.flyTo(cíl, sli-map-zoom)</code> – během letu sama odzoomuje a zase přiblíží.
+        Zoom je pořád ten dnešní pevný, mapa se centruje na cíl → u dlouhých úseků (Lisabon → Sal) start zmizí z obrazovky.
+        Vrstvy: model A (mapa = funkce pozice), takže zpět/skok jsou v pořádku.`,
+    onSlide: (i, prev, how) => {
+        layers.sync(i)
+        const s = sc.slides[i]
+        if (how === "load" || how === "jump") sc.map.setView(s.point, s.zoom)
+        else sc.map.flyTo(s.point, s.zoom)
+    },
+})
+const layers = new SegmentSync(sc, todaySegment)
+</script>
+</body>
+</html>

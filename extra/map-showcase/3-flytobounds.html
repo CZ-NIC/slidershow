@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<script>
+// flyToBounds per segment (previous + current stop, + road geometry when cached) and a final fit-all slide.
+const grow = new URLSearchParams(location.search).has("grow")
+const DURATION = 2.5 // s, only with ?grow – so the line grows exactly while the camera flies
+const sc = new Showcase({
+    title: grow ? "3b · flyToBounds + čára roste během letu" : "3 · flyToBounds „fit“ + přehled na konci",
+    caption: `Kamera letí na <code>flyToBounds(předchozí + aktuální bod)</code> s okrajem, max. zoom = <code>sli-map-zoom</code>
+        (min. 15). Každý úsek je celý vidět – 300 km i 2 500 km. Poslední snímek = přehled celé cesty (<code>fit-all</code>),
+        záměrně až na konci, aby na začátku neprozradil, kam jedeme.`
+        + (grow ? ` <b>Navíc:</b> čára nového úseku se kreslí postupně během letu (${DURATION} s).` : ""),
+    fitAll: true,
+    onSlide: (i, prev, how) => {
+        growIndex = grow && how === "next" ? i : -1
+        layers.sync(i)
+        if (how === "load" || how === "jump") sc.snapFit(i)
+        else {
+            sc.flyFit(i, grow ? { duration: DURATION } : {})
+        }
+    },
+})
+let growIndex = -1
+const layers = new SegmentSync(sc, async (s, k) => {
+    const line = await todaySegment(s)
+    // grow only the segment we have just arrived at by stepping forward
+    return k === growIndex ? growPolyline(line.getLatLngs(), line.options, DURATION * 1000) : line
+})
+</script>
+</body>
+</html>
