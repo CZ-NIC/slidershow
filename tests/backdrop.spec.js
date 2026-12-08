@@ -30,7 +30,16 @@ test("blur from the hash covers an authored slide too, none turns it off", async
 
     await page.goto("about:blank")
     await page.goto(FIXTURE + "#1?start&backdrop=none")
-    await page.evaluate(() => playback.frame.loaded)
+    // The app boots after the load event (vendors first, then launch.js) – wait for it, otherwise the frame
+    // is checked before anything could have painted it and the assertion below proves nothing.
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index === 0)).toBe(true)
+    expect(await page.evaluate(() => $main.attr("sli-backdrop"))).toBe("none")
+    // the photo is there (in auto mode it would be painted by now, see the first test)
+    await page.evaluate(async () => {
+        await playback.frame.loaded
+        await new Promise(requestAnimationFrame)
+    })
+    expect(await page.evaluate(() => playback.frame.$actor[0].naturalWidth)).toBeGreaterThan(0)
     expect((await backdrop(page, 1))[0]).toBeNull()
 })
 
