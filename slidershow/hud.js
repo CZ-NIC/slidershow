@@ -831,19 +831,24 @@ class Hud {
         return $thumbnail
     }
 
+    /** Attributes the app itself writes while loading/showing a frame – none of them is an edit. */
+    static RUNTIME_ATTRS = ["src", "poster", "style", "autoplay", "preload", "controls", "sli-preloaded", "sli-thumb-shown",
+        "sli-data-saved", "sli-load-full", "sli-backdrop-shown", "sli-autoplay-prevented", "sli-wzoom"]
+
     /**
      * What a grid tile's picture depends on – a kept tile is only re-adopted while this is unchanged.
      * Load state is not part of it: moving to a frame preloads it (and unloads others), which sets/removes
-     * `sli-preloaded`, `src` (a blob URL) and friends – counting those made every frame near the focus
-     * look "changed" and respin its tile after each drag/undo.
+     * `sli-preloaded`, `src` (a blob URL), the backdrop and friends – counting those made every frame near
+     * the focus look "changed" and respin its tile after each rename/drag/undo.
      */
     _tileSignature(frame) {
-        const el = frame.$frame[0]
-        const attrs = [...el.attributes]
-            .filter(a => a.name.startsWith("sli-") && a.name !== "sli-preloaded")
-            .map(a => `${a.name}=${a.value}`)
-        const html = el.innerHTML.replace(/ (src|sli-preloaded|sli-thumb-shown|sli-data-saved|sli-autoplay-prevented|autoplay|preload|controls|style)(="[^"]*")?(?=[\s>])/g, "")
-        return attrs.join("|") + "\n" + html
+        const clone = /** @type {HTMLElement} */ (frame.$frame[0].cloneNode(true))
+        for (const el of [clone, ...clone.querySelectorAll("*")]) {
+            for (const name of Hud.RUNTIME_ATTRS) {
+                el.removeAttribute(name)
+            }
+        }
+        return clone.outerHTML
     }
 
     /**
