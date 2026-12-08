@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Mapy – srovnání vedle sebe</title>
+<style>
+    html, body { margin: 0; height: 100%; background: #222; }
+    body { display: flex; }
+    iframe { flex: 1; border: 0; border-right: 2px solid #000; height: 100%; }
+    a { position: fixed; bottom: 4px; right: 8px; z-index: 1; color: #fff; font: 13px system-ui; }
+</style>
+</head>
+<body>
+<iframe id="l"></iframe><iframe id="r"></iframe>
+<a href="index.html">← přehled</a>
+<script>
+// both frames get the same keys (postMessage works on file:// too, where the iframes are cross-origin)
+const p = new URLSearchParams(location.search)
+const frames = ["l", "r"].map(id => {
+    const f = document.getElementById(id)
+    f.src = p.get(id) || "2-flyto.html"
+    return f
+})
+const send = key => frames.forEach(f => f.contentWindow.postMessage({ showcaseKey: key }, "*"))
+addEventListener("keydown", e => { send(e.key); e.preventDefault() })
+// a key pressed while one iframe has focus is relayed by the frame itself → keep focus on the parent
+frames.forEach(f => f.addEventListener("load", () => focus()))
+addEventListener("blur", () => setTimeout(() => focus(), 0))
+</script>
+</body>
+</html>

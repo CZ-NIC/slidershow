@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<script>
+// Going back – three layer models; the camera is the same everywhere (flyToBounds fit, page 3).
+const mode = (new URLSearchParams(location.search).get("mode") || "a").toLowerCase()
+const TEXT = {
+    a: ["4A · Zpět: překreslit podle pozice (doporučeno)",
+        `Na každém snímku se mapa <b>dopočítá pro danou pozici</b>: úseky od začátku skupiny po aktuální snímek.
+        Zpět odebere poslední úsek, skok číslicí i reload ukážou správný stav (silnice jsou v cache, takže hned).`],
+    b: ["4B · Zpět: vrstva si pamatuje snímek",
+        `Každá vrstva ví, který snímek ji nakreslil; při návratu se smažou vrstvy pozdějších snímků.
+        Listování tam a zpět funguje, ale <b>skok číslicí / reload</b> uprostřed ukáže jen aktuální úsek (dřívější chybí).`],
+    c: ["4C · Zpět: smazat vše, ukázat jen aktuální úsek",
+        `Dopředu se úseky přidávají, ale <b>krok zpět smaže všechno</b> a ukáže jen úsek aktuálního snímku.
+        Nejjednodušší, ale po návratu zmizí kontext cesty.`],
+}[mode]
+const sc = new Showcase({
+    title: TEXT[0],
+    caption: TEXT[1],
+    fitAll: true,
+    onSlide: (i, prev, how) => {
+        draw(i, prev)
+        if (how === "load" || how === "jump") sc.snapFit(i)
+        else sc.flyFit(i)
+    },
+})
+
+const sync = new SegmentSync(sc, todaySegment) // model A
+const tagged = L.layerGroup().addTo(sc.map) // models B, C: every layer carries .frame
+
+function drawFrame(i) {
+    const s = sc.slides[i]
+    if (!s.point) return
+    const m = L.circleMarker(s.point, { radius: 5, color: "#c00", fillOpacity: 1 }).bindTooltip(s.label)
+    m.frame = i
+    tagged.addLayer(m)
+    if (s.via) todaySegment(s).then(layer => {
+        if (sc.index < i) return // the user went back while the route was loading
+        layer.frame = i
+        tagged.addLayer(layer)
+    })
+}
+
+function draw(i, prev) {
+    if (mode === "a") return sync.sync(i)
+    if (mode === "b") {
+        tagged.eachLayer(l => l.frame > i && tagged.removeLayer(l))
+        let has = false
+        tagged.eachLayer(l => { if (l.frame === i) has = true })
+        if (!has) drawFrame(i)
+    } else { // c
+        if (i < prev) tagged.clearLayers()
+        drawFrame(i)
+    }
+}
+</script>
+</body>
+</html>

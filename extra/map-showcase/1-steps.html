@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="common.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<script>
+/*
+ * Port of today's slidershow/map.js behaviour (`_engage` + `_animate_to` + 700 ms steps), configured like
+ * kapverdy.html: geometry-show line/route, geometry-clear="0", markers-show, zoom 6/6/6/6/11/14/16.
+ * last_places = the previous sibling (or parent) frame – static, not the playback history.
+ */
+const ANIMATION_STEP_MS = 700
+const ROUTE_TIMEOUT = 1000
+
+const sc = new Showcase({
+    title: "1 · Dnešní stav: krokovaná animace",
+    caption: `Přesná kopie dnešní logiky <code>map.js</code> (kroky po 700 ms, pevný zoom ze <code>sli-map-zoom</code>,
+        <code>sli-map-geometry-clear="0"</code>). Sleduj: <b>trhaný pohyb</b>, Lisabon → Sal odzoomuje na celý svět,
+        začátek dlouhého úseku uteče z obrazovky. <b>Zpět</b> nechá pozdější úseky na mapě a čáru kreslí znovu;
+        <b>skok číslicí / reload</b> uprostřed nemá dřívější úseky.`,
+    mapOptions: { zoomSnap: 1 },
+    onSlide: (i) => engage(i),
+})
+const map = sc.map
+const markerLayer = L.layerGroup().addTo(map)
+const geometryLayer = L.layerGroup().addTo(map)
+let used = false
+let animation = []
+let timer = null
+let queryLast = null
+
+async function engage(i) {
+    const s = sc.slides[i]
+    const last = sc.slides[i - 1]
+    const geometryShow = s.via === "road" ? "route" : "line"
+    // geometry_clear = false (sli-map-geometry-clear="0") → never clear; markers_clear = true; markers_show = true
+    if (last) {
+        if (geometryShow === "line") {
+            L.polyline([last.point, s.point]).addTo(geometryLayer)
+        } else {
+            const routePromise = route(last.point, s.point).then(r => r && L.polyline(r, STYLE_ROAD).addTo(geometryLayer))
+            await Promise.race([routePromise, new Promise(r => setTimeout(r, ROUTE_TIMEOUT))])
+            if (sc.index !== i) return
+        }
+    }
+    const center = s.point
+    if (used) {
+        animateTo(center.lat, center.lng, s.zoom, s.zoom)
+    } else {
+        animation.length = 0
+        map.setView(center, s.zoom, { animate: false })
+    }
+    used = true
+}
+
+function step() {
+    const as = animation.shift()
+    if (!as) { timer = null; return }
+    if (as.clearable) markerLayer.clearLayers() // markers_clear (geometry_clear is off)
+    if (as.marker) {
+        markerLayer.addLayer(L.marker([as.lat, as.lng]))
+        if (as.zoom === null) return step()
+    }
+    map.setView([as.lat, as.lng], as.zoom, { animate: true })
+    timer = setTimeout(step, ANIMATION_STEP_MS)
+}
+
+function computeIdealZoom(points) {
+    const bounds = L.latLngBounds(points)
+    const maxDistance = bounds.getNorthEast().distanceTo(bounds.getSouthWest())
+    let zoom
+    if (maxDistance < 50000) zoom = 14
+    else if (maxDistance < 300000) zoom = 9
+    else if (maxDistance < 2000000) zoom = 6
+    else zoom = 3
+    return Math.min(zoom, map.getBoundsZoom(bounds, true))
+}
+
+function animateTo(x, y, computedZoom, zoomFinal) {
+    if (queryLast?.join() === [x, y, zoomFinal].join()) return
+    queryLast = [x, y, zoomFinal]
+    const point = L.latLng(x, y)
+    clearTimeout(timer)
+    animation = []
+    const [a, b] = [map.getCenter().lat, map.getCenter().lng]
+    const currentZoom = map.getZoom()
+    let zoom = Math.min(computedZoom, currentZoom)
+    let steps = Math.ceil((currentZoom - zoom) / 3)
+    if (steps <= 1) {
+        const recomm = computeIdealZoom([map.getCenter(), point])
+        if (zoom > recomm) {
+            zoom = recomm
+            steps = Math.ceil((currentZoom - zoom) / 3)
+        }
+    }
+    const S = (lat, lng, z, marker = false, clearable = false) => ({ lat, lng, zoom: z === null ? null : Math.round(z), marker, clearable })
+    for (let k = 1; k <= steps; k++) animation.push(S(a, b, currentZoom - (currentZoom - zoom) / steps * k))
+    animation.push(S(x, y, null, true))
+    for (let k = 1; k <= 3; k++) {
+        const xs = (x - a) / 3 * k, ys = (y - b) / 3 * k
+        if (Math.abs(xs) < 0.0001 && Math.abs(ys) < 0.0001) break
+        animation.push(S(a + xs, b + ys, zoom))
+    }
+    steps = Math.ceil((zoomFinal - zoom) / 3)
+    for (let k = 1; k < steps; k++) animation.push(S(x, y, zoom + (zoomFinal - zoom) / steps * k))
+    animation.push(S(x, y, zoomFinal, true, true))
+    console.log("steps", animation.map(a => a.zoom).join(" "))
+    step()
+}
+</script>
+</body>
+</html>
