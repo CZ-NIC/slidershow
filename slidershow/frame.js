@@ -1527,10 +1527,12 @@ class Frame {
         // How many times the photo is wider (or taller) than the screen, proportion-wise.
         const wide = (w / h) / (main_w / main_h)
         const tall = 1 / wide
+        // the photo's shape picks the axis; the mode says whether that shape pans at all
+        const horizontal = wide >= tall
+        if (!Frame.panorama_orientations(t)[horizontal ? "wide" : "tall"]) {
+            return null
+        }
         const threshold = t.mode === "always" ? 1 : Number(t.threshold)
-        const direction = t.direction
-        // a tall photo pans only on request (`up`/`down`) – by default only wide photos do
-        const horizontal = direction ? ["left", "right"].includes(direction) : true
         const factor = horizontal ? wide : tall
         // a photo smaller than the screen would just get blurry when zoomed to fill it
         const big_enough = horizontal ? w > main_w : h > main_h
@@ -1542,8 +1544,8 @@ class Frame {
         const scale = factor
         const travel = horizontal ? (w * ratio * scale - main_w) / 2 : (h * ratio * scale - main_h) / 2 // screen px from the centre
         const offset = travel / ratio / scale // the same in natural px, as FrameZoom positions are
-        // the camera travels towards `direction` – the photo moves the other way
-        const towards = direction ?? (horizontal ? "right" : "down")
+        // the camera travels towards the direction – the photo moves the other way
+        const towards = horizontal ? t.horizontal ?? "right" : t.vertical ?? "down"
         const sign = ["right", "down"].includes(towards) ? 1 : -1
         const at = (/** @type {number} */ d) => horizontal ? [d, 0, scale] : [0, d, scale]
         // 100 px / 1 s, for longer panoramas 200 px / 1 s but max 15 s – unless the author says how long
@@ -1553,16 +1555,38 @@ class Frame {
     }
 
     /**
+     * Which photos may pan, by the mode of `sli-panorama`: `wide`, `tall`, `both`, `always` (both) or `none`.
+     * `auto` (the default) means wide photos – and tall ones as well when `up`/`down` is given, so that
+     * `<img sli-panorama="down">` alone pans a tall photo.
+     * @param {Record<string, string>} t Slots from `prop_tokens()`.
+     * @returns {{wide: boolean, tall: boolean}}
+     */
+    static panorama_orientations(t) {
+        switch (t.mode) {
+            case "none": return { wide: false, tall: false }
+            case "wide": return { wide: true, tall: false }
+            case "tall": return { wide: false, tall: true }
+            case "both":
+            case "always": return { wide: true, tall: true }
+            default: return { wide: true, tall: Boolean(t.vertical) } // auto
+        }
+    }
+
+    /**
      * Which slot of `sli-panorama` a token fills, see `prop_tokens()`.
+     * A horizontal and a vertical direction are slots of their own: `both left up` sets both.
      * @param {string} token
      * @returns {?string}
      */
     static panorama_token(token) {
-        if (["auto", "none", "always"].includes(token)) {
+        if (["auto", "wide", "tall", "both", "always", "none"].includes(token)) {
             return "mode"
         }
-        if (["left", "right", "up", "down"].includes(token)) {
-            return "direction"
+        if (["left", "right"].includes(token)) {
+            return "horizontal"
+        }
+        if (["up", "down"].includes(token)) {
+            return "vertical"
         }
         if (/^\d*\.?\d+s$/.test(token)) {
             return "duration"

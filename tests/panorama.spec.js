@@ -49,13 +49,45 @@ test("a tall photo does not pan by default", async ({ page }) => {
     expect(errors).toEqual([])
 })
 
-test("a tall photo with `down` pans from the top down", async ({ page }) => {
+test("a tall photo with `down` (and the default `auto`) pans from the top down", async ({ page }) => {
     const errors = await open(page, "f-tall-down")
     await expect.poll(() => plan(page)).not.toBeNull()
     const p = await plan(page)
     expect(p.start[0]).toBe(0)
     expect(p.start[1]).toBeGreaterThan(0) // the top edge first
     expect(p.end[1]).toBeLessThan(0)
+    expect(errors).toEqual([])
+})
+
+test("`tall` pans only a tall photo, `wide down` does not pan it, `always` does", async ({ page }) => {
+    const errors = await open(page, "f-tall-only")
+    await expect.poll(() => plan(page)).not.toBeNull()
+    expect((await plan(page)).start[1]).toBeGreaterThan(0) // down by default
+
+    for (const id of ["f-wide-tall-only", "f-tall-wide-down"]) { // `tall` on a wide photo; an explicit `wide`
+        await page.evaluate(id => playback.goToArticle($("#" + id)), id)
+        await expect.poll(() => page.evaluate(() => playback.frame.$frame.attr("id"))).toBe(id)
+        await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].complete)).toBe(true)
+        await page.waitForTimeout(300)
+        expect(await plan(page)).toBeNull()
+    }
+
+    await page.evaluate(() => playback.goToArticle($("#f-tall-always")))
+    await expect.poll(() => plan(page)).not.toBeNull()
+    expect((await plan(page)).start[0]).toBe(0)
+    expect(errors).toEqual([])
+})
+
+test("`both left up` on a section pans its wide photo to the left and its tall one up", async ({ page }) => {
+    const errors = await open(page, "f-both-wide")
+    await expect.poll(() => plan(page)).not.toBeNull()
+    expect((await plan(page)).start[0]).toBeLessThan(0) // the right edge first
+
+    await page.evaluate(() => playback.goToArticle($("#f-both-tall")))
+    await expect.poll(() => plan(page)).not.toBeNull()
+    const p = await plan(page)
+    expect(p.start[1]).toBeLessThan(0) // the bottom edge first
+    expect(p.end[1]).toBeGreaterThan(0)
     expect(errors).toEqual([])
 })
 
@@ -88,7 +120,9 @@ test("tokens are inherited one by one: the image's own `always` wins over its se
     expect(await page.evaluate(() => prop_tokens("panorama", $("#inherit"), Frame.panorama_token)))
         .toEqual({ mode: "always", threshold: "1.6" })
     expect(await page.evaluate(() => prop_tokens("panorama", $("#left"), Frame.panorama_token)))
-        .toEqual({ mode: "auto", direction: "left", duration: "3s", threshold: "1.6" })
+        .toEqual({ mode: "auto", horizontal: "left", duration: "3s", threshold: "1.6" })
+    expect(await page.evaluate(() => prop_tokens("panorama", $("#both-tall"), Frame.panorama_token)))
+        .toEqual({ mode: "both", horizontal: "left", vertical: "up", threshold: "1.6" })
 })
 
 test("step-points on the photo win over the panorama", async ({ page }) => {

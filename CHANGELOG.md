@@ -18,7 +18,7 @@
 
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
-* feat: `sli-panorama` replaces `sli-panorama-threshold` – `auto|always|none`, a direction and a duration (e.g. `8s`) – only wide photos pan by default, `down`/`up` pans a tall one; Space or a click skips the pan, *→ step-points* turns it into editable points
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`auto` = wide ones, `wide`, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); `down`/`up` alone pans a tall photo too; Space or a click skips the pan, *→ step-points* turns it into editable points
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 * feat: `sli-spread-frames` accepts `row` and `column`
