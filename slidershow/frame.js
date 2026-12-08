@@ -1676,11 +1676,22 @@ class Frame {
                 // A <video src> left to the browser's discretion may fetch nothing at all and show a
                 // black box; metadata is enough for the poster frame.
                 $el.attr("preload", "metadata")
+                // Show a real shot from inside the video, not its opening frame (often black or a blur).
+                const time = this.preview_time($originals.eq(i))
+                if (time !== null && $el.attr("src")) {
+                    $el.attr("src", $el.attr("src").split("#")[0] + "#t=" + time)
+                }
             }
         })
 
         if (this.$actor.is("video")) {
-            $clone.addClass("video-thumbnail")
+            this._mark_video_thumbnail($clone)
+            // Nothing to picture (a broken or missing file, or not loaded yet and no sli-thumb): only
+            // then does the big camera glyph stand in for the video.
+            const $video = $clone.find("video").first()
+            if (this.load_failed || /** @type {HTMLVideoElement} */ (this.$actor[0]).error || !$video.attr("src") && !$video.attr("poster")) {
+                $clone.addClass("video-thumbnail-empty")
+            }
         }
         $clone.find("video").removeAttr("autoplay controls") // even if the main $actor in not video, disable all the videos
         $clone.find("[sli-templated]").remove()
@@ -1696,22 +1707,54 @@ class Frame {
             $clone.addClass("prevent-animation-important")
         }
 
-        // Why we do not rather capture a video thumbnail?
+        // Why the `#t=` media fragment (preview_time) and not a captured canvas?
         // On local domain due to CORS, we cannot make a blob, just canvas. We cannot pass that tainted canvas to an aux window.
         // When the video has not yet shown, the canvas stays blank with no exception thrown but as we cannot access the data,
-        // we cannot find out. (And canvas cannot have a CSS pseudoclass.)
-        //
-        // const video = this.$actor[0]
-        // const $canvas = $("<canvas/>", { width: "100%", height: "100%" })
-        // const canvas = $canvas[0]
-        // canvas.width = video.videoWidth
-        // canvas.height = video.videoHeight
-        // const context = canvas.getContext('2d')
-        // context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight)
-        // return $("<article/>", { "class": "video-thumbnail" }).append($canvas)
+        // we cannot find out. (And canvas cannot have a CSS pseudoclass.) The fragment is plain HTML instead: it travels to
+        // the aux window as is and the browser seeks the clone there by itself.
 
         // Remove sli-preloaded attribute for the case it is there
         return $clone.removeAttr("sli-preloaded").prop("outerHTML")
+    }
+
+    /**
+     * The shown part of a video in seconds: the `#t=` trim, else its whole length.
+     * @param {JQuery} $video
+     * @returns {?number} Null while the length is unknown (metadata not loaded).
+     */
+    video_span($video) {
+        const video = /** @type {HTMLVideoElement} */ ($video[0])
+        const { start = 0, stop } = this.getVideoCut($video)
+        const duration = video?.readyState && isFinite(video.duration) ? video.duration : undefined
+        const end = stop ?? duration
+        return end === undefined ? null : Math.max(0, Math.min(end, duration ?? end) - (start || 0))
+    }
+
+    /**
+     * Where a video preview should be shown: 10 % into the shown part (see video_span), so that
+     * a tile pictures what the video is about instead of its opening frame, often black or a blur.
+     * @param {JQuery} $video
+     * @returns {?number} Seconds, null while the length is unknown – the preview then stays at the start.
+     */
+    preview_time($video) {
+        const span = this.video_span($video)
+        if (span === null) {
+            return null
+        }
+        const start = this.getVideoCut($video).start || 0
+        return Math.round((start + span * VIDEO_PREVIEW_POSITION) * 100) / 100
+    }
+
+    /**
+     * Mark a preview clone as a video: a small ▶ badge with the length in the corner (see style.css).
+     * @param {JQuery} $clone
+     */
+    _mark_video_thumbnail($clone) {
+        $clone.addClass("video-thumbnail")
+        const span = this.video_span(this.$actor)
+        if (span !== null) {
+            $clone.attr("data-video-duration", formatSeconds(span))
+        }
     }
 
     /**
@@ -1768,7 +1811,7 @@ class Frame {
 
         const $actor = $clone.find("video, img").first()
         if ($actor.is("video")) {
-            $clone.addClass("video-thumbnail")
+            this._mark_video_thumbnail($clone)
             $("<img/>", { src: thumb, class: $actor.attr("class") }).replaceAll($actor)
         } else {
             $actor.removeAttr("sli-src").attr("src", thumb)
