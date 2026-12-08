@@ -691,9 +691,8 @@ class GridController {
     }
 
 
-    // Row 1 (subsection ops + container-level misc) sits level with the title – it's the first line of
-    // .section-menus, which is a flex sibling of .section-title. Row 2 (own-frame ops) is a second line
-    // below it. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
+    // Row 1 (subsection ops + container-level misc) and row 2 (own-frame ops) float side by side on the
+    // title line (.section-menus, see style.css); only a narrow window wraps row 2 below. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
     // Only the row-1 tail differs: a section can be deleted, the presentation can't; only the presentation
     // shows the tag-filter.
     _subsectionMenuRow = `<span class="section-menu-row-label">subsection</span>

@@ -530,27 +530,53 @@ class Hud {
             // Position a ribbon's hover dropdown (add/sort/order/regroup/…), measured on mouseenter rather
             // than in CSS alone since the browser has already applied :hover (and thus .dropdown's
             // display:flex) by the time this handler runs, so rects reflect the real, about-to-show size.
+            // The floating menus must leave the ribbon's name and counts readable and clickable – what does
+            // not fit beside them wraps onto lines below (see .section-menus in style.css).
+            .on("mouseenter", "section-controller", e => {
+                const ribbon = e.currentTarget
+                const counts = ribbon.querySelector(".section-title-counts")
+                if (counts) {
+                    const free = ribbon.getBoundingClientRect().right - counts.getBoundingClientRect().right - 24
+                    ribbon.style.setProperty("--menus-max-width", `${Math.max(free, ribbon.clientWidth * .5)}px`)
+                }
+            })
             .on("mouseenter", "section-controller .section-menu", e => {
                 const $menu = $(e.currentTarget)
                 const $dropdown = $menu.children(".dropdown")
                 if (!$dropdown.length) return
-                // A row-1 (subsection ops) dropdown would otherwise open right on top of row 2 (frame ops)
-                // sitting just below it, covering its buttons – push it down far enough to clear that row
-                // instead. Measured directly (row 2's bottom minus row 1's own) rather than assumed from a
-                // fixed line-height, so it stays correct regardless of font size/zoom.
-                const $ownRow = $menu.closest(".section-menu-row")
-                const nextRowBottom = $ownRow.next(".section-menu-row")[0]?.getBoundingClientRect().bottom
-                const push = nextRowBottom ? Math.max(0, nextRowBottom - $ownRow[0].getBoundingClientRect().bottom) : 0
-                // Both set on the menu, not the dropdown: the CSS hover bridge (.section-menu::after) spans
-                // the gap and has to be as wide as the dropdown it leads to (which is right-aligned and
-                // usually wider than its own label, so a bridge the label's width is easy to slip out of).
-                $menu.css({
-                    "--push-below": push ? `${push}px` : null,
-                    "--dropdown-width": push ? `${$dropdown[0].getBoundingClientRect().width}px` : null
-                })
-                // Flip upward when there's no room below – #hud-grid's own overflow:auto would otherwise
-                // clip the dropdown near the bottom of the viewport.
-                $dropdown.toggleClass("open-up", $dropdown[0].getBoundingClientRect().bottom > window.innerHeight)
+                // A dropdown on a wrapped menu line would otherwise open right on top of the line below it,
+                // covering its buttons – push it down far enough to clear that line instead. Measured
+                // directly (the menus' bottom minus this line's own) rather than assumed from a fixed
+                // line-height, so it stays correct regardless of font size/zoom. 0 when nothing is below.
+                const ownBottom = $menu[0].getBoundingClientRect().bottom
+                const push = Math.max(0, $menu.closest(".section-menus")[0].getBoundingClientRect().bottom - ownBottom - 6)
+                const open = () => {
+                    $menu.addClass("open")
+                    // Both set on the menu, not the dropdown: the CSS hover bridge (.section-menu::after) spans
+                    // the gap and has to be as wide as the dropdown it leads to (which is right-aligned and
+                    // usually wider than its own label, so a bridge the label's width is easy to slip out of).
+                    $menu.css({
+                        "--push-below": push ? `${push}px` : null,
+                        "--dropdown-width": push ? `${$dropdown[0].getBoundingClientRect().width}px` : null
+                    })
+                    // Flip upward when there's no room below – #hud-grid's own overflow:auto would otherwise
+                    // clip the dropdown near the bottom of the viewport.
+                    $dropdown.toggleClass("open-up", $dropdown[0].getBoundingClientRect().bottom > window.innerHeight)
+                }
+                // With a line below, open only once the pointer rests here: crossing this label on the way down
+                // must not throw the dropdown (and its hover bridge) over the very item the pointer is heading to.
+                $menu.toggleClass("delayed", push > 0)
+                clearTimeout($menu.data("open-timer"))
+                if (push) {
+                    $menu.css({ "--push-below": null, "--dropdown-width": null })
+                    $menu.data("open-timer", setTimeout(open, 200))
+                } else {
+                    open()
+                }
+            })
+            .on("mouseleave", "section-controller .section-menu", e => {
+                clearTimeout($(e.currentTarget).data("open-timer"))
+                $(e.currentTarget).removeClass("open")
             })
             // clicking the ribbon itself (not its buttons) pins/unpins it as the Ctrl+V destination –
             // lets an empty section (with no frame of its own to anchor the cursor) receive a paste
