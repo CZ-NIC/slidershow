@@ -383,7 +383,10 @@ class Frame {
                 return null
             }
             const places = []
-            const gps = frame.prop("gps", frame.$actor)
+            // Own places only, never inherited: a nested <article-map sli-gps> must not pick up its parent's
+            // `sli-places` too (the route would lead back to the parent's place).
+            const own = name => frame.$actor.attr(`sli-${name}`) ?? frame.$frame.attr(`sli-${name}`)
+            const gps = own("gps")
             if (gps) {
                 // gps = "50.08, 14.47 | 48.85, 2.35" (pipe-delimited coordinates, each "lat, lon")
                 parsePipeList(gps).forEach(coord => {
@@ -394,7 +397,7 @@ class Frame {
                 })
             }
 
-            const names = frame.prop("places", frame.$actor)
+            const names = own("places")
             if (names) {
                 places.push(...parsePipeList(names).map(name => new Place(name)))
             }

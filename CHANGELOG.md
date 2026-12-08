@@ -23,6 +23,8 @@
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 * feat: `sli-spread-frames` accepts `row` and `column`
 * fix: zooming between `sli-step-points` points takes 1 s by default (`sli-step-transition-duration`) instead of jumping at once
+* fix: a map with `sli-map-markers-show` no longer stalls auto-forward for 5 s on every frame, and zoomed-out maps no longer report "Map broken?" or "map timeout" after a long zoom
+* fix: `sli-map-geometry-show=route` draws the road route again (without `sli-map-geometry-criterion` it failed), and a nested `<article-map sli-gps>` no longer routes back to its parent's place
 * fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
 
 ### Properties
