@@ -7,6 +7,7 @@
 * enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
+* fix: arrow keys in a text field, number, drop-down or other form control (e.g. in the properties panel) no longer move a zoomed-in photo
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
@@ -37,6 +38,9 @@
 * enh: the menus shown when hovering a section header float over the photos below instead of pushing them down
 * fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon shows where it drops (a bar between sections, an outline to nest) and nests only when dropped into a section
 * enh: every grid ribbon button is searchable in the command palette by a clear name, with new "Add section here / at the beginning / at the end", "Clear tag filter" and retry commands
+
+### Tagging
+* fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
 
 ### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
