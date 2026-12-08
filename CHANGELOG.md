@@ -41,7 +41,7 @@
 ### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save
-* fix: every export of an exported presentation grew the file by blank lines – re-exporting is byte-stable now and bloated files get cleaned up
+* fix: every export of an exported presentation grew the file by blank lines and now and then by another viewport meta tag – re-exporting is byte-stable now and bloated files get cleaned up
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
 
 ## 1.4.0 (2026-09-20)
