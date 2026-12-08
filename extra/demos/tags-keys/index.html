@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <script>if (!location.hash) location.hash = "#1?start&grid"</script>
+    <script src="../../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- Demo: tile tag labels follow tagging mode live (long names cut), arrow keys in a form control
+         leave a zoomed photo alone. Personal media, absolute paths. -->
+    <main sli-tag-names="Rodiče a prarodiče z druhé strany | vedoucí | moře | Nejlepší fotky celé dovolené">
+        <section>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" sli-tag="1" /></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004435.jpg" sli-tag="2" /></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112516.jpg" sli-tag="1 3" /></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112558.jpg" sli-tag="4" /></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /></article>
+            <article><img src="file:///home/edvard/edvard/www/slidershow/kontakt.jpg" sli-tag="5" /></article>
+        </section>
+    </main>
+    <div style="position:fixed;bottom:8px;left:8px;z-index:100;max-width:34em;padding:6px 10px;background:#ffe;color:#000;font:13px sans-serif;border-radius:4px">
+        <b>1) Štítky v mřížce:</b> stiskni <kbd>Alt+T</kbd> (režim štítkování) – štítky na dlaždicích se
+        hned ukážou/schovají, bez překreslení mřížky. Dlouhé názvy jsou zkrácené „…“, celé jsou v tooltipu
+        (najeď myší). Číslem <kbd>1</kbd>–<kbd>5</kbd> štítkuješ aktuální snímek – dlaždice se přepíše hned.<br>
+        <b>2) Šipky v panelu:</b> otevři fotku (<kbd>Enter</kbd>), přibliž kolečkem, <kbd>Alt+P</kbd>,
+        klikni do číselného pole (např. duration) a mačkej šipky – fotka se už nehýbe. Klikni na fotku
+        (pole ztratí fokus) a šipky ji zase posouvají.
+    </div>
+</body>
+
+</html>
