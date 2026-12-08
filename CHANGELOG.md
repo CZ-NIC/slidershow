@@ -10,6 +10,7 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show a real shot from 10 % into the video (or into its cut) with a small ▶ badge and its length in the corner, instead of a big camera icon over the whole picture; the icon now only stands in for a video that cannot be loaded
 * enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
 * fix: dragging over a section header no longer makes the grid below it jump
 * enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
