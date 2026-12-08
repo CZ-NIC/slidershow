@@ -432,28 +432,53 @@ frame-preview {
             animation-fill-mode: unset;
         }
 
+        /* A video preview pictures a real shot of the video (Frame.preview_time) – a small ▶ badge with
+           its length in the corner is all it takes to tell it from a photo. Sized for the scaled-down clone
+           of a whole screen (an article 100vw wide that the tile or the aux window then shrinks). */
         &.video-thumbnail:before {
-            content: '\1f3a5';
+            content: '\25B6\FE0E';
             position: absolute;
-            width: 100%;
-            margin-top: 20%;
-            font-size: 300px;
-            text-shadow: 0 0 100px var(--base);
+            right: 2vmin;
+            bottom: 2vmin;
+            z-index: 1;
+            padding: .15em .5em;
+            border-radius: 1em;
+            font: 600 6vmin/1.2 system-ui, sans-serif;
+            font-variant-numeric: tabular-nums;
+            color: var(--surface-white, #fff);
+            background-color: rgb(0 0 0 / .65);
+            pointer-events: none;
+        }
+
+        &.video-thumbnail[data-video-duration]:before {
+            content: '\25B6\FE0E  ' attr(data-video-duration);
+        }
+
+        /* Nothing to picture (broken file, not loaded and no sli-thumb) – only then the camera glyph. */
+        &.video-thumbnail-empty:before {
+            content: '\1f3a5';
+            inset: 0;
+            display: grid;
+            place-content: center;
+            padding: 0;
+            border-radius: 0;
+            font-size: 30vmin;
+            background: none;
+            opacity: .6;
         }
     }
 
-    /* The badge above is sized for the scaled-down clone of a whole screen – a 1280px-wide article that
-       the tile then shrinks to a sixth. A media-only frame gets no such scaling (its video owns the tile
-       outright, see .media-only in the grid), so those 300px landed unshrunk in a 200px cell: the glyph
-       spilled out of the tile and, being oversized content, turned the tile into its own scroll box.
-       Size it against the tile instead – the grid and the ribbon declare their tiles size containers. */
+    /* The badge above is sized for the scaled-down clone of a whole screen. A media-only frame gets no
+       such scaling (its video owns the tile outright, see .media-only in the grid), so size it against
+       the tile instead – the grid and the ribbon declare their tiles size containers. */
     &.media-only>article.video-thumbnail:before {
-        margin-top: 0;
-        inset: 0;
-        display: grid;
-        place-content: center;
-        font-size: 35cqmin;
-        text-shadow: 0 0 10cqmin var(--base);
+        right: 4cqmin;
+        bottom: 4cqmin;
+        font-size: max(10px, 7cqmin);
+    }
+
+    &.media-only>article.video-thumbnail-empty:before {
+        font-size: 30cqmin;
     }
 
     article-map:before {
@@ -992,6 +1017,12 @@ frame-preview {
                 height: 30vh;
                 container-type: size; /* lets a tile's overlay size itself in cqmin, see .media-only above */
             }
+
+            /* The ribbon's tiles hang partly below the screen edge – the video badge goes up top. */
+            frame-preview.media-only>article.video-thumbnail:not(.video-thumbnail-empty):before {
+                bottom: auto;
+                top: 4cqmin;
+            }
         }
 
         &#hud-grid {
@@ -1150,6 +1181,15 @@ frame-preview {
 
             &[data-labels="name"] .tile-label i {
                 display: none;
+            }
+
+            /* The video badge steps up above the caption instead of hiding under it. */
+            &[data-labels="name"] frame-preview.media-only>article.video-thumbnail:not(.video-thumbnail-empty):before {
+                bottom: calc(4cqmin + 15px);
+            }
+
+            &[data-labels="name-date"] frame-preview.media-only>article.video-thumbnail:not(.video-thumbnail-empty):before {
+                bottom: calc(4cqmin + 30px);
             }
 
             /* "Show whole frames" (GridController.toggleTileFit) – nothing is cropped, so the crop bias
@@ -2602,16 +2642,39 @@ print-page {
         object-fit: contain;
     }
 
-    /* Same stand-ins the grid uses for what cannot be pictured. */
+    /* The grid's small ▶ badge marks a video (its frame is printed, see above)… */
     >article.video-thumbnail:before {
-        content: '\1f3a5';
+        content: '\25B6\FE0E';
+        position: absolute;
+        right: 2vmin;
+        bottom: 2vmin;
+        z-index: 1;
+        padding: .15em .5em;
+        border-radius: 1em;
+        font: 600 4vmin/1.2 system-ui, sans-serif;
+        color: #fff;
+        background-color: rgb(0 0 0 / .65);
     }
 
+    >article.video-thumbnail[data-video-duration]:before {
+        content: '\25B6\FE0E  ' attr(data-video-duration);
+    }
+
+    >article.video-thumbnail-empty:before {
+        content: '\1f3a5';
+        inset: 0;
+        display: grid;
+        place-content: center;
+        padding: 0;
+        font-size: 30vmin;
+        background: none;
+    }
+
+    /* …and the same stand-in the grid uses for what cannot be pictured. */
     >article-map:before {
         content: '🗺';
     }
 
-    >article.video-thumbnail:before,
     >article-map:before {
         position: absolute;
         width: 100%;
