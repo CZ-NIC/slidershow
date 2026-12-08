@@ -5,6 +5,8 @@ class Playback {
     /** How long a fade waits for its target frame's media and backdrop before it starts anyway, ms. */
     static FADE_READY_WAIT = 300
 
+    #tagging_mode = false
+
     /**
      * @param {Menu} menu
      * @param {AuxWindow} aux_window
@@ -79,7 +81,6 @@ class Playback {
         this.index = 0
 
         this.debug = false
-        this.tagging_mode = false
         this.editing_mode = false
         /** @type {DataSaver} Metered-connection mode – see data_saver.js. */
         this.dataSaver = new DataSaver(this)
@@ -262,6 +263,16 @@ class Playback {
             }
             touchstartX = 0
         }
+    }
+
+    /** Digit hotkeys tag frames; tiles show their tag labels (CSS `#hud.tagging-mode`). */
+    get tagging_mode() {
+        return this.#tagging_mode
+    }
+
+    set tagging_mode(value) {
+        this.#tagging_mode = value
+        $hud.toggleClass("tagging-mode", value)
     }
 
     /**

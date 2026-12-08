@@ -875,11 +875,6 @@ class Operation {
                     // when there will be interfering shortcuts like numbers, we have retag the previous shortcuts
                     pl.operation.tagging.toggle(pl.tagging_mode)
                     pl.operation.displaceSeeking(pl.tagging_mode)
-                    pl.hud.reset_thumbnails()
-                    if (pl.hud.thumbnails_visible) {
-                        pl.hud.display_thumbnails()
-                    }
-                    pl.hud.reset_grid()
                     pl.hud.info(`Tagging mode ${pl.tagging_mode ? "enabled" : "disabled."}`)
                     pl.session.store()
                 }]

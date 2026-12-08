@@ -375,3 +375,48 @@ test("tagging mode moves the video seeking onto Shift, and gives it back", async
     await expect.poll(time).toBe(0)
     expect(await tags()).toEqual([2])
 })
+
+test("grid tile tag labels follow tagging mode live, show names cut short with the full text in the tooltip", async ({ page }) => {
+    await page.evaluate(() => $main.attr("sli-tag-names", "rodiče a prarodiče z druhé strany | vedoucí"))
+    await page.evaluate(() => {
+        const frames = playback.$articles.toArray().map(el => $(el).data("frame"))
+        frames[0].set_tag(1)
+        frames[0].set_tag(2)
+        frames[1].set_tag(2)
+    })
+    await page.keyboard.press("g")
+    const grid = page.locator("#hud-grid")
+    await expect.poll(() => grid.locator("frame-preview.loading").count()).toBe(0)
+    const labels = grid.locator("frame-preview .tag")
+    await expect(labels).toHaveCount(3) // built for every tile, even an untagged one (stays empty)
+    const label0 = labels.nth(0)
+    await expect(label0).toHaveText("rodiče a prarodiče z druhé strany · vedoucí")
+    await expect(label0).toHaveAttribute("title", "Tag: rodiče a prarodiče z druhé strany · vedoucí")
+    await expect(label0).toBeHidden() // tagging mode off
+
+    await page.keyboard.press("Alt+t")
+    await expect(label0).toBeVisible()
+    await expect(labels.nth(2)).toBeHidden() // untagged – nothing to show
+    // a long name is cut by the tile, not overflowing it
+    const fit = await label0.evaluate(el => ({
+        label: el.getBoundingClientRect().right, tile: el.parentElement.getBoundingClientRect().right,
+        clipped: el.scrollWidth > el.clientWidth
+    }))
+    expect(fit.label).toBeLessThanOrEqual(fit.tile)
+    expect(fit.clipped).toBe(true)
+
+    // tagging a frame updates its tile at once
+    await page.evaluate(() => $(playback.$articles[2]).data("frame").set_tag(2))
+    await expect(labels.nth(2)).toHaveText("vedoucí")
+    await expect(labels.nth(2)).toBeVisible()
+
+    // renaming tags re-labels the kept tiles too
+    await page.evaluate(() => playback.operation._nameTagsDialog())
+    await page.locator(".ZebraDialog:visible .tag-names-list input[type=text]").nth(1).fill("vůdce")
+    await page.getByRole("link", { name: "Ok" }).click()
+    await expect(grid.locator("frame-preview .tag").nth(1)).toHaveText("vůdce")
+
+    await expect(page.locator(".ZebraDialog:visible")).toHaveCount(0) // hotkeys are off while it is open
+    await page.keyboard.press("Alt+t")
+    await expect(grid.locator("frame-preview .tag").nth(0)).toBeHidden()
+})

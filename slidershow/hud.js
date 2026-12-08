@@ -808,10 +808,9 @@ class Hud {
                         }))
                         .append($("<i/>", { text: datetime.split("T")[0] })))
 
-                    // tag visible
-                    if (pl.tagging_mode) {
-                        $thumbnail.append($("<span/>", { html: frame.tag_display(), class: "tag", title: "Tag that helps you organize" }))
-                    }
+                    // Tag label. Built for every tile and shown by CSS only in tagging mode (`#hud.tagging-mode`),
+                    // so toggling the mode is live without a re-render; an untagged frame's label stays empty.
+                    this._fillTagLabel($("<span/>", { class: "tag" }).appendTo($thumbnail), frame)
 
                     // A frame that is nothing but its photo/video lets that media own the whole tile instead
                     // (".media-only", see style.css) – scaling it down like any other frame turns the tile into
@@ -895,7 +894,19 @@ class Hud {
         // The caption falls back to "#<number>" for a frame with neither file name nor heading.
         const $name = $tile.find(".tile-label b")
         if (/^#\d+$/.test($name.text())) $name.text(`#${frame.index + 1}`)
+        this._fillTagLabel($tile.find(".tag"), frame) // tag names live on <main>, outside the tile signature
         return $tile
+    }
+
+    /**
+     * Tile tag label: the tag names (or bare digits) of the frame. A long name is cut with an ellipsis
+     * by CSS, so the full text goes to the tooltip as well.
+     * @param {JQuery} $tag the tile's `.tag` span
+     * @param {Frame} frame
+     */
+    _fillTagLabel($tag, frame) {
+        const value = frame.tag_display()
+        $tag.text(value).attr("title", value ? `Tag: ${value}` : null)
     }
 
     /**
@@ -1454,7 +1465,7 @@ class Hud {
     tag(frame) {
         const value = frame.tag_display()
         this.$hud_tag.html(value && !frame.tags_all_named() ? "🏷 " + value : value)
-        this.getThumbnail(frame).find(".tag").html(value)
+        this._fillTagLabel(this.getThumbnail(frame).find(".tag"), frame)
         this.grid.refreshTileHiddenClass(frame)
         this.grid.refreshTagCounts(frame)
     }
