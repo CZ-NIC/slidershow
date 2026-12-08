@@ -265,11 +265,6 @@ class Playback {
         }
     }
 
-    /**
-     * The effective frame layout (`sli-spread-frames`). On touch devices everything is a plain strip:
-     * `column` if the presentation asks for it, otherwise `row`.
-     * @returns {string|boolean} "spiral" (or true), "diagonal", "row" or "column"
-     */
     /** Digit hotkeys tag frames; tiles show their tag labels (CSS `#hud.tagging-mode`). */
     get tagging_mode() {
         return this.#tagging_mode
@@ -280,6 +275,11 @@ class Playback {
         $hud.toggleClass("tagging-mode", value)
     }
 
+    /**
+     * The effective frame layout (`sli-spread-frames`). On touch devices everything is a plain strip:
+     * `column` if the presentation asks for it, otherwise `row`.
+     * @returns {string|boolean} "spiral" (or true), "diagonal", "row" or "column"
+     */
     get spreadLayout() {
         const layout = prop("spread-frames", $main)
         return this.isMobileMode ? (layout === "column" ? "column" : "row") : layout
