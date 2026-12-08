@@ -56,3 +56,53 @@ test("a zoomed photo's preview (grid thumbnail after cut/paste) shows the whole 
     expect(styles.length).toBeGreaterThan(0)
     for (const s of styles) expect(s).toEqual(["", ""])
 })
+
+test("arrows pan a zoomed photo, but not while typing into a form control (properties panel)", async ({ page }) => {
+    await start(page)
+    await expect.poll(() => page.evaluate(() => playback.operation?.switches?.some(h => h.enabled))).toBe(true)
+    await page.evaluate(() => playback.hud._help = [{ page: "structure", text: "#" }])
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [0, 0, 3], { transition: 0 })) // zoom in
+    await expect.poll(() => page.evaluate(() => !!playback.frame.zoom.keys)).toBe(true)
+    const position = () => page.evaluate(() => {
+        const wz = [...playback.frame.zoom._zoomed.values()][0].wzoom.content
+        return [wz.currentLeft, wz.currentTop, wz.currentScale]
+    })
+
+    let before = await position()
+    await page.keyboard.press("ArrowLeft")
+    await expect.poll(position).not.toEqual(before) // panned
+
+    await page.keyboard.press("Alt+p")
+    await expect(page.locator("#hud-properties")).toBeVisible()
+    // Real panel fields (Up/Down in a text field steps to the neighbouring field – only Left/Right there;
+    // not `rotate`: turning the photo legitimately moves it), then bare controls of every kind
+    // (outside the panel, which re-renders itself).
+    await page.evaluate(() => $("body").append(`<div id=extra style="position:fixed;top:0;left:0;z-index:99">
+        <select><option>a</option><option>b</option></select><textarea>a\nb</textarea>
+        <input type=checkbox><input type=range><div contenteditable>text</div></div>`))
+    const ALL = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
+    const cases = [
+        ["number", "#hud-properties input[type=number][data-property=duration]", ALL],
+        ["text", "#hud-properties input[type=text][data-property]", ["ArrowLeft", "ArrowRight"]],
+        ["select", "#extra select", ALL],
+        ["textarea", "#extra textarea", ALL],
+        ["checkbox", "#extra input[type=checkbox]", ALL],
+        ["range", "#extra input[type=range]", ALL],
+        ["contenteditable", "#extra [contenteditable]", ALL],
+    ]
+    for (const [kind, selector, keys] of cases) {
+        await page.locator(selector).first().focus()
+        before = await position()
+        for (const key of keys) { // checked one by one – a Left and a Right pan would cancel out
+            await page.keyboard.press(key)
+            expect(await position(), `${kind} ${key}`).toEqual(before)
+        }
+        expect(await page.evaluate(() => playback.frame.index), kind).toBe(1)
+    }
+
+    // focus back out of the controls: the arrows pan again
+    await page.evaluate(() => document.activeElement.blur())
+    before = await position()
+    await page.keyboard.press("ArrowUp")
+    await expect.poll(position).not.toEqual(before)
+})

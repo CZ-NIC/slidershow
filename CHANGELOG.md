@@ -7,6 +7,7 @@
 * enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
+* fix: arrow keys in a text field, number, drop-down or other form control (e.g. in the properties panel) no longer move a zoomed-in photo
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
