@@ -1,3 +1,6 @@
+/** One step of the map animation (`MapWidget._animate_map_init`). */
+const ANIMATION_STEP_MS = 700
+
 class AnimationStep {
     /**
      * @param {number} latitude
@@ -10,7 +13,7 @@ class AnimationStep {
     constructor(latitude, longitude, zoom, description, marker = false, clearable = false) {
         this.latitude = latitude
         this.longitude = longitude
-        this.zoom = Math.round(zoom)
+        this.zoom = zoom === null ? null : Math.round(zoom)
         this.description = description
         this.marker = marker
         this.clearable = clearable
@@ -229,9 +232,10 @@ class MapWidget {
         this.markers_show = markers_show
 
         // The internal map is redrawing and we want to be waited for.
+        let reject_finished
         this.finished = new Promise((resolve, reject) => {
             this._finished = resolve
-            setTimeout(reject, 5000, 'map timeout')
+            reject_finished = reject
         }).then(() => {
             this._hold_graphics = false
             this._add_to_graphics_stack()
@@ -286,6 +290,9 @@ class MapWidget {
             this._waitWithMinMax(routePromise, 200, ROUTE_TIMEOUT, "route timeout")
         }
 
+        // the timeout counts from now on, as a long animation (ex: zooming from a continent to a street) takes its time
+        setTimeout(reject_finished, 5000 + this.animation.length * ANIMATION_STEP_MS, 'map timeout')
+
         this.used = true // first use done
     }
 
@@ -331,9 +338,7 @@ class MapWidget {
                     const url = new URL('https://api.mapy.com/v1/routing/route')
                     url.searchParams.set('start', `${start.lng},${start.lat}`)
                     url.searchParams.set('end', `${end.lng},${end.lat}`)
-                    if (geometry_criterion) {
-                        url.searchParams.set('routeType', geometry_criterion || 'car_fast')
-                    }
+                    url.searchParams.set('routeType', geometry_criterion || 'car_fast') // required by the API
                     url.searchParams.set('format', 'geojson')
                     url.searchParams.set('apikey', MAPY_TOKEN)
 
@@ -386,8 +391,10 @@ class MapWidget {
             if (!as) { // animation ends
                 this.changing.stop()
                 // check map broken
-                const r = x => Math.round(x * 10000)
-                if (!this.target_point || r(this.target_point.lat) !== r(this.map.getCenter().lat) || r(this.target_point.lng) !== r(this.map.getCenter().lng)) {
+                // compare in pixels: at a low zoom, Leaflet's getCenter() is rounded to whole pixels (~0.1° at zoom 4)
+                const offset = this.target_point && this.map.latLngToContainerPoint(this.target_point)
+                    .distanceTo(this.map.latLngToContainerPoint(this.map.getCenter()))
+                if (!this.target_point || offset > 2) {
                     this.playback.hud.info("Map broken?", true)
                 }
                 return
@@ -407,13 +414,16 @@ class MapWidget {
             if (as.marker) {
                 this.marker_layer.addLayer(L.marker(as.point()))
 
-                // NOTE rather check the map moves (as.point() is the current center and no as.zoom) than this
-                // we just add the final point marker, no moving, skip interval iteration
-                return this.changing.call_now()
+                if (as.zoom === null) {
+                    // we just add the final point marker, no moving, skip interval iteration
+                    return this.changing.call_now()
+                }
+                // the final step carries a marker (map-markers-show) and must still move, otherwise no moveend
+                // fires after the animation ends and `finished` never resolves (map timeout)
             }
 
             this.map.setView(as.point(), as.zoom, { animate: true })
-        }, 700).stop()
+        }, ANIMATION_STEP_MS).stop()
 
     }
 

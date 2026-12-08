@@ -29,7 +29,7 @@ class Place {
         const { lon, lat } = cache.coordinates ?? {}
         if (lon && lat) {
             this.coordinates = cache.coordinates
-        } else {
+        } else if (Object.keys(cache).length) { // an empty cache just means not geocoded yet
             console.warn("Cache error for", this.name, cache)
             localStorage.removeItem(itemName)
         }

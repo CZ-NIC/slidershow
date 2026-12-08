@@ -490,6 +490,14 @@ class Export {
         // The HUD & co. go first – stripping `style` off a subtree that is about to be deleted is pure
         // work, and on a big grid that subtree dwarfs the presentation itself.
         $contents.find("> #map, > #map-hud, > #map-wrapper, > #hud, > #preblink-prevention, > menu, > .ZebraDialog, > .ZebraDialogBackdrop, > print-root, > print-progress").remove()
+        // The Leaflet map is not always a <body> child: MapWidget.adapt() moves it into the current
+        // <article-map>. Left there, it got saved with its tiles and routes and on the next load sat
+        // frozen above the live map.
+        $contents.find("#map").remove()
+        // textFit wraps a text frame's content in its own <span class="textFitted">. Saved, the span
+        // makes the frame no longer "plain text" (sli-fit=auto looks for no child tag), so the text
+        // stopped being fitted after a reload – and an empty <article-map> got an empty span.
+        $contents.find("span.textFitted").each((_, el) => el.replaceWith(...el.childNodes))
         // The app injected those with whitespace text nodes in between, which outlive the removal and pile
         // up at the end of <body> – every export → reload → export round trip grew the file by blank lines.
         // _assemble_document() closes <body> on a fresh newline of its own.
