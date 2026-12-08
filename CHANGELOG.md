@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Playback
+* feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 
 ### Export and sorting
