@@ -42,6 +42,8 @@ const EXPORT_SRC_BYTES = "sli-src-bytes"
 const READ_SRC = "read-src"
 /** [ms] How long a video that failed to load stays on screen before auto-forward moves past it (Frame.enter). */
 const FAILED_VIDEO_DELAY = 2000
+/** Where a video preview (grid, ribbon, aux window) pictures the video – a fraction of its (trimmed) length (Frame.preview_time). */
+const VIDEO_PREVIEW_POSITION = 0.1
 
 /*
 Private attributes that are not documented in the README because the user should not need them:

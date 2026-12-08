@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<title>Náhledy videí – varianty</title>
+<style>
+    :root { --tile: 220px; color-scheme: dark; }
+    body { margin: 0; padding: 1em 1.5em 3em; background: #111; color: #ddd; font: 15px/1.45 system-ui, sans-serif; }
+    h1 { font-size: 1.4em; margin: 0 0 .3em; }
+    .note { max-width: 70em; color: #bbb; }
+    .note b { color: #fff; }
+    a { color: #9cf; }
+    section.variant { margin: 1.6em 0 0; }
+    section.variant h2 { font-size: 1.05em; margin: 0 0 .2em; }
+    section.variant h2 .tag { font-size: .75em; padding: .1em .5em; border-radius: 1em; background: #2a5; color: #fff; margin-left: .5em; vertical-align: middle; }
+    section.variant p { margin: 0 0 .5em; color: #999; max-width: 70em; font-size: .92em; }
+    .row { display: flex; gap: 3px; flex-wrap: wrap; }
+    .tile { position: relative; width: var(--tile); aspect-ratio: 4/3; background: #3a3a3a; overflow: hidden; container-type: size; }
+    .tile > video, .tile > img, .tile > canvas { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; display: block; }
+    .tile .name { position: absolute; left: 0; right: 0; top: 0; font-size: 11px; padding: 2px 5px; color: #fff; background: linear-gradient(#0009, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 2; }
+
+    /* 0 – today: the giant camera glyph over the whole tile */
+    .v-now .tile::before { content: '\1f3a5'; position: absolute; inset: 0; display: grid; place-content: center; font-size: 35cqmin; text-shadow: 0 0 10cqmin #fff; z-index: 1; }
+
+    /* the badge shared by the new variants: ▶ + duration in the bottom-right corner */
+    .badge { position: absolute; right: 4cqmin; bottom: 4cqmin; z-index: 1; display: flex; align-items: center; gap: .35em;
+             padding: .15em .5em .15em .4em; border-radius: 1em; font: 600 max(10px, 6.5cqmin)/1.2 system-ui, sans-serif;
+             color: #fff; background: #000a; pointer-events: none; font-variant-numeric: tabular-nums; }
+    .badge::before { content: ''; width: 0; height: 0; border-style: solid; border-width: .38em 0 .38em .62em; border-color: transparent transparent transparent currentColor; }
+    .badge:empty { padding: .3em .25em .3em .38em; }
+
+    /* fallback – nothing to picture: a small centred glyph on a neutral tile, no glow */
+    .fallback { position: absolute; inset: 0; display: grid; place-content: center; font-size: 22cqmin; opacity: .55; }
+
+    /* B – hover scrub */
+    .scrub { position: absolute; left: 0; bottom: 0; height: 3px; background: #fc3; width: 0; z-index: 2; }
+    /* D – filmstrip */
+    .film { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1px; width: 100%; height: 100%; background: #000; }
+    .film canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stat { font-size: .85em; color: #8a8; }
+    table { border-collapse: collapse; margin-top: 1em; font-size: .9em; }
+    td, th { border: 1px solid #333; padding: .3em .6em; text-align: left; vertical-align: top; }
+    th { background: #222; }
+</style>
+</head>
+<body>
+<h1>Náhledy videí – varianty</h1>
+<div class="note">
+    <p>Dnes má každé video v mřížce, v pásu náhledů, v okně přednášejícího i v PDF přes sebe <b>obří ikonu kamery</b>,
+    která zakryje, co je na videu. Níže je stejná sada videí (tvoje <code>*.mp4</code>, kapverdská videa s/bez
+    <code>sli-thumb</code>, zkrácené video <code>#t=6,12</code>, 0,8s klip a chybějící soubor) v několika variantách.
+    <b>Na co se dívat:</b> poznáš na první pohled, že je to video? Je vidět, co na něm je? Najeď myší na řádky B a C.
+    Doporučuji <b>A</b> (+ E, když existuje <code>sli-thumb</code>) – ta je teď implementovaná v aplikaci:
+    <a href="app.html#1?start&amp;grid">otevři app.html v mřížce</a> (pás: klávesa <code>t</code>, okno přednášejícího: <code>Alt+A</code>).</p>
+</div>
+
+<div id="variants"></div>
+
+<h2 style="margin-top:2em;font-size:1.1em">Srovnání</h2>
+<table>
+<tr><th>Varianta</th><th>Vzhled</th><th>Cena při stovkách videí</th><th>file:// / okno přednášejícího / PDF</th></tr>
+<tr><td>0 Dnes – obří ikona</td><td>skoro nic nevidíš, ikona přes celý snímek</td><td>1 &lt;video&gt; na dlaždici (jen metadata)</td><td>funguje všude, ale vypadá stejně špatně všude</td></tr>
+<tr><td><b>A Snímek z 10 % + odznak ▶ 0:17</b></td><td>skutečný záběr ze záznamu (ne černý úvodní), malý odznak s délkou v rohu</td><td>stejná jako dnes: 1 &lt;video preload=metadata&gt;, žádný JS na dlaždici; Chrome nečinné přehrávače uspí</td><td>jen HTML (<code>#t=</code> media fragment) – funguje na file:// i v okně přednášejícího, nic se nekreslí do canvasu (žádný „tainted canvas“)</td></tr>
+<tr><td>B A + scrub pod myší</td><td>pohyb myši po dlaždici přetáčí video – rychlý přehled obsahu</td><td>jako A; seek jen na dlaždici pod myší</td><td>jen v mřížce (potřebuje JS v hlavním okně), dotyk nemá hover</td></tr>
+<tr><td>C A + přehrávání pod myší</td><td>ztlumená smyčka po najetí</td><td>dekodér běží jen pro 1 dlaždici</td><td>jen mřížka; ruší při procházení myší, mobil bez hoveru</td></tr>
+<tr><td>D Filmový pás 2×2</td><td>4 záběry (10/35/60/85 %) – nejvíc informace</td><td>4 seeky na video + 4 canvasy; na stovkách videí pomalé (sekundy na dlaždici z disku, víc z http)</td><td>canvas z file:// je „tainted“ – nejde do okna přednášejícího ani do cache náhledů (jen HTML)</td></tr>
+<tr><td>E <code>sli-thumb</code> obrázek + odznak</td><td>náhled z generátoru (rychlý, malý) + odznak</td><td>nejlevnější: obrázek, žádné video</td><td>funguje všude; délku zná jen když je video už načtené</td></tr>
+</table>
+
+<script>
+const S = "/home/edvard/edvard/www/slidershow/", K = "/home/edvard/edvard/_roztridMimoDropbox/_mimo_zalohu_cznic/2026/kapverdy/"
+const VIDEOS = [
+    { name: "20230316_183906.mp4", src: S + "20230316_183906.mp4" },
+    { name: "20230324_075638.mp4 (159 MB)", src: S + "20230324_075638.mp4" },
+    { name: "Kapverdy 20261029_122421 + sli-thumb", src: K + "20261029_122421.mp4.mp4", thumb: K + "thumbnails/20261029_122421.mp4.mp4.webp" },
+    { name: "Kapverdy 20261102_172208 + sli-thumb", src: K + "20261102_172208.mp4.mp4", thumb: K + "thumbnails/20261102_172208.mp4.mp4.webp" },
+    { name: "Kapverdy 20261111_181912 (noc)", src: K + "20261111_181912.mp4.mp4", thumb: K + "thumbnails/20261111_181912.mp4.mp4.webp" },
+    { name: "zkrácené #t=6,12", src: S + "20230316_183906.mp4", cut: [6, 12] },
+    { name: "VID_20230225 (0,8 s)", src: S + "VID_20230225_103502.mp4" },
+    { name: "chybějící soubor", src: S + "missing-file.mp4" },
+]
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
+const span = (v, d) => (v.cut ? Math.min(v.cut[1], d) - v.cut[0] : d)
+/** The same rule the app now uses (Frame.preview_time): 10 % into the (trimmed) video. */
+const at10 = (v, d) => (v.cut?.[0] || 0) + span(v, d) * .1
+
+function tile(v) {
+    const $t = document.createElement("div")
+    $t.className = "tile"
+    $t.innerHTML = '<span class="name"></span>'
+    $t.querySelector(".name").textContent = v.name
+    return $t
+}
+function fallback($t) {
+    $t.querySelectorAll("video, canvas, img, .badge, .film").forEach(el => el.remove())
+    $t.insertAdjacentHTML("beforeend", '<span class="fallback">\u{1f3a5}</span>')
+}
+function badge($t, v, video) {
+    const $b = document.createElement("span")
+    $b.className = "badge"
+    $t.append($b)
+    const put = () => isFinite(video.duration) && ($b.textContent = fmt(span(v, video.duration)))
+    video.readyState ? put() : video.addEventListener("loadedmetadata", put, { once: true })
+}
+/** A: the real frame 10 % in. Duration not known up front here, so seek once metadata arrives; the
+ *  app writes the #t= fragment straight away when it already knows the duration. */
+function frameVideo(v) {
+    const video = document.createElement("video")
+    video.preload = "metadata"
+    video.muted = true
+    video.src = v.src + (v.cut ? "#t=" + v.cut.join(",") : "")
+    video.addEventListener("loadedmetadata", () => { video.currentTime = at10(v, video.duration) }, { once: true })
+    return video
+}
+
+const VARIANTS = [
+    {
+        id: "now", title: "0 · Dnes", note: "První snímek videa (často černý nebo rozmazaný) a přes něj obří ikona kamery se září.",
+        make(v, $t) {
+            if (v.thumb) { $t.insertAdjacentHTML("beforeend", '<img>'); $t.querySelector("img").src = v.thumb; return }
+            const video = document.createElement("video"); video.preload = "metadata"; video.src = v.src + (v.cut ? "#t=" + v.cut.join(",") : "")
+            video.onerror = () => {}; $t.append(video)
+        },
+    },
+    {
+        id: "a", title: "A · Skutečný záběr z 10 % + odznak ▶ délka", tag: "doporučeno, implementováno",
+        note: "Video se zobrazí na 10 % své délky (u zkráceného na 10 % vybraného úseku), takže nevidíš černý úvodní snímek. Malý odznak v rohu říká „video“ a jeho délku. Ikona zůstává jen jako záloha, když se video nedá načíst.",
+        make(v, $t) {
+            const video = frameVideo(v); $t.append(video); badge($t, v, video)
+            video.addEventListener("error", () => fallback($t))
+        },
+    },
+    {
+        id: "b", title: "B · A + přetáčení myší (scrub)", note: "Jeď myší vodorovně po dlaždici – video se přetáčí podle pozice kurzoru, žlutá linka ukazuje kde. Po odjetí se vrátí na 10 %.",
+        make(v, $t) {
+            const video = frameVideo(v); $t.append(video); badge($t, v, video)
+            video.addEventListener("error", () => fallback($t))
+            const $bar = document.createElement("span"); $bar.className = "scrub"; $t.append($bar)
+            $t.addEventListener("mousemove", e => {
+                if (!isFinite(video.duration)) return
+                const f = Math.min(1, Math.max(0, e.offsetX / $t.clientWidth))
+                const start = v.cut?.[0] || 0
+                if (!video.seeking) video.currentTime = start + span(v, video.duration) * f
+                $bar.style.width = f * 100 + "%"
+            })
+            $t.addEventListener("mouseleave", () => { $bar.style.width = 0; if (isFinite(video.duration)) video.currentTime = at10(v, video.duration) })
+        },
+    },
+    {
+        id: "c", title: "C · A + přehrávání pod myší", note: "Najeď myší – video se ztlumeně přehrává ve smyčce, po odjetí se zastaví zpět na 10 %.",
+        make(v, $t) {
+            const video = frameVideo(v); video.loop = true; $t.append(video); badge($t, v, video)
+            video.addEventListener("error", () => fallback($t))
+            $t.addEventListener("mouseenter", () => video.play().catch(() => { }))
+            $t.addEventListener("mouseleave", () => { video.pause(); if (isFinite(video.duration)) video.currentTime = at10(v, video.duration) })
+        },
+    },
+    {
+        id: "d", title: "D · Filmový pás 2×2", note: "Jedno pomocné video postupně přetočí na 10/35/60/85 % a každý záběr nakreslí do canvasu. Nejvíc informace, ale nejdražší a z file:// nejde přenést do okna přednášejícího.",
+        make(v, $t) {
+            const video = document.createElement("video"); video.preload = "auto"; video.muted = true; video.src = v.src
+            const $film = document.createElement("div"); $film.className = "film"; $t.append($film)
+            const marks = [.1, .35, .6, .85]
+            video.addEventListener("error", () => fallback($t))
+            video.addEventListener("loadedmetadata", async () => {
+                const b = document.createElement("span"); b.className = "badge"; b.textContent = fmt(span(v, video.duration)); $t.append(b)
+                for (const m of marks) {
+                    await new Promise(r => { video.addEventListener("seeked", r, { once: true }); video.currentTime = (v.cut?.[0] || 0) + span(v, video.duration) * m })
+                    const c = document.createElement("canvas"); c.width = 160; c.height = 120
+                    const g = c.getContext("2d"); const k = Math.max(160 / video.videoWidth, 120 / video.videoHeight)
+                    g.drawImage(video, (160 - video.videoWidth * k) / 2, (120 - video.videoHeight * k) / 2, video.videoWidth * k, video.videoHeight * k)
+                    $film.append(c)
+                }
+                video.removeAttribute("src"); video.load() // the helper is done – free its decoder
+            }, { once: true })
+        },
+    },
+    {
+        id: "e", title: "E · sli-thumb obrázek + odznak", tag: "implementováno (když sli-thumb existuje)",
+        note: "Když má video vygenerovaný náhled (sli-thumb, jako tvoje Kapverdy), použije se obrázek – nejlevnější varianta – a jen se přidá stejný odznak. Bez sli-thumb se chová jako A.",
+        make(v, $t) {
+            if (!v.thumb) return VARIANTS[1].make(v, $t)
+            $t.insertAdjacentHTML("beforeend", '<img><span class="badge"></span>'); $t.querySelector("img").src = v.thumb
+            const probe = document.createElement("video"); probe.preload = "metadata"; probe.src = v.src
+            probe.addEventListener("loadedmetadata", () => { $t.querySelector(".badge").textContent = fmt(probe.duration); probe.removeAttribute("src"); probe.load() }, { once: true })
+        },
+    },
+]
+
+const $root = document.getElementById("variants")
+for (const variant of VARIANTS) {
+    const $s = document.createElement("section")
+    $s.className = "variant v-" + variant.id
+    $s.innerHTML = "<h2></h2><p></p><div class=row></div>"
+    $s.querySelector("h2").textContent = variant.title
+    if (variant.tag) $s.querySelector("h2").insertAdjacentHTML("beforeend", '<span class="tag"></span>'), $s.querySelector(".tag").textContent = variant.tag
+    $s.querySelector("p").textContent = variant.note
+    for (const v of VIDEOS) {
+        const $t = tile(v)
+        variant.make(v, $t)
+        $s.querySelector(".row").append($t)
+    }
+    $root.append($s)
+}
+</script>
+</body>
+</html>
