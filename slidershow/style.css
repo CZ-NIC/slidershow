@@ -541,6 +541,11 @@ frame-preview {
         display: none !important;
     }
 
+    /* Tile tag labels follow tagging mode live (Playback.tagging_mode), no tile re-render needed. */
+    &.tagging-mode :is(#hud-grid, #hud-thumbnails)>frame-preview .tag:not(:empty) {
+        display: block;
+    }
+
     #hud-loading {
         display: none;
         position: fixed;
@@ -1626,11 +1631,20 @@ frame-preview {
                 right: 0;
             }
 
+            /* Tag label – built for every tile, shown only in tagging mode (see below at #hud level). A tag
+               name can be a long word, so it is cut to the tile's width; the full text is in the tooltip. */
             .tag {
+                display: none;
                 position: absolute;
+                top: 5px;
                 left: 5px;
+                max-width: calc(100% - 10px);
+                box-sizing: border-box;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
                 background-color: var(--control);
-                font-size: 300%;
+                font-size: 180%;
                 color: var(--base);
                 padding: 0 5px;
             }

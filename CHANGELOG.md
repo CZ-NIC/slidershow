@@ -38,6 +38,9 @@
 * fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon shows where it drops (a bar between sections, an outline to nest) and nests only when dropped into a section
 * enh: every grid ribbon button is searchable in the command palette by a clear name, with new "Add section here / at the beginning / at the end", "Clear tag filter" and retry commands
 
+### Tagging
+* fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
+
 ### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save
