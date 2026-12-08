@@ -1675,10 +1675,10 @@ class Frame {
     get_preview(suppress_step_animation = true, keep_step_state = false) {
         const $clone = this.$frame.clone().removeAttr("style")
         // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
-        // happens to have left it (the clone would copy the inline translate/scale). The aux window's
-        // live frame (`suppress_step_animation` off) keeps the user's own zoom.
-        if (this.panorama_plan || suppress_step_animation) {
-            $clone.find("video, img").css({ translate: "", scale: "", transition: "" })
+        // happens to have left it. The aux window's live frame (`suppress_step_animation` off) keeps the
+        // user's own zoom, and so does a PDF page (`keep_step_state`): it prints this very step, zoom included.
+        if (this.panorama_plan || (suppress_step_animation && !keep_step_state)) {
+            Frame._reset_view($clone)
         }
 
         // The media may not have arrived yet (`preload()` only starts the downloads), in which case the
@@ -1782,6 +1782,15 @@ class Frame {
     }
 
     /**
+     * Drop the pan/zoom a frame's clone copied from the live media (FrameZoom writes inline translate/scale,
+     * computed in px for the full-screen frame) – so a preview shows the whole picture. Rotation stays.
+     * @param {JQuery} $clone
+     */
+    static _reset_view($clone) {
+        $clone.find("video, img").css({ translate: "", scale: "", transition: "" })
+    }
+
+    /**
      * Lightweight grid/ribbon preview built from the `sli-thumb` image alone – it never triggers
      * (or waits for) a full-quality preload, so browsing thousands of large photos in the grid stays cheap.
      * @param {Function} [onProgress] Called with an integer percent (0-100) as the thumbnail's bytes arrive
@@ -1828,6 +1837,7 @@ class Frame {
         }
 
         const $clone = this.$frame.clone().removeAttr("style")
+        Frame._reset_view($clone) // the grid tile of a zoomed-in frame would show just a piece of it
         $clone.find("[sli-templated]").remove()
         $clone.find("[sli-step]").show() // ignore frame steps
         Frame._clean_step($clone)
