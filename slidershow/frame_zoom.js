@@ -217,8 +217,11 @@ class FrameZoom {
             ((altKey || metaKey || shiftKey || ctrlKey) === false)
             && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)
 
+        // Our own listener runs before (and regardless of) WebHotkeys, which stands back on its own while
+        // the user types – so it must skip a focused form control itself, or the arrows moving the caret or
+        // stepping a number in the properties panel would pan the photo, too.
         this._keydown = e => {
-            if (guard(e)) {
+            if (guard(e) && !FrameZoom._inFormControl(e)) {
                 pressed[e.key] = 1
                 const { currentScale: scale, currentLeft: left, currentTop: top } = wzoom.content
                 wzoom.transform(
@@ -234,6 +237,18 @@ class FrameZoom {
         }
         document.addEventListener('keydown', this._keydown, true)
         document.addEventListener('keyup', this._keyup, true)
+    }
+
+    /**
+     * Is the keystroke aimed at a form control (text field, number, select, checkbox, range…, contenteditable)?
+     * A button is no such control – the arrows do nothing on it, so they keep panning.
+     * @param {KeyboardEvent} e
+     * @returns {boolean}
+     */
+    static _inFormControl(e) {
+        const el = /** @type {HTMLElement} */ (e.composedPath()[0])
+        return el instanceof HTMLElement
+            && (el.isContentEditable || $(el).is(":input:not(button, [type=button], [type=submit], [type=reset], [type=image])"))
     }
 
     // destruct zooming while leaving the frame
