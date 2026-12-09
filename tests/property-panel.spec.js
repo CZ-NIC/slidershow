@@ -63,6 +63,22 @@ test("editing a row on the section writes the attribute there; undo and redo res
     expect(errors).toEqual([])
 })
 
+test("editing a row on main writes it there, every frame inherits it; undo goes back across frames", async ({ page }) => {
+    const errors = await start(page)
+    await tab(page, "Main")
+    await field(page, "duration", "MAIN").fill("9")
+    await field(page, "duration", "MAIN").press("Tab")
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-duration"))).toBe("9")
+    expect(await page.evaluate(() => prop("duration", $("#a3")))).toBe(9) // a frame of another section
+
+    await page.evaluate(() => playback.goToFrame(2))
+    await expect(field(page, "duration", "MAIN")).toHaveValue("9")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-duration"))).toBe("3")
+    await expect(field(page, "duration", "MAIN")).toHaveValue("3")
+    expect(errors).toEqual([])
+})
+
 test("emptying a row removes the attribute, undo puts it back", async ({ page }) => {
     const errors = await start(page)
     await field(page, "duration", "ARTICLE").fill("")
@@ -274,6 +290,32 @@ test("a viewing preference (loop-presentation) is not undoable, a rotation by ke
     await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-rotate"))).toBeUndefined()
     await page.evaluate(() => playback.changes.undo()) // nothing more to undo – the loop stays
     expect(await page.evaluate(() => $main.attr("sli-loop-presentation"))).toBe("true")
+    expect(errors).toEqual([])
+})
+
+test("the backdrop: Shift+B on main is a viewing preference, the same property set on a frame is undoable", async ({ page }) => {
+    const errors = await start(page)
+    await page.evaluate(() => document.activeElement.blur())
+    await page.keyboard.press("Shift+b")
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-backdrop"))).toBe("none")
+    await expect.poll(() => page.url()).toContain("backdrop=none") // kept in the URL hash
+
+    await field(page, "backdrop", "ARTICLE").selectOption("blur")
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-backdrop"))).toBe("blur")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-backdrop"))).toBeUndefined()
+    await page.evaluate(() => playback.changes.undo()) // nothing more to undo – the preference stays
+    expect(await page.evaluate(() => $main.attr("sli-backdrop"))).toBe("none")
+    expect(errors).toEqual([])
+})
+
+test("Alt+r rotates the whole view, undoably", async ({ page }) => {
+    const errors = await start(page, POINTS, 2)
+    await page.evaluate(() => document.activeElement.blur())
+    await page.keyboard.press("Alt+r")
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-rotate"))).toBe("90")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-rotate"))).toBeUndefined()
     expect(errors).toEqual([])
 })
 

@@ -5,6 +5,10 @@ class Operation {
      */
     constructor(playback) {
         this.playback = playback
+        /** The presentation runs (not the splash screen) – see `sync_groups()`. */
+        this.presenting = false
+        /** A text of the frame is being edited (editing mode, its element focused) – see `sync_groups()`. */
+        this.typing = false
         this.global_shortcuts = this.globalInit()
         this.switches = this.switchesInit()
         this.playthrough = this.playthroughInit()
@@ -135,6 +139,42 @@ class Operation {
     }
 
     /**
+     * Switch the hotkey groups on and off by the state alone – call it after any change of a mode, of the
+     * grid or of the frame. The list is ordered by precedence: a group later in it takes the keys it shares
+     * with an earlier one over (the grid's arrows, Space and Delete over the playthrough's and editing's), so
+     * a group switched on re-asserts every live group after it (WebHotkeys tries the last enabled first).
+     */
+    sync_groups() {
+        const pl = this.playback
+        const on = this.presenting
+        /** @type {[HotkeyGroup, boolean][]} */
+        const wanted = [
+            [this.playthrough, on && !this.typing],
+            [this.general, on && !this.typing],
+            [this.switches, on],
+            [this.properties, on],
+            [this.media, on && Boolean(pl.frame?.$actor?.length)],
+            [this.tagging, on && pl.tagging_mode],
+            [this.editing, on && pl.editing_mode],
+            [this.grid, on && pl.hud.grid_visible],
+        ]
+        let reassert = false
+        for (const [group, want] of wanted) {
+            const live = group.some(hotkey => hotkey.enabled)
+            if (want && (!live || reassert)) {
+                if (live) {
+                    group.disable()
+                }
+                group.enable()
+                reassert = true
+            } else if (!want && live) {
+                group.disable()
+            }
+        }
+        this.displaceSeeking(pl.tagging_mode)
+    }
+
+    /**
      * Tagging mode claims Digit0-9 for the tags, so the video seeking steps behind Shift for as long as it
      * lasts (Shift+1 = seek to 10 %) instead of going dead – the HUD button titles and the command palette
      * follow the move on their own. Only the seeking is displaced: 'r' (rotate) would land on the group's
@@ -148,12 +188,23 @@ class Operation {
     /**
      * Keys that belong to something else than the hotkeys right now – WebHotkeys' `ignore` (launch.js) leaves
      * them alone, to their own listener or to the focused element's native action:
+     *  - on a control of a HUD element with controls of its own (`[data-key-scope]`: the properties panel,
+     *    the points badge), a plain single-character key, Space or Enter is the control's – its click, a
+     *    select's type-ahead – never a presentation shortcut (a button's "m" must not toggle the map);
      *  - a plain arrow panning a zoomed-in photo (`FrameZoom.owns()`), not stepping the playback.
      * @param {?HTMLElement} active The focused element.
      * @param {KeyboardEvent} e
      * @returns {boolean}
      */
     static keyOwnedElsewhere(active, e) {
+        if (!(e instanceof KeyboardEvent)) {
+            return false // wh.simulate() – ex: the hotkey badge of a panel row, clicked
+        }
+        if (active instanceof HTMLElement && active.closest("[data-key-scope]") && !(e.altKey || e.ctrlKey || e.metaKey)
+            && (e.key.length === 1 || e.key === "Enter")
+            && $(active).is(":input, summary, a[href], [tabindex]")) {
+            return true
+        }
         return Boolean(typeof playback !== "undefined" && playback?.frame?.zoom?.owns(e))
     }
 
@@ -858,8 +909,7 @@ class Operation {
                 ["Shift+Alt+b", "🐢?", "How much the data saver saved", () => pl.dataSaver.report(), "saver-only"],
                 ["Alt+e", "&#9998;", "Editing mode", () => {
                     pl.editing_mode = !pl.editing_mode
-                    // when there will be interfering shortcuts like numbers, we have retag the previous shortcuts
-                    pl.operation.editing.toggle(pl.editing_mode)
+                    pl.operation.sync_groups()
                     pl.editing_mode ? pl.frame.make_editable() : pl.frame.unmake_editable()
                     pl.hud.reset_thumbnails()
                     if (pl.hud.thumbnails_visible) {
@@ -872,9 +922,7 @@ class Operation {
                 }],
                 ["Alt+t", "🏷", "Tagging mode", () => {
                     pl.tagging_mode = !pl.tagging_mode
-                    // when there will be interfering shortcuts like numbers, we have retag the previous shortcuts
-                    pl.operation.tagging.toggle(pl.tagging_mode)
-                    pl.operation.displaceSeeking(pl.tagging_mode)
+                    pl.operation.sync_groups()
                     pl.hud.info(`Tagging mode ${pl.tagging_mode ? "enabled" : "disabled."}`)
                     pl.session.store()
                 }]
@@ -1012,8 +1060,7 @@ class Operation {
         return this._dispatch([
             // the splash screen: the browser's own (the focused Start button)
             [() => pl.menu.$menu.is(":visible"), () => false],
-            // a form control of the properties panel (a checkbox, a select, a field…): its own Enter
-            [() => $(document.activeElement).is("#hud-properties :input:not(button)"), () => false],
+            // (a control of the properties panel never gets here, it keeps its Enter: keyOwnedElsewhere)
             // The cursor pinned on a ribbon (pasteTarget – an empty/collapsed section with no frame to land
             // on, see GridController._currentSection) has no frame to enter: toggle the section's collapse.
             [() => hud.grid_visible && hud.grid.pasteTarget, () => hud.grid.toggleCurrentSectionCollapse()],

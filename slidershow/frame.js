@@ -1168,7 +1168,7 @@ class Frame {
         })
 
         // Shortcuts for media
-        this.playback.operation.media.toggle($actor.length)
+        this.playback.operation.sync_groups()
 
         // No HTML tag found, fit plain text to the screen size
         const fit = this.prop("fit")
@@ -1216,13 +1216,13 @@ class Frame {
         this.$frame
             .on("focus", EDITABLE_ELEMENTS, () => {
                 this.playback.hud.$stopEditing.prop("disabled", false)
-                this.playback.operation.general.disable()
-                this.playback.operation.playthrough.disable()
+                this.playback.operation.typing = true
+                this.playback.operation.sync_groups()
             })
             .on("focusout", EDITABLE_ELEMENTS, () => {
                 this.playback.hud.$stopEditing.prop("disabled", true)
-                this.playback.operation.general.enable()
-                this.playback.operation.playthrough.enable()
+                this.playback.operation.typing = false
+                this.playback.operation.sync_groups()
             })
     }
 
@@ -1231,7 +1231,13 @@ class Frame {
         this.$frame
             .off("focus", EDITABLE_ELEMENTS)
             .off("focusout", EDITABLE_ELEMENTS)
-            .trigger("focusout")
+        // no focusout is coming any more (ex: leaving the frame from within an edited text)
+        const operation = this.playback.operation
+        if (operation?.typing) {
+            this.playback.hud.$stopEditing.prop("disabled", true)
+            operation.typing = false
+            operation.sync_groups()
+        }
     }
     /**
      * @param {JQuery} $container

@@ -303,14 +303,9 @@ class Playback {
         this.$articles.show()
         $hud.show(0)
         this.$current = this.$articles.first()
-        this.operation.general.enable()
-        this.operation.playthrough.enable()
-        this.operation.switches.enable()
-        this.operation.properties.enable()
-        // what stop() took away; the Media group follows the frame entered (Frame), the hash below may
-        // switch the modes on itself
-        this.operation.editing.toggle(this.editing_mode)
-        this.operation.tagging.toggle(this.tagging_mode)
+        // what stop() took away; the hash below may switch the modes on itself
+        this.operation.presenting = true
+        this.operation.sync_groups()
         // Before restore(), so an explicit `save-data` in the hash gets the last word over what the
         // browser reports about the connection.
         this.dataSaver.listen()
@@ -335,10 +330,8 @@ class Playback {
         // The splash screen keeps the Global group only (F1, Ctrl+S, …; its Escape does nothing there).
         // Whatever else stayed enabled would act on the hidden presentation – Delete removing a frame
         // unseen, the grid's Enter swallowing the one meant for the Start button.
-        const op = this.operation
-        for (const group of [op.general, op.playthrough, op.switches, op.grid, op.editing, op.tagging, op.media, op.properties]) {
-            group.disable()
-        }
+        this.operation.presenting = false
+        this.operation.sync_groups()
     }
     destroy() {
         this.map.destroy()

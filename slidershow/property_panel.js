@@ -638,8 +638,7 @@ class PropertyPanel {
     }
 
     /**
-     * Keys inside the panel. Its own controls keep the keys they use (Space on a button, letters in a
-     * select's type-ahead) instead of the presentation's shortcuts getting them, and:
+     * Moving around the panel (its controls keep their own keys anyway, see `Operation.keyOwnedElsewhere()`):
      *  ↓ / Enter in the filter – to the first row; Ctrl+↑↓ (plain ↑↓ in a text field or on a button) – between rows;
      *  Alt+PageUp / Alt+PageDown – the previous / next tab.
      * @param {KeyboardEvent} e
@@ -680,12 +679,6 @@ class PropertyPanel {
             if (levels[i]) {
                 this._activate(/** @type {PanelLevel} */(levels[i]))
             }
-            return
-        }
-        // Keys the focused control itself uses – not the presentation's: Space/Enter on a button or a
-        // summary, letters for a select's type-ahead.
-        if (plain && !textual && ["BUTTON", "SUMMARY", "SELECT"].includes(tag) && (e.key.length === 1 || e.key === "Enter")) {
-            e.stopImmediatePropagation()
         }
     }
 }
