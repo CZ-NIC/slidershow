@@ -1250,6 +1250,24 @@ frame-preview {
                     outline-offset: -4px;
                 }
 
+                /* says in words where the dragged section goes: "Move before X" / (held still) "Move into X" */
+                &.section-drop::before {
+                    content: attr(data-drop-label);
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    translate: -50% -50%;
+                    padding: 2px 10px;
+                    border-radius: 3px;
+                    background: var(--bg-menu);
+                    color: var(--highlight);
+                    font-size: 0.8rem;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    pointer-events: none;
+                    z-index: 1;
+                }
+
                 /* the "Presentation" (main) controller is always the grid's first row – give it enough
                    clearance from #control-icons (fixed at top:3vh right:3vw) so its own hover-menu/arrow
                    in the top-right corner isn't fought over with the fixed icons sitting on top of it. */
@@ -1405,6 +1423,11 @@ frame-preview {
                 &:hover .section-menus {
                     visibility: visible;
                     transition-delay: 0s;
+                }
+
+                /* the ribbon's copy following the mouse while it is dragged */
+                &.ui-draggable-dragging .section-menus {
+                    display: none;
                 }
 
                 .section-menu-row {

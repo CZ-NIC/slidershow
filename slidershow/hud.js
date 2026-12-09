@@ -1110,6 +1110,9 @@ class Hud {
 
         /** @type {?HTMLElement} The <section> whose ribbon is being dragged (null for a frame tile). */
         let draggedSection = null
+        /** The ribbon a dragged section hovers over, since when, and the timer that turns "before" into "into". */
+        let dwellRibbon = null, dwellTimer = 0, dwellInto = false
+        const DWELL_INTO_MS = 800
         /** @type {?HTMLElement} The thumbnail currently highlighted as the drop point (and which side of it). */
         let lastTarget = null, lastBefore = null
         let autoscrollRaf = 0, pointerX = 0, pointerY = 0, lastHitTest = 0
@@ -1162,9 +1165,7 @@ class Hud {
                     pointerX = event.clientX
                     pointerY = event.clientY
                     if (isSectionDrag(ui)) {
-                        clean()
-                        const [$ribbon, where] = sectionDropTarget(event, ui)
-                        $ribbon?.addClass(`section-drop section-drop-${where}`)
+                        showSectionDrop(event)
                         return
                     }
                     // hit-testing forces a layout (a scroll page just added tiles…), so it runs at most every 50 ms
@@ -1185,14 +1186,18 @@ class Hud {
                 },
                 stop: (event, ui) => {
                     cancelAnimationFrame(autoscrollRaf)
-                    clean()
                     if (isSectionDrag(ui)) {
-                        const [$ribbon, where] = sectionDropTarget(event, ui)
+                        const [$ribbon, where] = sectionDropTarget(event)
+                        const dragged = draggedSection
+                        clean()
+                        clearTimeout(dwellTimer)
+                        dwellRibbon = draggedSection = null
                         if ($ribbon) {
-                            pl.section_controller.moveSectionTo($(draggedSection), $($ribbon.data("section")), where)
+                            pl.section_controller.moveSectionTo($(dragged), $($ribbon.data("section")), where)
                         }
                         return
                     }
+                    clean()
                     const [target, before] = underlyingEl(ui)
                     if (!target) {
                         return
@@ -1230,7 +1235,20 @@ class Hud {
         function clean() {
             lastTarget = lastBefore = null
             $(".dragging-target").removeClass("importable-target dragging-target dragging-before dragging-after")
-            $(".section-drop").removeClass("section-drop section-drop-before section-drop-into")
+            $(".section-drop").removeClass("section-drop section-drop-before section-drop-into").removeAttr("data-drop-label")
+        }
+
+        /** Highlight where the dragged section would land; re-run by the dwell timer with the mouse at rest. */
+        function showSectionDrop(event) {
+            const [$ribbon, where] = sectionDropTarget(event)
+            $(".section-drop").not($ribbon ?? []).removeClass("section-drop section-drop-before section-drop-into").removeAttr("data-drop-label")
+            if (!$ribbon) {
+                return
+            }
+            const name = $ribbon.find(".section-title-name").first().text().trim()
+            $ribbon.removeClass("section-drop-before section-drop-into").addClass(`section-drop section-drop-${where}`)
+                .attr("data-drop-label", $ribbon.attr("data-role") === "main" ? "⤓ Move to the end"
+                    : where === "into" ? `⤓ Move into ${name}` : `⤒ Move before ${name}`)
         }
 
         /** Whether the dragged thing is a (non-root) section ribbon rather than a frame tile. */
@@ -1239,26 +1257,39 @@ class Hud {
         }
 
         /**
-         * Where a dragged section would land, from the pointer: the upper half of a section's ribbon is the
-         * gap right above that section (a sibling), the lower half drops INTO it (last subsection); the
-         * Presentation ribbon always means "into <main>", i.e. the very end. Nothing for the section's own
-         * ribbon or any ribbon inside it.
+         * Where a dragged section would land: anywhere on another section's ribbon is the gap right above that
+         * section, as its sibling – the plain "move it up/down to here". Held still over the ribbon for a
+         * moment (DWELL_INTO_MS), it nests INTO that section instead, as its last subsection (like a
+         * spring-loaded folder). The Presentation ribbon always means "into <main>", i.e. the very end.
+         * Nothing for the section's own ribbon or any ribbon inside it.
          * @returns {[?JQuery, ?("before"|"into")]}
          */
-        function sectionDropTarget(event, ui) {
+        function sectionDropTarget(event) {
             const dragged = draggedSection
             const el = /** @type {?HTMLElement} */ (document.elementsFromPoint(event.clientX, event.clientY)
                 .find(e => e.tagName === "SECTION-CONTROLLER" && !e.classList.contains("ui-draggable-dragging")))
             const target = el && $(el).data("section")
+            if (el !== dwellRibbon) {
+                clearTimeout(dwellTimer)
+                dwellRibbon = el
+                dwellInto = false
+                if (el) {
+                    const { clientX, clientY } = event
+                    dwellTimer = setTimeout(() => {
+                        dwellInto = true
+                        if (draggedSection) {
+                            showSectionDrop({ clientX, clientY })
+                        }
+                    }, DWELL_INTO_MS)
+                }
+            }
             if (!target || target === dragged || $.contains(dragged, target)) {
                 return [null, null]
             }
             if (target.tagName === "MAIN") {
                 return [$(el), "into"]
             }
-            // measured on the title row: a hovered ribbon unfolds its menus and grows taller
-            const rect = (el.querySelector(".section-title") ?? el).getBoundingClientRect()
-            return [$(el), event.clientY < rect.top + rect.height / 2 ? "before" : "into"]
+            return [$(el), dwellInto ? "into" : "before"]
         }
     }
 

@@ -257,7 +257,9 @@ class SectionController {
         const $neighbour = dir < 0 ? $section.prevAll("section").first() : $section.nextAll("section").first()
         const moved = $neighbour.length && this.moveSectionTo($section, $neighbour, dir < 0 ? "before" : "after")
         if (!moved) {
-            this.playback.hud.info(`This is already the ${dir < 0 ? "first" : "last"} section here`)
+            const parent = $section.parent("section").length ? "its parent section" : "the presentation"
+            this.playback.hud.info(`This is already the ${dir < 0 ? "first" : "last"} section in ${parent}`
+                + ($section.parent("section").length ? " – move ▾ outdent takes it out" : ""))
         }
         return !!moved
     }
