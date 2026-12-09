@@ -300,7 +300,7 @@ function getEndTimeFromURL(url) {
  */
 function is_media_only($article) {
     const $children = $article.children().not("figcaption")
-    return $children.length === 1 && $children.is("img, video")
+    return $children.length === 1 && $children.is("img, video, canvas.sli-tile-scaled") // see TileScaler
 }
 
 
