@@ -1014,7 +1014,9 @@ frame-preview {
                 outline-offset: -2px;
                 transition: outline-color 0.15s;
 
-                &::after {
+                /* The label sits on ::after – except on a section ribbon, whose own ::after is the in-flow ▾ hint:
+                   hijacking it for an overlay shrank the ribbon by a line, shifting the whole grid below it. */
+                &:not(section-controller)::after, &:is(section-controller)::before {
                     content: '⤓ Import here';
                     display: flex;
                     align-items: center;
@@ -1029,12 +1031,12 @@ frame-preview {
                     pointer-events: none;
                 }
 
-                &.dragging-before::after {
+                &.dragging-before:not(section-controller)::after, &.dragging-before:is(section-controller)::before {
                     inset: 0 50% 0 0;
                     border-right: 2px dashed color-mix(in srgb, var(--highlight) 40%, transparent);
                 }
 
-                &.dragging-after::after {
+                &.dragging-after:not(section-controller)::after, &.dragging-after:is(section-controller)::before {
                     inset: 0 0 0 50%;
                     border-left: 2px dashed color-mix(in srgb, var(--highlight) 40%, transparent);
                 }
@@ -1170,6 +1172,8 @@ frame-preview {
                                          // let padding add on top of that and overflow past both edges
                 width: 100%;
                 padding: 8px;
+                --pad-top: 8px;
+                padding-top: var(--pad-top);
                 /* Subsections indent further with each nesting level, so how deep a subsection sits is
                    visible at a glance – see GridController._assureSection, which sets --depth. Expressed as
                    padding, not margin: a sticky element's margin sits outside the box it sticks with, which
@@ -1183,15 +1187,56 @@ frame-preview {
                 background: var(--bg-dark);
                 z-index: 10;
 
+                /* dragging a section ribbon: a bar in the gap above the section it would sit next to, or an
+                   outline around the section it would be nested into */
+                /* a frame being dragged over the ribbon: the shared `.importable-target` sets position:relative,
+                   which would unstick the ribbon and make the whole grid jump as the pointer crosses a section
+                   border. Sticky is just as good a containing block for its "Prepend/Append" label. */
+                &.importable-target {
+                    position: sticky;
+                }
+
+                &.section-drop-before {
+                    box-shadow: 0 -6px 0 0 var(--highlight);
+                }
+
+                &.section-drop-into {
+                    outline: 4px dashed var(--highlight);
+                    outline-offset: -4px;
+                }
+
+                /* says in words where the dragged section goes: "Move before X" / (held still) "Move into X" */
+                &.section-drop::before {
+                    content: attr(data-drop-label);
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    translate: -50% -50%;
+                    padding: 2px 10px;
+                    border-radius: 3px;
+                    background: var(--bg-menu);
+                    color: var(--highlight);
+                    font-size: 0.8rem;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    pointer-events: none;
+                    z-index: 1;
+                }
+
                 /* the "Presentation" (main) controller is always the grid's first row – give it enough
                    clearance from #control-icons (fixed at top:3vh right:3vw) so its own hover-menu/arrow
                    in the top-right corner isn't fought over with the fixed icons sitting on top of it. */
                 &[data-role="main"] {
-                    padding-top: max(8px, 6vh);
+                    &.importable-target {
+                        position: relative; /* still static otherwise, but the label needs an anchor */
+                    }
+
+                    --pad-top: max(8px, 6vh);
                     /* Not sticky: only the CURRENT section should ever occupy the one sticky row (see
                        above) – stacking the presentation's own ribbon behind/above it would just be a
-                       second, redundant line that never says anything a section header doesn't already. */
-                    position: static;
+                       second, redundant line that never says anything a section header doesn't already.
+                       Relative, not static: it anchors its own floating .section-menus. */
+                    position: relative;
                 }
 
                 /* A hovered ribbon shows its menus and dropdowns; every other sticky ribbon carries the same
@@ -1302,19 +1347,49 @@ frame-preview {
                    GridController.load()). A max-height/overflow:hidden collapse was tried first, but that
                    clips .dropdown (a .section-menu child positioned outside the collapsed box) instead of
                    just hiding it – display:none avoids that since a non-rendered box clips nothing. */
+                /* Out of flow, so showing it on hover never reflows the photos. Both rows sit side by side
+                   ON the ribbon's own title line, right-aligned where the ▾ cue is – the pointer reaches every
+                   item by sliding along the ribbon, never leaving it. (Floating them below the ribbon put
+                   "frames add/order" out of reach: the natural diagonal path from the title crossed the
+                   photos and closed the menu.) It never covers the name and counts (--menus-max-width, set
+                   by Hud.init_grid on mouseenter): what does not fit wraps onto lines floating below. The tag
+                   summary may run underneath, faded out by the left shadow.
+                   Hidden by visibility, not display: a short grace period (the transition delay) lets a
+                   pointer that slipped off the ribbon come back before the menu closes. */
                 .section-menus {
-                    display: none;
-                    flex-direction: column;
-                    gap: 4px;
+                    display: flex;
+                    visibility: hidden;
+                    transition: visibility 0s linear .3s;
+                    flex-wrap: wrap;
+                    justify-content: flex-end;
+                    column-gap: 20px;
+                    row-gap: 4px;
+                    position: absolute;
+                    top: calc(var(--pad-top) - 4px);
+                    right: 0;
+                    max-width: var(--menus-max-width, 100%);
+                    box-sizing: border-box;
+                    padding: 2px 8px 4px;
+                    background: var(--bg-dark);
+                    border-radius: 0 0 0 4px;
+                    box-shadow: -24px 0 16px -8px var(--bg-dark);
                 }
 
                 &:hover .section-menus {
-                    display: flex;
+                    visibility: visible;
+                    transition-delay: 0s;
+                }
+
+                /* the ribbon's copy following the mouse while it is dragged */
+                &.ui-draggable-dragging .section-menus {
+                    display: none;
                 }
 
                 .section-menu-row {
                     display: flex;
-                    gap: 8px;
+                    flex-wrap: wrap;
+                    justify-content: flex-end;
+                    gap: 4px 8px;
                     align-items: center;
                 }
 
@@ -1434,7 +1509,10 @@ frame-preview {
                         }
                     }
 
-                    &:hover .dropdown {
+                    /* `.delayed`: a dropdown that would cover a wrapped menu line below it opens only once
+                       the pointer rests on its label (`.open`, see Hud.init_grid) – merely crossing it on
+                       the way down to that line must not put the line out of reach. */
+                    &:hover:not(.delayed) .dropdown, &.open .dropdown {
                         display: flex;
                     }
                 }
@@ -1442,11 +1520,11 @@ frame-preview {
                 flex-basis: 100%;
 
                 &.importable-target {
-                    &.dragging-before::after {
+                    &.dragging-before::before {
                         content: 'Prepend to section';
                     }
 
-                    &.dragging-after::after {
+                    &.dragging-after::before {
                         content: 'Append to section';
                     }
                 }

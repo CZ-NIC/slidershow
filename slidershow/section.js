@@ -180,8 +180,9 @@ class SectionController {
      * @param {number} rootIndex Target frame
      * @param {boolean} before Insert before or after the root frame
      * @returns
+     * @param {boolean} deferReset Run the heavy reset after the next paint (a drop that already moved the tile itself).
      */
-    moveFrame(frameIndex, rootIndex, before) {
+    moveFrame(frameIndex, rootIndex, before, deferReset = false) {
         if (frameIndex === rootIndex) {
             return
         }
@@ -191,8 +192,95 @@ class SectionController {
         pl.changes.undoable(`Move frame ${name}`,
             () => $frame[before ? "insertBefore" : "insertAfter"](pl.$articles[rootIndex]),
             this.redoForMoving($frame),
-            () => pl.resetAndGo()
+            () => {
+                const reset = () => pl.resetAndGo(this.#focusMoved($frame))
+                if (deferReset) {
+                    // the O(n) reset takes long enough to freeze the drop: let the caller's already-moved
+                    // tile paint first, then catch the rest up (only this first run – undo/redo stay sync)
+                    deferReset = false
+                    requestAnimationFrame(() => setTimeout(reset))
+                } else {
+                    reset()
+                }
+            }
         )
+    }
+
+    /**
+     * The moved frame becomes the focused (yellow) one and stays in view – on the drop, undo and redo alike.
+     * Only for the grid: the ribbon keeps showing the frame being presented.
+     * @param {JQuery} $frame
+     * @returns {?JQuery}
+     */
+    #focusMoved($frame) {
+        return this.playback.hud.grid_visible ? $frame : null
+    }
+
+    /**
+     * Relocate a whole <section> (with everything inside it) as one undoable. The single primitive behind
+     * every section move – arrows, indent/outdent and drag&drop – so they all place it identically.
+     * @param {JQuery} $section
+     * @param {JQuery} $ref Reference element: a sibling-to-be (before/after) or the new parent (into).
+     * @param {"before"|"after"|"into"} where "into" appends as the last child of `$ref`.
+     * @returns {boolean} False (nothing changed) when the move is impossible or would change nothing.
+     */
+    moveSectionTo($section, $ref, where) {
+        const pl = this.playback
+        if (!$section.is("section") || !$ref.length || $ref.is($section) || $.contains($section[0], $ref[0])) {
+            return false // onto itself / into its own subtree
+        }
+        const $prev = $section.prev(), $parent = $section.parent()
+        const undo = () => $prev.length ? $section.insertAfter($prev) : $section.prependTo($parent)
+        const redo = () => where === "into" ? $section.appendTo($ref) : $ref[where]($section)
+        if (where !== "into" && ($ref.parent()[0] === $parent[0]) &&
+            ((where === "before" && $section.next().is($ref)) || (where === "after" && $section.prev().is($ref)))) {
+            return false // already right there
+        }
+        pl.changes.undoable(`Move section ${this.getSectionName($section)}`, redo, undo, () => {
+            pl.resetAndGo()
+            pl.hud.grid?.afterSectionMove($section)
+        })
+        return true
+    }
+
+    /**
+     * Exactly one step among the siblings: past the neighbouring <section> as a whole (its subsections
+     * included), staying inside the same parent. Loose frames between sections are not counted as steps.
+     * Never wraps and never leaves or enters a section – the first/last section of a parent simply cannot
+     * go further (use `outdentSection` / `indentSection` to change the nesting level).
+     * @param {JQuery} $section
+     * @param {-1|1} dir -1 up (earlier), 1 down (later)
+     * @returns {boolean} Whether it moved.
+     */
+    moveSectionStep($section, dir) {
+        const $neighbour = dir < 0 ? $section.prevAll("section").first() : $section.nextAll("section").first()
+        const moved = $neighbour.length && this.moveSectionTo($section, $neighbour, dir < 0 ? "before" : "after")
+        if (!moved) {
+            const parent = $section.parent("section").length ? "its parent section" : "the presentation"
+            this.playback.hud.info(`This is already the ${dir < 0 ? "first" : "last"} section in ${parent}`
+                + ($section.parent("section").length ? " – move ▾ outdent takes it out" : ""))
+        }
+        return !!moved
+    }
+
+    /** Nest `$section` as the last subsection of the section right before it. @returns {boolean} Whether it moved. */
+    indentSection($section) {
+        const $prev = $section.prevAll("section").first()
+        const moved = $prev.length && this.moveSectionTo($section, $prev, "into")
+        if (!moved) {
+            this.playback.hud.info("No section above to nest into")
+        }
+        return !!moved
+    }
+
+    /** Lift `$section` out of its parent section, to the spot right after it. @returns {boolean} Whether it moved. */
+    outdentSection($section) {
+        const $parent = $section.parent("section")
+        const moved = $parent.length && this.moveSectionTo($section, $parent, "after")
+        if (!moved) {
+            this.playback.hud.info("Already a top-level section")
+        }
+        return !!moved
     }
 
     putFrameIntoSection(frameIndex, section) {
@@ -201,7 +289,7 @@ class SectionController {
         pl.changes.undoable(`Prepend to section ${this.getSectionName($(section))}`,
             () => $frame.prependTo(section),
             this.redoForMoving($frame),
-            () => pl.resetAndGo())
+            () => pl.resetAndGo(this.#focusMoved($frame)))
     }
 
     /**

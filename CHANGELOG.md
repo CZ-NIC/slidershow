@@ -9,6 +9,13 @@
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
+### Grid
+* enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
+* fix: dragging over a section header no longer makes the grid below it jump
+* enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
+* enh: a dropped thumbnail lands at once instead of after a freeze; scrolling the grid (and dragging in it) no longer stutters while thumbnails load
+* fix: the "Import here" label no longer stays stuck on a photo after a cancelled file drag
+
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`wide` by default, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans
@@ -21,6 +28,11 @@
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
 * enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
+
+### Grid
+* enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen
+* enh: the menus shown when hovering a section header sit on the header's own line, right of its name (a narrow window wraps the rest just below), so they no longer push the photos down and every item is reachable with the mouse
+* fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon drops it as a sibling right above the section it is released on ("Move before …"), and nests it only when held still over that section for a moment ("Move into …")
 
 ### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time

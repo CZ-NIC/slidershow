@@ -489,7 +489,15 @@ class Hud {
         return this.$hud_thumbnails.is(":visible")
     }
     get grid_visible() {
-        return this.$hud_grid.is(":visible")
+        // jQuery's :visible measures layout, so every call right after a DOM change (a tile added, a
+        // thumbnail settled) forced a full relayout of the grid – hundreds of them per scroll page. The grid
+        // and its ancestors are only ever hidden through inline display (jQuery show/hide/toggle).
+        for (let el = this.$hud_grid[0]; el; el = el.parentElement) {
+            if (el.style.display === "none") {
+                return false
+            }
+        }
+        return true
     }
     /** @type {number} Thumbnail fetches queued for the grid that have not settled yet – the grid's paging
      * gate (GridController._pageOnScroll) holds further batches back while this runs high. */
@@ -522,27 +530,53 @@ class Hud {
             // Position a ribbon's hover dropdown (add/sort/order/regroup/…), measured on mouseenter rather
             // than in CSS alone since the browser has already applied :hover (and thus .dropdown's
             // display:flex) by the time this handler runs, so rects reflect the real, about-to-show size.
+            // The floating menus must leave the ribbon's name and counts readable and clickable – what does
+            // not fit beside them wraps onto lines below (see .section-menus in style.css).
+            .on("mouseenter", "section-controller", e => {
+                const ribbon = e.currentTarget
+                const counts = ribbon.querySelector(".section-title-counts")
+                if (counts) {
+                    const free = ribbon.getBoundingClientRect().right - counts.getBoundingClientRect().right - 24
+                    ribbon.style.setProperty("--menus-max-width", `${Math.max(free, ribbon.clientWidth * .5)}px`)
+                }
+            })
             .on("mouseenter", "section-controller .section-menu", e => {
                 const $menu = $(e.currentTarget)
                 const $dropdown = $menu.children(".dropdown")
                 if (!$dropdown.length) return
-                // A row-1 (subsection ops) dropdown would otherwise open right on top of row 2 (frame ops)
-                // sitting just below it, covering its buttons – push it down far enough to clear that row
-                // instead. Measured directly (row 2's bottom minus row 1's own) rather than assumed from a
-                // fixed line-height, so it stays correct regardless of font size/zoom.
-                const $ownRow = $menu.closest(".section-menu-row")
-                const nextRowBottom = $ownRow.next(".section-menu-row")[0]?.getBoundingClientRect().bottom
-                const push = nextRowBottom ? Math.max(0, nextRowBottom - $ownRow[0].getBoundingClientRect().bottom) : 0
-                // Both set on the menu, not the dropdown: the CSS hover bridge (.section-menu::after) spans
-                // the gap and has to be as wide as the dropdown it leads to (which is right-aligned and
-                // usually wider than its own label, so a bridge the label's width is easy to slip out of).
-                $menu.css({
-                    "--push-below": push ? `${push}px` : null,
-                    "--dropdown-width": push ? `${$dropdown[0].getBoundingClientRect().width}px` : null
-                })
-                // Flip upward when there's no room below – #hud-grid's own overflow:auto would otherwise
-                // clip the dropdown near the bottom of the viewport.
-                $dropdown.toggleClass("open-up", $dropdown[0].getBoundingClientRect().bottom > window.innerHeight)
+                // A dropdown on a wrapped menu line would otherwise open right on top of the line below it,
+                // covering its buttons – push it down far enough to clear that line instead. Measured
+                // directly (the menus' bottom minus this line's own) rather than assumed from a fixed
+                // line-height, so it stays correct regardless of font size/zoom. 0 when nothing is below.
+                const ownBottom = $menu[0].getBoundingClientRect().bottom
+                const push = Math.max(0, $menu.closest(".section-menus")[0].getBoundingClientRect().bottom - ownBottom - 6)
+                const open = () => {
+                    $menu.addClass("open")
+                    // Both set on the menu, not the dropdown: the CSS hover bridge (.section-menu::after) spans
+                    // the gap and has to be as wide as the dropdown it leads to (which is right-aligned and
+                    // usually wider than its own label, so a bridge the label's width is easy to slip out of).
+                    $menu.css({
+                        "--push-below": push ? `${push}px` : null,
+                        "--dropdown-width": push ? `${$dropdown[0].getBoundingClientRect().width}px` : null
+                    })
+                    // Flip upward when there's no room below – #hud-grid's own overflow:auto would otherwise
+                    // clip the dropdown near the bottom of the viewport.
+                    $dropdown.toggleClass("open-up", $dropdown[0].getBoundingClientRect().bottom > window.innerHeight)
+                }
+                // With a line below, open only once the pointer rests here: crossing this label on the way down
+                // must not throw the dropdown (and its hover bridge) over the very item the pointer is heading to.
+                $menu.toggleClass("delayed", push > 0)
+                clearTimeout($menu.data("open-timer"))
+                if (push) {
+                    $menu.css({ "--push-below": null, "--dropdown-width": null })
+                    $menu.data("open-timer", setTimeout(open, 200))
+                } else {
+                    open()
+                }
+            })
+            .on("mouseleave", "section-controller .section-menu", e => {
+                clearTimeout($(e.currentTarget).data("open-timer"))
+                $(e.currentTarget).removeClass("open")
             })
             // clicking the ribbon itself (not its buttons) pins/unpins it as the Ctrl+V destination –
             // lets an empty section (with no frame of its own to anchor the cursor) receive a paste
@@ -651,11 +685,12 @@ class Hud {
      * Reposition grid
      * Grid is called every frame change. Reposition frames accordingly to the current ordering.
      * @param {boolean} scrollToCurrent
+     * @param {?{frameIndex: number}} anchor Scroll anchor to centre the freshly loaded window on (a rebuild).
      */
-    display_grid(scrollToCurrent = false) {
+    display_grid(scrollToCurrent = false, anchor = null) {
         if (!this.grid.isDisplayed) {
             this.$hud_grid.empty()
-            this.grid.load(scrollToCurrent)
+            this.grid.load(scrollToCurrent, anchor)
         } else {
             this.grid.focusFrame(scrollToCurrent)
         }
@@ -672,10 +707,14 @@ class Hud {
     assureThumbnail(frame, $container, prepend = false) {
         const pl = this.playback
         let $thumbnail = this.getThumbnail(frame, $container)
-        if (!$thumbnail.length) { // this thumbnail does not exist yet
+        const reused = !$thumbnail.length && this._adoptTile(frame)
+        if (reused) {
+            $thumbnail = reused
+        } else if (!$thumbnail.length) { // this thumbnail does not exist yet
             // go to frame
             $thumbnail = $("<frame-preview/>", { "data-ref": frame.index, class: "loading" })
                 .append($("<span/>", { class: "loading-percent" }))
+                .data("frame", frame) // lets reset_grid() re-adopt it for this very frame only
 
             const isGrid = $container.is(this.$hud_grid)
             if (isGrid) {
@@ -743,6 +782,7 @@ class Hud {
                     }
 
                     $thumbnail.removeClass("loading fetching").html(html)
+                    $thumbnail.data("sig", this._tileSignature(frame))
                     if (!$thumbnail.text().trim()) {
                         // Strange bug. When having just a full-stretched image in the frame, vertical scrollbar appeared unless font-size or line-height were zero.
                         // When I copied full HTML, no scrollbar was visible, albeit I found no single difference in the DevTools.
@@ -816,6 +856,46 @@ class Hud {
         }
         this.indexThumbnail($thumbnail[0])
         return $thumbnail
+    }
+
+    /** Attributes the app itself writes while loading/showing a frame – none of them is an edit. */
+    static RUNTIME_ATTRS = ["src", "poster", "style", "autoplay", "preload", "controls", "sli-preloaded", "sli-thumb-shown",
+        "sli-data-saved", "sli-load-full", "sli-backdrop-shown", "sli-autoplay-prevented", "sli-wzoom"]
+
+    /**
+     * What a grid tile's picture depends on – a kept tile is only re-adopted while this is unchanged.
+     * Load state is not part of it: moving to a frame preloads it (and unloads others), which sets/removes
+     * `sli-preloaded`, `src` (a blob URL), the backdrop and friends – counting those made every frame near
+     * the focus look "changed" and respin its tile after each rename/drag/undo.
+     */
+    _tileSignature(frame) {
+        const clone = /** @type {HTMLElement} */ (frame.$frame[0].cloneNode(true))
+        for (const el of [clone, ...clone.querySelectorAll("*")]) {
+            for (const name of Hud.RUNTIME_ATTRS) {
+                el.removeAttribute(name)
+            }
+        }
+        return clone.outerHTML
+    }
+
+    /**
+     * Re-adopt a tile kept by reset_grid() for `frame` (same index, same content) – `.loaded` look, no spinner.
+     * @param {Frame} frame
+     * @returns {?JQuery}
+     */
+    _adoptTile(frame) {
+        const el = this._reusableTiles?.get(frame.index)
+        if (!el) return null
+        this._reusableTiles.delete(frame.index)
+        const $tile = $(el)
+        if ($tile.data("frame") !== frame) return null // the tile belongs to another (ex. deleted) frame
+        const sig = $tile.data("sig") // unset while the tile is still loading – nothing to compare yet
+        if (sig !== undefined && sig !== this._tileSignature(frame)) return null
+        $tile.removeClass("selected cut copied dragging grid-collapsed grid-tag-hidden grid-tag-dimmed")
+        // The caption falls back to "#<number>" for a frame with neither file name nor heading.
+        const $name = $tile.find(".tile-label b")
+        if (/^#\d+$/.test($name.text())) $name.text(`#${frame.index + 1}`)
+        return $tile
     }
 
     /**
@@ -1017,6 +1097,27 @@ class Hud {
             return
         }
 
+        /** @type {?HTMLElement} The <section> whose ribbon is being dragged (null for a frame tile). */
+        let draggedSection = null
+        /** The ribbon a dragged section hovers over, since when, and the timer that turns "before" into "into". */
+        let dwellRibbon = null, dwellTimer = 0, dwellInto = false
+        const DWELL_INTO_MS = 800
+        /** @type {?HTMLElement} The thumbnail currently highlighted as the drop point (and which side of it). */
+        let lastTarget = null, lastBefore = null
+        let autoscrollRaf = 0, pointerX = 0, pointerY = 0, lastHitTest = 0
+        /** Scroll the container while the dragged thumbnail is held near its top/bottom edge – smoothly, once
+         * per frame, however still the mouse is. The synthetic mousemove makes jQuery UI re-place the helper
+         * and refresh the drop-point highlight against the new scroll position. */
+        const autoscroll = () => {
+            autoscrollRaf = requestAnimationFrame(autoscroll)
+            const el = $container[0], rect = el.getBoundingClientRect(), zone = 90
+            const depth = pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > rect.bottom - zone ? pointerY - (rect.bottom - zone) : 0
+            const before = el.scrollTop
+            el.scrollTop += Math.max(-30, Math.min(30, depth / 3))
+            if (el.scrollTop !== before) {
+                document.dispatchEvent(new MouseEvent("mousemove", { clientX: pointerX, clientY: pointerY, buttons: 1, bubbles: true }))
+            }
+        }
         pl.menu.importable($new, (frames, target, before) => {
             if (target.tagName === "SECTION-CONTROLLER") {
                 pl.section_controller.importFrames(frames, $($(target).data("section")), before ? "prepend" : before)
@@ -1037,13 +1138,54 @@ class Hud {
                     return $clone
                 },
                 snapTolerance: 30,
-                scroll: scroll,
-                drag: (_, ui) => {
-                    clean()
-                    const [target, before] = underlyingEl(ui)
-                    $(target).addClass(`dragging-target dragging-${before ? "before" : "after"}`)
+                scroll: false, // jQuery UI scrolls only while the mouse moves, in 20px jolts – see autoscroll()
+                start: (event, ui) => {
+                    if (scroll) {
+                        autoscrollRaf = requestAnimationFrame(autoscroll)
+                    }
+                    const $el = $(event.target).closest("section-controller")
+                    // the Presentation (<main>) ribbon is the root – it cannot be dragged anywhere
+                    if ($el.attr("data-role") === "main") {
+                        return false
+                    }
+                    draggedSection = $el.data("section") ?? null // the helper is a clone, without jQuery data
                 },
-                stop: (_, ui) => {
+                drag: (event, ui) => {
+                    pointerX = event.clientX
+                    pointerY = event.clientY
+                    if (isSectionDrag(ui)) {
+                        showSectionDrop(event)
+                        return
+                    }
+                    // hit-testing forces a layout (a scroll page just added tiles…), so it runs at most every 50 ms
+                    const now = performance.now()
+                    if (now - lastHitTest < 50) {
+                        return
+                    }
+                    lastHitTest = now
+                    const [target, before] = underlyingEl(ui)
+                    if (target === lastTarget && before === lastBefore) {
+                        return // touching the DOM on every mouse move made the drag stutter
+                    }
+                    clean()
+                    lastTarget = target
+                    lastBefore = before
+                    // "importable-target" = the same look as when files are dropped in from outside
+                    $(target).addClass(`importable-target dragging-target dragging-${before ? "before" : "after"}`)
+                },
+                stop: (event, ui) => {
+                    cancelAnimationFrame(autoscrollRaf)
+                    if (isSectionDrag(ui)) {
+                        const [$ribbon, where] = sectionDropTarget(event)
+                        const dragged = draggedSection
+                        clean()
+                        clearTimeout(dwellTimer)
+                        dwellRibbon = draggedSection = null
+                        if ($ribbon) {
+                            pl.section_controller.moveSectionTo($(dragged), $($ribbon.data("section")), where)
+                        }
+                        return
+                    }
                     clean()
                     const [target, before] = underlyingEl(ui)
                     if (!target) {
@@ -1057,7 +1199,13 @@ class Hud {
                         multi ? this.grid.putSelectionIntoSection(section) : pl.section_controller.putFrameIntoSection(index, section)
                     } else {
                         const ref = target.dataset.ref
-                        multi ? this.grid.moveSelectionBeside(ref, before) : pl.section_controller.moveFrame(index, Number(ref), before)
+                        if (multi) {
+                            this.grid.moveSelectionBeside(ref, before)
+                        } else {
+                            // show the result at once; the full reset behind it follows after the paint
+                            $(`frame-preview[data-ref="${index}"]`, $container).not(target).not(".ui-draggable-dragging")[before ? "insertBefore" : "insertAfter"](target)
+                            pl.section_controller.moveFrame(index, Number(ref), before, true)
+                        }
                     }
                 }
             })
@@ -1074,7 +1222,63 @@ class Hud {
         }
 
         function clean() {
-            $(".dragging-target").removeClass("dragging-target dragging-before dragging-after")
+            lastTarget = lastBefore = null
+            $(".dragging-target").removeClass("importable-target dragging-target dragging-before dragging-after")
+            $(".section-drop").removeClass("section-drop section-drop-before section-drop-into").removeAttr("data-drop-label")
+        }
+
+        /** Highlight where the dragged section would land; re-run by the dwell timer with the mouse at rest. */
+        function showSectionDrop(event) {
+            const [$ribbon, where] = sectionDropTarget(event)
+            $(".section-drop").not($ribbon ?? []).removeClass("section-drop section-drop-before section-drop-into").removeAttr("data-drop-label")
+            if (!$ribbon) {
+                return
+            }
+            const name = $ribbon.find(".section-title-name").first().text().trim()
+            $ribbon.removeClass("section-drop-before section-drop-into").addClass(`section-drop section-drop-${where}`)
+                .attr("data-drop-label", $ribbon.attr("data-role") === "main" ? "⤓ Move to the end"
+                    : where === "into" ? `⤓ Move into ${name}` : `⤒ Move before ${name}`)
+        }
+
+        /** Whether the dragged thing is a (non-root) section ribbon rather than a frame tile. */
+        function isSectionDrag(ui) {
+            return !!draggedSection && $(ui.helper).is("section-controller")
+        }
+
+        /**
+         * Where a dragged section would land: anywhere on another section's ribbon is the gap right above that
+         * section, as its sibling – the plain "move it up/down to here". Held still over the ribbon for a
+         * moment (DWELL_INTO_MS), it nests INTO that section instead, as its last subsection (like a
+         * spring-loaded folder). The Presentation ribbon always means "into <main>", i.e. the very end.
+         * Nothing for the section's own ribbon or any ribbon inside it.
+         * @returns {[?JQuery, ?("before"|"into")]}
+         */
+        function sectionDropTarget(event) {
+            const dragged = draggedSection
+            const el = /** @type {?HTMLElement} */ (document.elementsFromPoint(event.clientX, event.clientY)
+                .find(e => e.tagName === "SECTION-CONTROLLER" && !e.classList.contains("ui-draggable-dragging")))
+            const target = el && $(el).data("section")
+            if (el !== dwellRibbon) {
+                clearTimeout(dwellTimer)
+                dwellRibbon = el
+                dwellInto = false
+                if (el) {
+                    const { clientX, clientY } = event
+                    dwellTimer = setTimeout(() => {
+                        dwellInto = true
+                        if (draggedSection) {
+                            showSectionDrop({ clientX, clientY })
+                        }
+                    }, DWELL_INTO_MS)
+                }
+            }
+            if (!target || target === dragged || $.contains(dragged, target)) {
+                return [null, null]
+            }
+            if (target.tagName === "MAIN") {
+                return [$(el), "into"]
+            }
+            return [$(el), dwellInto ? "into" : "before"]
         }
     }
 
@@ -1345,16 +1549,36 @@ class Hud {
     }
 
     reset_grid() {
-        const pos = this.grid.isDisplayed ? this.grid.getScrollAnchor() : null
+        const anchor = this.grid.isDisplayed ? this.grid.getScrollAnchor() : null
+        // Rebuild the very window that was loaded (not a fresh one around the anchor): the extra tiles at its
+        // edges would have nothing to re-adopt and would spin.
+        const loaded = this.$hud_grid.children("frame-preview")
+        const pos = anchor && loaded.length && {
+            ...anchor, range: [loaded.first().data("fsIndex"), loaded.last().data("fsIndex") + 1, this.grid.$framesSections.length]
+        }
+
+        // Keep the already-rendered tiles (frame indices were renumbered in place by positionFrames) so the
+        // rebuild below re-adopts them instead of reloading every thumbnail: no spinner flash, no relayout.
+        // A still-loading tile is kept as well: it is detached only for a moment, so its fetch carries on and
+        // fills the very same element (dropping it would restart the spinner of every tile in flight).
+        this._reusableTiles = null
+        if (pos && this.grid_visible) {
+            this._reusableTiles = new Map()
+            this.$hud_grid.children("frame-preview").each((_, el) => {
+                this._reusableTiles.set(Number(el.dataset.ref), el)
+            })
+            $([...this._reusableTiles.values()]).detach() // detach keeps the jQuery data/handlers, html("") would not
+        }
 
         this.grid.isDisplayed = false
         this.$hud_grid.html("")
         if (this.grid_visible) {
-            this.display_grid()
+            this.display_grid(false, pos)
             if (pos) {
                 this.grid.scrollToAnchor(pos)
             }
         }
+        this._reusableTiles = null
     }
 
     /**

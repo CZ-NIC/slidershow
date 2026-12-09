@@ -407,8 +407,10 @@ class GridController {
     /**
      * Initial load around current frame, bind scroll handler
      * @param {boolean} scrollToCurrent
+     * @param {?{frameIndex: number, range?: number[]}} anchor Centre the loaded window on this tile instead of the
+     *  current frame; `range` is the [from, to) window to rebuild as it was (plus the item count it was taken from), when the anchor lies within it.
     */
-    load(scrollToCurrent = false) {
+    load(scrollToCurrent = false, anchor = null) {
         this.$framesSections = $(FRAME_SECTION_SELECTOR).filter((_, el) => this._matchesFilter(el))
         this.columns = GRID_COLUMNS
         this.$container.css("--columns", GRID_COLUMNS) // keep the CSS var in sync (esp. on the very first load)
@@ -432,9 +434,20 @@ class GridController {
             }
         })
 
-        const currentPos = this._currentPos()
-        const startFrom = this._snapToRowStart(Math.max(0, currentPos - this.preload_radius))
-        const startTo = Math.min(this.$framesSections.length, currentPos + this.preload_radius)
+        let currentPos = this._currentPos()
+        if (anchor) {
+            const anchorEl = this.pl.$articles[anchor.frameIndex]
+            const anchorPos = anchorEl ? this.$framesSections.index(anchorEl) : -1
+            if (anchorPos >= 0) currentPos = anchorPos
+        }
+        let startFrom = this._snapToRowStart(Math.max(0, currentPos - this.preload_radius))
+        let startTo = Math.min(this.$framesSections.length, currentPos + this.preload_radius)
+        if (anchor?.range && currentPos >= anchor.range[0] && currentPos < anchor.range[1]) {
+            startFrom = this._snapToRowStart(Math.min(anchor.range[0], currentPos))
+            // a window that reached the end of the list also covers whatever got appended to it since
+            const reachedEnd = anchor.range[1] >= anchor.range[2]
+            startTo = reachedEnd ? this.$framesSections.length : Math.min(this.$framesSections.length, Math.max(anchor.range[1], startFrom))
+        }
 
         this._loadBatch(startFrom, startTo - startFrom, false)
         this.viewportIndex = this.pl.index // until the first scroll, the frame we opened on is the centre
@@ -485,6 +498,15 @@ class GridController {
         }
     }
 
+    /** Called once a section move (or its undo/redo) has been applied and the grid rebuilt: a pinned
+     * ribbon stays pinned to the section that moved, scrolled back into view. */
+    afterSectionMove($section) {
+        if (this.pasteTarget?.is($section)) {
+            this._syncSelectionClass()
+            this._scrollToSection($section)
+        }
+    }
+
     sectionMenuAction($section, role, param) {
         const pl = this.pl
         /** @type {JQuery} Frames at this section's own level – seeing through <div> wrappers, but not into
@@ -517,6 +539,18 @@ class GridController {
             }
             case "delete":
                 pl.section_controller.deleteSection($section)
+                break
+            case "move-up":
+                pl.section_controller.moveSectionStep($section, -1)
+                break
+            case "move-down":
+                pl.section_controller.moveSectionStep($section, 1)
+                break
+            case "indent":
+                pl.section_controller.indentSection($section)
+                break
+            case "outdent":
+                pl.section_controller.outdentSection($section)
                 break
             case "untag-all":
                 pl.section_controller.untagAll($section)
@@ -644,9 +678,8 @@ class GridController {
     }
 
 
-    // Row 1 (subsection ops + container-level misc) sits level with the title – it's the first line of
-    // .section-menus, which is a flex sibling of .section-title. Row 2 (own-frame ops) is a second line
-    // below it. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
+    // Row 1 (subsection ops + container-level misc) and row 2 (own-frame ops) float side by side on the
+    // title line (.section-menus, see style.css); only a narrow window wraps row 2 below. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
     // Only the row-1 tail differs: a section can be deleted, the presentation can't; only the presentation
     // shows the tag-filter.
     _subsectionMenuRow = `<span class="section-menu-row-label">subsection</span>
@@ -730,6 +763,15 @@ class GridController {
                         <div class="section-menu-row">
                             ${this._subsectionMenuRow}
                             <button data-role='untag-all' title="Clear every tag from all frames inside, recursively">untag all</button>
+                            <div class="section-menu">
+                                <span title="Move this whole section among its siblings, or change its nesting">move ▾</span>
+                                <div class="dropdown">
+                                    <button data-role='move-up' title="Move one section up, past the previous sibling section as a whole (Ctrl+Up on the pinned ribbon)">up</button>
+                                    <button data-role='move-down' title="Move one section down, past the next sibling section as a whole (Ctrl+Down on the pinned ribbon)">down</button>
+                                    <button data-role='indent' title="Nest it as the last subsection of the section above">indent</button>
+                                    <button data-role='outdent' title="Lift it out of its parent section, right after it">outdent</button>
+                                </div>
+                            </div>
                             <button data-role='delete' title="Delete this section AND everything inside it – all its frames and subsections">delete</button>
                         </div>
                         ${this._frameMenuRow}
@@ -1674,7 +1716,9 @@ class GridController {
             return $prev.length ? () => $f.insertAfter($prev) : () => $f.prependTo($parent)
         })
         pl.changes.undoable(label, doFn, () => restores.forEach(r => r()), () => {
-            pl.resetAndGo()
+            // the cursor frame if it travelled, else the first moved one, is kept in view
+            const focus = reselectFrames.find(f => f === pl.frame) ?? reselectFrames[0]
+            pl.resetAndGo(this.isDisplayed ? focus?.$frame : null)
             this.selection = new Set(reselectFrames.map(f => f.index))
             this.anchor = null
             if (this.isDisplayed) {
@@ -1692,6 +1736,11 @@ class GridController {
      */
     moveSelection(dir) {
         const pl = this.pl
+        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+            // cursor pinned on a section ribbon: Ctrl+Arrow moves that whole section one sibling step
+            pl.section_controller.moveSectionStep(this.pasteTarget, dir === "up" || dir === "left" ? -1 : 1)
+            return
+        }
         const indices = (this.hasSelection() ? [...this.selection] : [pl.index]).sort((a, b) => a - b)
         const forward = dir === "down" || dir === "right"
         const step = (dir === "up" || dir === "down") ? this.columns : 1
