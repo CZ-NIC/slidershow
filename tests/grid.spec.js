@@ -127,7 +127,8 @@ test("\"show whole frames\" stops cropping and re-centres the crop bias", async 
     await page.locator("#hud-grid frame-preview").first().waitFor()
 
     const fit = () => page.evaluate(() => {
-        const cs = getComputedStyle(document.querySelector("#hud-grid frame-preview img"))
+        // a photo's tile is an <img>, or the canvas with its downscaled copy (TileScaler) – styled alike
+        const cs = getComputedStyle(document.querySelector("#hud-grid frame-preview :is(img, canvas.sli-tile-scaled)"))
         return { objectFit: cs.objectFit, objectPosition: cs.objectPosition }
     })
     // cropped by default, and biased upward because a phone photo's subject sits above the middle

@@ -112,6 +112,15 @@ var THUMB_CONCURRENCY = 8
     the presenter, carrying them far past the section they were looking at. */
 var GRID_PAGE_AHEAD_BACKLOG = THUMB_CONCURRENCY * 2
 
+/** Grid tiles of photos without a `sli-thumb` show a downscaled copy of the loaded original instead of the
+    original itself, which made every repaint of a big photo grid slow (see tile_scaler.js). */
+var TILE_SCALE = true
+/** Memory the downscaled grid tiles may hold at most (bytes) – the least recently used go first. */
+var TILE_SCALE_CACHE_BYTES = 128 * 1024 * 1024
+/** How long (ms) after a key press the tile downscaling waits – it blocks the main thread for a moment, and
+    the presenter browsing the grid by arrow keys presses one every few hundred milliseconds. */
+var TILE_SCALE_KEY_PAUSE = 600
+
 /** Max concurrent EXIF header reads. Importing a whole folder would otherwise fire thousands of
     FileReaders at once, each holding an EXIF_HEADER_BYTES buffer. */
 var EXIF_CONCURRENCY = 8

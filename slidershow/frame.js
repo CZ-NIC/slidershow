@@ -616,6 +616,8 @@ class Frame {
      * @returns {Promise}
      */
     static async _load_media($el, el, frame = null) {
+        // Taken before the first await – an unload_media() during the READ_SRC read must count as well.
+        const gen = Number($el.data("load-gen") || 0)
         const src = (await $el.data(READ_SRC)?.(true)) || $el.attr("sli-src")
         if (!src) { // no place to set the src from
             return null
@@ -627,10 +629,31 @@ class Frame {
         // behind, or the data saver switched on) while it is still in flight. Every assignment below is
         // gated on this token, bumped by unload_media(), so a late arrival cannot paint itself over
         // whatever the element holds by then.
-        const gen = Number($el.data("load-gen") || 0)
         const stale = () => Number($el.data("load-gen") || 0) !== gen
-        // The current frame (distance 0) loads immediately; everything else queues on the given limiter.
-        const gate = sem => (sem && distance() > 0 ? sem.acquire(distance) : Promise.resolve(() => { }))
+        // The current frame (distance 0) loads immediately; everything else queues on the given limiter,
+        // ranked around wherever the presenter is looking (the grid's scroll position while it is open).
+        // A request that went stale while queued is served first – it gives its slot straight back below,
+        // so a grid scrolled far away does not keep downloading tiles nobody will see.
+        const rank = () => stale() ? -Infinity
+            : playback && frame ? Math.abs(frame.index - playback.loading_center_index) : 0
+        const gate = async sem => {
+            const release = sem && distance() > 0 ? await sem.acquire(rank) : () => { }
+            if (stale()) {
+                release()
+                return null
+            }
+            // The slot is ours: tell whoever times the download (the grid's stuck-tile check) that it
+            // starts only now, not when it was queued.
+            $el.data("load-started", true).trigger("mediaslot.slidershow")
+            return release
+        }
+        /** Wait for the element's own load/error – or for unload_media() dropping its `src` meanwhile,
+         * which aborts the request without firing either (the limiter slot would be held forever). */
+        const element_settled = (/** @type {string} */ loaded_event) => new Promise(r => {
+            el["on" + loaded_event] = () => r(true)
+            el.onerror = () => r(false)
+            $el.data("load-wait-cancel", () => r(false))
+        })
 
         const isImg = el.tagName === "IMG"
         const thumb = !$el.attr("src") && Frame.get_thumb_src($el)
@@ -660,6 +683,9 @@ class Frame {
 
             const thumb_task = (async () => {
                 const release = await gate(playback?.thumb_loader)
+                if (!release) {
+                    return
+                }
                 try {
                     if (await Frame.probe_image(thumb) && !full_shown && !stale()) {
                         $el.attr("src", thumb).attr("sli-thumb-shown", 1)
@@ -671,6 +697,9 @@ class Frame {
 
             const full_task = (async () => {
                 const release = await gate(playback?.original_loader)
+                if (!release) {
+                    return
+                }
                 try {
                     let final_src
                     try {
@@ -697,7 +726,7 @@ class Frame {
                         $el.attr("src", final_src).removeAttr("sli-thumb-shown") // instant cache hit, no second request
                         // Wait for the visible element too – `loaded` must not resolve while it still displays the thumbnail
                         // (Chrome keeps el.complete false for a moment even on a cache hit, which made Frame.exif bail out).
-                        await new Promise(r => { el.onload = r; el.onerror = r })
+                        await element_settled("load")
                     } else if (distance() === 0) { // the thumbnail (if any) stays visible; only warn for the frame actually being viewed
                         playback?.hud?.info(`Unsupported or unreadable file: ${src}`)
                     }
@@ -712,6 +741,9 @@ class Frame {
 
         if (thumb) { // VIDEO: <video poster> is swapped out by the browser itself once the real frame is ready.
             gate(playback?.thumb_loader).then(async release => {
+                if (!release) {
+                    return
+                }
                 if (await Frame.probe_image(thumb)) {
                     $el.attr("poster", thumb)
                 }
@@ -721,16 +753,11 @@ class Frame {
 
         // Full file (a video, or an image without a thumbnail template), throttled by the stricter limiter.
         const release = await gate(playback?.original_loader)
+        if (!release) {
+            return
+        }
         try {
-            const await_load = () => new Promise(r => {
-                if (isImg) {
-                    el.onload = () => r(true)
-                    el.onerror = () => r(false)
-                } else {
-                    el.onloadeddata = () => r(true)
-                    el.onerror = () => r(false)
-                }
-            })
+            const await_load = () => element_settled(isImg ? "load" : "loadeddata")
 
             let loaded = false
             if (isImg) { // try a progress-tracked fetch first, so the HUD spinner can show a percentage
@@ -757,6 +784,9 @@ class Frame {
                 }
                 el.src = src
                 loaded = await await_load()
+            }
+            if (stale()) { // unloaded meanwhile – neither a success nor a failure
+                return
             }
             if (!loaded) { // browser could not load/decode the file – try sli-fallback candidates in order
                 for (const fallback of Frame.get_fallback_src($el)) {
@@ -968,6 +998,11 @@ class Frame {
         // Invalidate any _load_media() still running for this element – an abort only stops our own
         // fetch, not a probe/decode already past it (see `stale()` there).
         $el.data("load-gen", Number($el.data("load-gen") || 0) + 1)
+        // Dropping `src` below aborts a plain <img src>/<video src> load without any load/error event –
+        // release the _load_media() waiting for one (and its limiter slot) right away.
+        const cancel_wait = $el.data("load-wait-cancel")
+        $el.removeData("load-wait-cancel load-started")
+        cancel_wait?.()
         // Whenever there is a place to re-read the medium from later (sli-src, or an in-memory
         // READ_SRC reader for drag&dropped files), `src` is just derived, cached state – drop it so
         // it isn't held in memory (and, for a path-referenced medium, doesn't leak into the export).
@@ -1670,9 +1705,11 @@ class Frame {
      * @param {boolean} suppress_step_animation
      * @param {boolean} keep_step_state Keep the frame's *current* step state instead of flattening it
      *  (every step shown). Used by PdfExport, where one page is one step.
+     * @param {{forTile?: boolean}} options `forTile`: the preview is a grid tile – a lone photo is replaced by
+     *  an empty placeholder <canvas> the grid then draws a small copy into (see TileScaler), when it can.
      * @returns {string} HTML
      */
-    get_preview(suppress_step_animation = true, keep_step_state = false) {
+    get_preview(suppress_step_animation = true, keep_step_state = false, { forTile = false } = {}) {
         const $clone = this.$frame.clone().removeAttr("style")
         // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
         // happens to have left it. The aux window's live frame (`suppress_step_animation` off) keeps the
@@ -1736,6 +1773,18 @@ class Frame {
         // When the video has not yet shown, the canvas stays blank with no exception thrown but as we cannot access the data,
         // we cannot find out. (And canvas cannot have a CSS pseudoclass.) The fragment is plain HTML instead: it travels to
         // the aux window as is and the browser seeks the clone there by itself.
+
+        if (forTile && this.playback.hud?.tileScaler.eligible(this)) {
+            const img = $clone.children("img")[0]
+            const canvas = document.createElement("canvas")
+            for (const { name, value } of img.attributes) { // keeps class and the inline style (ex: `rotate`)
+                if (!["src", "srcset", "sizes", "alt", "loading", "decoding", "sli-thumb-shown"].includes(name)) {
+                    canvas.setAttribute(name, value)
+                }
+            }
+            canvas.classList.add(TileScaler.CLASS)
+            img.replaceWith(canvas)
+        }
 
         // Remove sli-preloaded attribute for the case it is there
         return $clone.removeAttr("sli-preloaded").prop("outerHTML")

@@ -38,9 +38,11 @@ class Hud {
          * any, and the full-quality fallback) or whose fetch has been in flight suspiciously long (see
          * _checkStuckGridFrames). Offered a bulk retry via the "⚠ Retry N frames" badge. */
         this._grid_failed = new Set()
-        /** @type {Map<HTMLElement, {frame: Frame, since: number}>} One entry per in-flight grid thumbnail
+        /** @type {Map<HTMLElement, {frame: Frame, since: ?number}>} One entry per in-flight grid thumbnail
          * fetch, keyed by its <frame-preview> element (unique per attempt, so a retried fetch never
-         * collides with the stale entry of the hung attempt it replaced). Read by _checkStuckGridFrames(). */
+         * collides with the stale entry of the hung attempt it replaced). `since` is null while the fetch
+         * merely waits for a download slot – only 4 originals load at once, so most of a big grid's tiles
+         * spend far longer in that queue than downloading. Read by _checkStuckGridFrames(). */
         this._grid_pending_since = new Map()
         /** @type {?{frame: Frame, videos: HTMLVideoElement[]}} What _suspend_videos() paused when the
          * grid covered the presentation, waiting for _resume_videos() to put it back. */
@@ -86,6 +88,9 @@ class Hud {
          * Frame object so it survives reorder/regroup. Lets a grid scrolled back over already-seen frames
          * skip the clone + image-probe in assureThumbnail. Cleared on reset() (structural/media changes). */
         this.previewCache = new Map()
+        /** Small copies of photos without a `sli-thumb` for the grid tiles. Kept across reset() – each copy
+         * remembers which file it was made from. */
+        this.tileScaler = new TileScaler(this)
 
         /** @type {Map<number, Set<HTMLElement>>} O(1) lookup of the `<frame-preview>` elements by the
          * `frame.index` they refer to (their `data-ref`) – see getThumbnail(). The same index may hold
@@ -719,7 +724,15 @@ class Hud {
             const isGrid = $container.is(this.$hud_grid)
             if (isGrid) {
                 this._gridLoadingDelta(1)
-                this._grid_pending_since.set($thumbnail[0], { frame, since: Date.now() })
+                this._grid_pending_since.set($thumbnail[0], { frame, since: null })
+            }
+            // The fetch has actually got a download slot: start its "stuck" clock now (see
+            // _grid_pending_since) and switch the ring from the neutral "queued" color to "fetching".
+            const started = () => {
+                if (isGrid && this._grid_pending_since.has($thumbnail[0])) {
+                    this._grid_pending_since.set($thumbnail[0], { frame, since: Date.now() })
+                }
+                $thumbnail.addClass("fetching")
             }
 
             setTimeout(async () => {
@@ -735,22 +748,24 @@ class Hud {
                     let html = this.previewCache.get(frame)
                     if (html === undefined) {
                         const $percent = $thumbnail.find(".loading-percent")
-                        html = await frame.get_preview_thumb(
-                            percent => $percent.text(percent + "%"),
-                            // A big grid can queue far more tiles than THUMB_CONCURRENCY runs at once (see
-                            // get_preview_thumb's jsdoc) – restart this tile's "pending since" clock once it
-                            // actually gets a fetch slot, so _checkStuckGridFrames measures genuine in-flight
-                            // hangs instead of flagging tiles that were merely still waiting in the queue, and
-                            // switch the ring from the neutral "queued" color to the active "fetching" one.
-                            () => {
-                                if (isGrid) this._grid_pending_since.set($thumbnail[0], { frame, since: Date.now() })
-                                $thumbnail.addClass("fetching")
-                            }
-                        )
-                        if (html === null) {
+                        // A big grid can queue far more tiles than THUMB_CONCURRENCY runs at once (see
+                        // get_preview_thumb's jsdoc) – `started` runs once this one actually gets a slot.
+                        html = await frame.get_preview_thumb(percent => $percent.text(percent + "%"), started)
+                        if (html === null && isGrid && this.tileScaler.cached(frame) && this.tileScaler.eligible(frame)) {
+                            // A small copy made earlier is all the tile needs – no need to load the original again.
+                            html = frame.get_preview(true, false, { forTile: true })
+                        } else if (html === null) {
                             $percent.text("") // sli-thumb probe (if any) may have left a stale percent behind
-                            $thumbnail.addClass("fetching") // no per-slot start signal for the full-quality fallback; approximate as "started now"
+                            // The full-quality original queues for its own, much scarcer slot (ORIGINAL_CONCURRENCY):
+                            // Frame._load_media signals it with "mediaslot". A download already under way (the
+                            // frame was preloaded before the tile asked) has had its slot for a while.
+                            if (isGrid) this._grid_pending_since.set($thumbnail[0], { frame, since: null })
+                            $thumbnail.removeClass("fetching")
+                            frame.$actor.on("mediaslot.slidershow.gridtile", started)
                             frame.preload()
+                            if (frame.$actor.data("load-started")) {
+                                started()
+                            }
 
                             // Mirror Hud.loading()'s progress reporting (see there), but onto this tile's own
                             // ".loading-percent" span instead of the shared main-view one – ".gridtile" is an
@@ -767,10 +782,13 @@ class Hud {
                             $img?.on("loadprogress.slidershow.gridtile", (e, percent) => $percent.text(percent + "%"))
 
                             await frame.loaded
+                            frame.$actor.off("mediaslot.slidershow.gridtile")
                             $video?.off("progress.slidershow.gridtile")
                             $img?.off("loadprogress.slidershow.gridtile")
 
-                            html = frame.get_preview() // full preview, not cached (depends on live preload state)
+                            // full preview, not cached (depends on live preload state); a lone photo in the grid gets a
+                            // placeholder for its downscaled copy (TileScaler, filled in below)
+                            html = frame.get_preview(true, false, { forTile: isGrid })
                             if (isGrid && frame.load_failed) {
                                 this._grid_failed.add(frame)
                                 this._updateGridRetryBadge()
@@ -783,6 +801,12 @@ class Hud {
 
                     $thumbnail.removeClass("loading fetching").html(html)
                     $thumbnail.data("sig", this._tileSignature(frame))
+                    if (isGrid) {
+                        this.tileScaler.attach($thumbnail[0], frame)
+                    }
+                    if (isGrid && !frame.load_failed) {
+                        this._clearGridFailed(frame) // flagged as stuck earlier, but it got there in the end
+                    }
                     if (!$thumbnail.text().trim()) {
                         // Strange bug. When having just a full-stretched image in the frame, vertical scrollbar appeared unless font-size or line-height were zero.
                         // When I copied full HTML, no scrollbar was visible, albeit I found no single difference in the DevTools.
@@ -891,6 +915,7 @@ class Hud {
         const sig = $tile.data("sig") // unset while the tile is still loading – nothing to compare yet
         if (sig !== undefined && sig !== this._tileSignature(frame)) return null
         $tile.removeClass("selected cut copied dragging grid-collapsed grid-tag-hidden grid-tag-dimmed")
+        this.tileScaler.refresh(el) // the tile may have changed its size (ex: the column count)
         // The caption falls back to "#<number>" for a frame with neither file name nor heading.
         const $name = $tile.find(".tile-label b")
         if (/^#\d+$/.test($name.text())) $name.text(`#${frame.index + 1}`)
@@ -1000,12 +1025,47 @@ class Hud {
         const now = Date.now()
         let changed = false
         for (const { frame, since } of this._grid_pending_since.values()) {
-            if (now - since > GRID_STUCK_MS && !this._grid_failed.has(frame)) {
+            if (since !== null && now - since > GRID_STUCK_MS && !this._grid_failed.has(frame)) {
                 this._grid_failed.add(frame)
                 changed = true
             }
         }
         if (changed) {
+            this._updateGridRetryBadge()
+        }
+    }
+
+    /**
+     * Unload the full-size originals the grid tiles no longer need – a tile scrolled far away, or one that
+     * shows a downscaled copy by now (TileScaler). The grid tiles preload their frames themselves (unlike the
+     * cursor moving in the grid, which loads nothing), so without this every original that ever made it into
+     * a tile stayed in memory until the grid closed. Frames the playback itself keeps loaded around the
+     * current frame are left alone – closing the grid onto them must stay instant.
+     * @param {(Frame|undefined)[]} frames
+     */
+    releaseTileMedia(frames) {
+        const pl = this.playback
+        const [back, forward] = pl.preloadWindow()
+        for (const frame of frames) {
+            if (!frame || !pl.preloaded.has(frame) || frame === pl.frame) {
+                continue
+            }
+            const offset = frame.index - pl.index
+            if (offset >= -back && offset <= forward) {
+                continue
+            }
+            frame.unload()
+            this.tileScaler.counts.released++
+        }
+    }
+
+    /**
+     * Drop `frame` from the "⚠ Retry N frames" badge once it has loaded after all – a tile flagged as stuck
+     * that finished later, or a failed frame the presenter has meanwhile retried in the main view.
+     * @param {Frame} frame
+     */
+    _clearGridFailed(frame) {
+        if (this._grid_failed.delete(frame)) {
             this._updateGridRetryBadge()
         }
     }
@@ -1141,6 +1201,7 @@ class Hud {
                 helper: (event) => {
                     const $el = $(event.target).closest("frame-preview, section-controller")
                     const $clone = $el.clone()
+                    TileScaler.copyPixels($el[0], $clone[0]) // a cloned canvas is blank
                     const ref = Number($el.attr("data-ref"))
                     const multi = $el.is("frame-preview") && this.grid_visible && this.grid.selection.has(ref) && this.grid.selection.size > 1
                     if (multi) {
@@ -1438,6 +1499,9 @@ class Hud {
         frame.loaded.then(() => {
             $video?.off("progress.slidershow-load")
             $img?.off("loadprogress.slidershow")
+            if (!frame.load_failed) {
+                this._clearGridFailed(frame)
+            }
             if (this.playback.frame === frame) { // ignore if the user has navigated away meanwhile
                 clearTimeout(this._loading_timer)
                 this.$hud_loading.removeClass("active")

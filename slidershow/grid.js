@@ -948,13 +948,19 @@ class GridController {
         const newFrom = this._snapToRowStart(center - preload_limit)
         const newTo = center + preload_limit
 
+        /** @type {Frame[]} */
+        const dropped = []
         this.$container.children().each((_, el) => {
             if (el.tagName === "SECTION-CONTROLLER") return
             const pos = $(el).data("fsIndex")
             if (pos < newFrom || pos >= newTo) {
+                if (el.tagName === "FRAME-PREVIEW") {
+                    dropped.push($(el).data("frame")) // read before .remove() wipes the jQuery data
+                }
                 $(el).remove()
             }
         })
+        this.hud.releaseTileMedia(dropped)
 
         // loadedFrom/loadedUpTo bound the *frame* window specifically – a permanent, far-away ribbon must
         // not widen them back out, so they are read off the surviving non-ribbon children only.
@@ -1304,17 +1310,17 @@ class GridController {
      * Scroll to the thumbnail if not visible
      */
     _scrollToCurrentFrame() {
-        // why set timeout? Because the re-ordering DOM changes must flush first.
         // Scroll only when the frame changed.
         // Ex: Hitting 'End' will scroll. But dragging unactive frames around would scroll you out from what you have just dragged.
-        setTimeout(() => {
-            const el = this.hud.getThumbnail(this.pl.frame, this.$container).get(0)
-            if (!el) return
-            const rect = el.getBoundingClientRect()
-            if (rect.top < 0 || rect.bottom > document.documentElement.clientHeight) {
-                el.scrollIntoView({ block: "center" })
-            }
-        }, 1)
+        // Synchronous: measuring the tile flushes the pending DOM changes (re-ordering, a freshly loaded batch)
+        // anyway. It used to wait for a setTimeout, which an arrow key held down starves – the key repeat
+        // keeps the input queue busy, so the cursor walked off the screen while the grid stood still.
+        const el = this.hud.getThumbnail(this.pl.frame, this.$container).get(0)
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        if (rect.top < 0 || rect.bottom > document.documentElement.clientHeight) {
+            el.scrollIntoView({ block: "center" })
+        }
     }
 
     /** @returns {?{frameIndex: number, offsetY: number, frameSectionIndex: number}} The first VISIBLE
@@ -1578,15 +1584,13 @@ class GridController {
     /** Scroll the pinned section's ribbon into view if it is currently rendered but off-screen (a no-op
      * if it fell outside the grid's lazily-loaded window – same best-effort as _scrollToCurrentFrame). */
     _scrollToSection($section) {
-        setTimeout(() => {
-            const el = this.$container.children("section-controller")
-                .filter((_, e) => $(e).data("section") === $section[0]).get(0)
-            if (!el) return
-            const rect = el.getBoundingClientRect()
-            if (rect.top < 0 || rect.bottom > document.documentElement.clientHeight) {
-                el.scrollIntoView({ block: "center" })
-            }
-        }, 1)
+        const el = this.$container.children("section-controller")
+            .filter((_, e) => $(e).data("section") === $section[0]).get(0)
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        if (rect.top < 0 || rect.bottom > document.documentElement.clientHeight) {
+            el.scrollIntoView({ block: "center" })
+        }
     }
 
     /**
