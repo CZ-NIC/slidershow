@@ -176,3 +176,20 @@ test("→ step-points turns the panorama into editable points, undoably", async 
     await expect.poll(() => plan(page)).not.toBeNull()
     expect(errors).toEqual([])
 })
+
+test("an arrow does not spend a step on the panorama – it goes straight to the next frame", async ({ page }) => {
+    await open(page, "f-wide")
+    await expect.poll(() => page.evaluate(() => Boolean(playback.frame.zoom.effect))).toBe(true)
+    await page.keyboard.press("ArrowRight")
+    await expect.poll(() => page.evaluate(() => playback.frame.$frame.attr("id"))).toBe("f-phone")
+    expect(await page.evaluate(() => Boolean($("#wide").closest("article").data("frame").zoom.effect))).toBe(false)
+})
+
+test("a window resize plans the route anew for the new proportions", async ({ page }) => {
+    await open(page, "f-wide")
+    await expect.poll(() => plan(page)).not.toBeNull()
+    const before = await plan(page)
+    await page.setViewportSize({ width: 1000, height: 750 }) // 4:3
+    await expect.poll(async () => (await plan(page))?.start[2]).toBeCloseTo(5 / (4 / 3), 2)
+    expect((await plan(page)).start[2]).not.toBeCloseTo(before.start[2], 2)
+})
