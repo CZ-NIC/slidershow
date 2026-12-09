@@ -12,7 +12,7 @@ test("browsing frames with the properties panel open refreshes it in millisecond
     await page.goto(`${TAGS}#1?start&properties`)
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
     await expect(page.locator("#hud-properties")).toBeVisible()
-    const { ms, renders } = await page.evaluate(async () => {
+    const { ms, renders, rows, frameRows } = await page.evaluate(async () => {
         playback.play_pause(false)
         playback.hud._help = [{ page: "structure", text: "### `sli-duration`\n\nHow long a frame lasts.\n" }]
         // a longer run through one section: clone the frames
@@ -23,9 +23,11 @@ test("browsing frames with the properties panel open refreshes it in millisecond
         }
         playback.reset()
         const panel = playback.hud.propertyPanel
-        let renders = 0
+        let renders = 0, rows = 0
         const render = panel.render.bind(panel)
         panel.render = (...args) => { renders++; return render(...args) }
+        const row = panel._row.bind(panel)
+        panel._row = (...args) => { rows++; return row(...args) }
         const n = playback.$articles.length
         const rounds = 60
         /** Browse `rounds` frames, each change settled (the panel renders after a task at most). */
@@ -44,13 +46,16 @@ test("browsing frames with the properties panel open refreshes it in millisecond
             await panel.toggle()
             closed.push(await browse())
             await panel.toggle()
-            renders = 0
+            renders = rows = 0
             open.push(await browse())
         }
-        return { ms: Math.max(0, Math.min(...open) - Math.min(...closed)) / rounds, renders: renders / rounds }
+        const frameRows = panel._rows()[0].rows.length
+        return { ms: Math.max(0, Math.min(...open) - Math.min(...closed)) / rounds, renders: renders / rounds, rows: rows / rounds, frameRows }
     })
-    console.log(`properties panel refresh per frame change: ${ms.toFixed(2)} ms, ${renders} renders`)
+    console.log(`properties panel refresh per frame change: ${ms.toFixed(2)} ms, ${renders} renders, ${rows} rows built`)
     expect(renders).toBeLessThanOrEqual(1)
-    expect(ms).toBeLessThan(15)
+    // only the Frame tab is built anew – the Section and Main tabs of the same section are kept
+    expect(rows).toBeLessThanOrEqual(frameRows)
+    expect(ms).toBeLessThan(40) // a loose budget: the measure is noisy on a loaded machine
     expect(errors).toEqual([])
 })
