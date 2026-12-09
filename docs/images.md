@@ -97,7 +97,7 @@ It costs next to nothing: the photo (its [thumbnail](#thumbnail-preview-sli-thum
 ## Panoramic images
 
 ### `sli-panorama`
-A photo much wider than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. A tall photo can be panned from top to bottom the same way, on request. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). Space or a click on the photo skips the panorama.
+A photo much wider than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. A tall photo can be panned from top to bottom the same way, on request. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). The panorama is not a step: Space or a click on the photo skips it, an arrow goes straight on to the next frame. It is planned for the current window, so a window resize plans it anew; a PDF export shows the whole photo.
 
 The value is a list of tokens, each optional, in any order:
 
