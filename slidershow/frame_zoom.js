@@ -24,12 +24,12 @@ class FrameZoom {
     constructor(frame) {
         this.frame = frame
         this.playback = frame.playback
-        /** @type {?HotkeyGroup} */
-        this.keys = null
-        /** @type {?(e: KeyboardEvent) => void} */
+        /** The arrow keys pan the zoomed media (see `init_keys()`) – set while they do.
+         * @type {?(e: KeyboardEvent) => void} */
         this._keydown = null
         /** @type {?(e: KeyboardEvent) => void} */
         this._keyup = null
+        /** The frame has been entered: the arrows may pan its zoomed media from now on. */
         this._allowKeys = false
         /**
          * Per zoomed element: its WZoom and the screen-aware ratio natural px → screen px.
@@ -112,7 +112,7 @@ class FrameZoom {
             // separately in playback.js) still navigates.
             onMove: () => {
                 if (wzoom.content.currentScale <= wzoom.content.minScale) {
-                    wzoom.transform(0, 0, wzoom.content.currentScale)
+                    FrameZoom._transform(wzoom, 0, 0, wzoom.content.currentScale)
                 }
             },
             onDrop: e => {
@@ -191,52 +191,70 @@ class FrameZoom {
         throw new Error("Slidershow> Unknown element type")
     }
 
+    /** The media is zoomed in by the user: the arrows (and a swipe) pan it. */
+    get panning() {
+        return Boolean(this._keydown)
+    }
+
     /**
-     * If zooming is active, allow keyboard navigation
+     * Is the keystroke a plain arrow panning the zoomed media? Then it is not the playback's (WebHotkeys
+     * leaves it alone, see `Operation.keyOwnedElsewhere()`) – also on a focused form control, which keeps
+     * it for itself.
+     * @param {KeyboardEvent} e
+     * @returns {boolean}
+     */
+    owns(e) {
+        return this.panning
+            && !(e.altKey || e.metaKey || e.shiftKey || e.ctrlKey)
+            && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
+            && !this.playback.hud.grid_visible
+    }
+
+    /**
+     * WZoom's own `transform()` takes the top first – named here, so that our `[left, top, scale]` order
+     * (`ZoomPosition`) does not get mixed up with it.
+     * @param {WZoom} wzoom
+     * @param {number} left Screen px from the centre.
+     * @param {number} top Screen px from the centre.
+     * @param {number} scale
+     */
+    static _transform(wzoom, left, top, scale) {
+        wzoom.transform(top, left, scale)
+    }
+
+    /**
+     * While the media is zoomed in, the arrow keys pan it (two held at once pan diagonally) instead of
+     * stepping the playback.
      * @param {WZoom} wzoom
      */
     init_keys(wzoom) {
-        if (this.keys || !this._allowKeys || this.effect) {
+        if (this._keydown || !this._allowKeys || this.effect) {
             return
         }
         const jump = 50
         const pressed = { "ArrowUp": 0, "ArrowDown": 0, "ArrowLeft": 0, "ArrowRight": 0 }
 
-        // The WebHotkeys group claims the arrows (so the playback's own arrow shortcuts do not fire while
-        // the zoomed photo is being panned) but cannot tell us two arrows are held at once – hence our own
-        // keydown/keyup next to it. Registered natively: WebHotkeys consumes the event, so a jQuery handler
-        // would never run.
-        this.keys = wh.group("Frame navigation", [
-            ["ArrowLeft", "Navigate left", () => { }],
-            ["ArrowRight", "Navigate right", () => { }],
-            ["ArrowUp", "Navigate up", () => { }],
-            ["ArrowDown", "Navigate down", () => { }],
-        ])
-
-        const guard = ({ key, altKey, metaKey, shiftKey, ctrlKey }) =>
-            ((altKey || metaKey || shiftKey || ctrlKey) === false)
-            && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)
-
-        // Our own listener runs before (and regardless of) WebHotkeys, which stands back on its own while
-        // the user types – so it must skip a focused form control itself, or the arrows moving the caret or
-        // stepping a number in the properties panel would pan the photo, too.
+        // Registered natively: we need the keyup too, to tell two arrows held at once. WebHotkeys does not
+        // give these arrows to the playback (see `owns()`), and a focused form control keeps its arrows
+        // (the caret, a number in the properties panel).
         this._keydown = e => {
-            if (guard(e) && !FrameZoom._inFormControl(e)) {
+            if (this.owns(e) && !FrameZoom._inFormControl(e)) {
+                e.preventDefault()
                 pressed[e.key] = 1
                 const { currentScale: scale, currentLeft: left, currentTop: top } = wzoom.content
-                wzoom.transform(
-                    top + (pressed["ArrowUp"] * jump) + (pressed["ArrowDown"] * -jump),
+                FrameZoom._transform(wzoom,
                     left + (pressed["ArrowLeft"] * jump) + (pressed["ArrowRight"] * -jump),
+                    top + (pressed["ArrowUp"] * jump) + (pressed["ArrowDown"] * -jump),
                     scale)
             }
         }
         this._keyup = e => {
-            if (guard(e)) {
+            if (e.key in pressed) {
                 pressed[e.key] = 0
             }
         }
-        document.addEventListener('keydown', this._keydown, true)
-        document.addEventListener('keyup', this._keyup, true)
+        window.addEventListener("keydown", this._keydown, true)
+        window.addEventListener("keyup", this._keyup, true)
     }
 
     /**
@@ -265,13 +283,10 @@ class FrameZoom {
     }
 
     destroy_keys() {
-        if (this.keys) {
-            this.keys.disable()
-            this.keys.length = 0
-            this.keys = null
-
-            document.removeEventListener("keydown", this._keydown, true)
-            document.removeEventListener("keyup", this._keyup, true)
+        if (this._keydown) {
+            window.removeEventListener("keydown", this._keydown, true)
+            window.removeEventListener("keyup", this._keyup, true)
+            this._keydown = this._keyup = null
         }
     }
 
@@ -339,7 +354,7 @@ class FrameZoom {
             }
             const orig = wzoom.options.smoothTime
             wzoom.options.smoothTime = transition
-            wzoom.transform(y, x, scale)
+            FrameZoom._transform(wzoom, x, y, scale)
             wzoom.options.smoothTime = orig
             // Register keys immediately, do not wait the transition to end so that the user does not end up on a different frame.
             this._adjustKeys(wzoom)
@@ -392,17 +407,25 @@ class FrameZoom {
      * @param {JQuery} $el
      * @param {PointPosition} point `[left, top, scale, transition_duration, duration, rotate]`
      * @param {boolean} instant Land there at once (ex: arriving at the frame is not a step).
-     * @returns {number} How long the frame should stay at the point (s).
      */
     step($el, point, instant = false) {
-        const [left, top, scale, transition_duration, duration, rotate] = point
+        const [left, top, scale, transition_duration, , rotate] = point
         const transition = instant ? 0 : transition_duration ?? prop("step-transition-duration", $el, { fallback: "transition-duration" })
         this.frame.add_effect(resolve => this.moveTo($el, [left, top, scale], {
             transition,
             // a point without its own rotation shows the media's base rotation (its sli-rotate)
             rotate: rotate ?? prop("rotate", $el),
         }).then(resolve))
-        return duration ?? prop("step-duration", $el, { fallback: "duration" })
+    }
+
+    /**
+     * How long the frame stays at a step-point.
+     * @param {JQuery} $el
+     * @param {PointPosition} point
+     * @returns {number} (s)
+     */
+    static step_duration($el, point) {
+        return point[4] ?? prop("step-duration", $el, { fallback: "duration" })
     }
 
     /**

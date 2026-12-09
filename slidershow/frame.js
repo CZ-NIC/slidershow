@@ -242,8 +242,10 @@ class Frame {
                      *  something else: when the author fills it in, they ask for an intro zoom on frame enter.
                      * @returns {number} After zoom step duration.
                      */
-                    const zoom_to = (point, immediate, initial = false) =>
+                    const zoom_to = (point, immediate, initial = false) => {
                         this.zoom.step($el, point, immediate && !(initial && point[3] != null))
+                        return FrameZoom.step_duration($el, point)
+                    }
                     if (points.length === 1) {
                         // There is an image with a single step.
                         // Normally, the first step is already active. However, the author defined only a single one.

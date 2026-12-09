@@ -129,7 +129,7 @@ class Playback {
 
         document.addEventListener('touchstart', event => {
             // Ignore gestures starting over the HUD (menu, panels, grid, palette, ...)
-            if ($(event.target).closest('#hud, menu').length || event.touches.length > 1 || this.frame.zoom.keys) {
+            if ($(event.target).closest('#hud, menu').length || event.touches.length > 1 || this.frame.zoom.panning) {
                 dragMode = null
                 return
             }
