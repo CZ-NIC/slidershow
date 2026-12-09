@@ -415,3 +415,28 @@ test("a map frame offers the map properties, a text frame does not", async ({ pa
     await expect(field(page, "map-zoom", "ARTICLE")).toHaveCount(0)
     expect(errors).toEqual([])
 })
+
+test("moving within a section keeps the Section and Main tabs, yet they show every change and fold", async ({ page }) => {
+    const errors = await start(page)
+    await page.evaluate(() => $("#hud-properties .prop-tab-content[data-level=Section]").attr("data-probe", "kept"))
+    await page.evaluate(() => playback.goToFrame(1)) // #a2, the same section
+    await expect(field(page, "step-shown", "ARTICLE")).toHaveValue("true") // the Frame tab follows
+    await expect(page.locator("#hud-properties .prop-tab-content[data-level=Section]")).toHaveAttribute("data-probe", "kept")
+
+    // a write anywhere renders them anew, with the new value
+    await page.evaluate(() => playback.set_prop($("#a2").closest("section"), "duration", 5))
+    await tab(page, "Section")
+    await expect(field(page, "duration", "SECTION")).toHaveValue("5")
+
+    // a group folded on one tab is folded on the kept ones too
+    await tab(page, "Frame")
+    await page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing] summary").click()
+    await page.evaluate(() => playback.goToFrame(0))
+    await tab(page, "Section")
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")).not.toHaveAttribute("open")
+
+    // another section: its own tab
+    await page.evaluate(() => playback.goToFrame(2))
+    await expect(field(page, "duration", "SECTION")).toHaveValue("")
+    expect(errors).toEqual([])
+})

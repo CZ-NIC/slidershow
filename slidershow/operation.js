@@ -746,24 +746,12 @@ class Operation {
                 () => {
                     frame.setVideoCut($actor, after.start, after.stop)
                     pl.hud.playback_icon(`${which === "start" ? "⏱▶" : "⏱■"} ${time}s`)
-                    revealVideoCutInput()
+                    pl.hud.propertyPanel.reveal("Video")
                 },
                 () => {
                     frame.setVideoCut($actor, before.start, before.stop)
-                    revealVideoCutInput()
+                    pl.hud.propertyPanel.reveal("Video")
                 })
-
-            // Opens the panel (like addPoint()) and force-opens the Video group even if the user had
-            // collapsed it earlier, so the result of the mark is always actually visible, not just
-            // written to the DOM.
-            async function revealVideoCutInput() {
-                pl.hud.propertyPanel.openGroups.add("Video")
-                if (!pl.hud.properties_visible) {
-                    await pl.hud.toggle_properties()
-                } else {
-                    pl.hud.propertyPanel.render()
-                }
-            }
         }
     }
 
