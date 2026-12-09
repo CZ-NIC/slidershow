@@ -244,8 +244,10 @@ class TileScaler {
         const attempt = (this.attempts.get(frame) || 0) + 1
         this.attempts.set(frame, attempt)
         frame.preload()
-        frame.loaded.then(() => {
-            if (frame.load_failed || attempt > 2) {
+        // a download that hangs must not leave the tiles spinning – they get the original's own fallback then
+        const timeout = new Promise(r => setTimeout(r, GRID_STUCK_MS))
+        Promise.race([frame.loaded, timeout]).then(() => {
+            if (frame.load_failed || attempt > 2 || !TileScaler._loaded(frame)) {
                 this.counts.fallbacks++
                 canvases.forEach(c => this._fallback(c, frame))
                 return
