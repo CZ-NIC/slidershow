@@ -689,7 +689,7 @@ class Operation {
         }
 
         function rotate(deg) {
-            const old = prop("rotate", act(), null, { css: true })
+            const old = prop("rotate", act(), { css: true })
             pl.set_prop(act(), "rotate", (old + deg) % 360, { title: `Rotate ${deg}°` })
         }
     }

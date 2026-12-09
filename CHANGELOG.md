@@ -35,6 +35,7 @@
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+* enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
 
 ### Grid
 * enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen

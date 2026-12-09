@@ -133,12 +133,12 @@ class Frame {
      * (Zero aware, you can safely set `sli-prop=0`.)
      * @param {string} property
      * @param {JQuery|null} $actor What element to check the prop of. If null, frame is checked.
-     * @param {any} def Custom default value if not set in DOM (when the PROPERTIES default is not desirable).
+     * @param {{def?: any, fallback?: ?string, css?: boolean}} options See the global `prop()`.
      * @returns
      */
-    prop(property, $actor = null, def = null) {
+    prop(property, $actor = null, options = {}) {
         const $el = $actor?.length ? $actor : this.$frame
-        return prop(property, $el, def)
+        return prop(property, $el, options)
     }
 
     /**
@@ -362,12 +362,12 @@ class Frame {
             const last_places = get_places(this.$frame.prev().data("frame")) || get_places(this.$frame.parent().data("frame"))
 
             map.engage(places,
-                this.prop("map-animate", null, true),
-                this.prop("map-geometry-show", null, false),
-                this.prop("map-geometry-criterion", null, ""),
-                this.prop("map-markers-show", null, false),
-                this.prop("map-geometry-clear", null, true),
-                this.prop("map-markers-clear", null, true),
+                this.prop("map-animate"),
+                this.prop("map-geometry-show"),
+                this.prop("map-geometry-criterion"),
+                this.prop("map-markers-show"),
+                this.prop("map-geometry-clear"),
+                this.prop("map-markers-clear"),
                 this.prop("map-zoom"),
                 last_places)
         }
@@ -817,7 +817,7 @@ class Frame {
      * @returns {?string}
      */
     static get_thumb_src($el) {
-        const template = prop("thumb", $el, "")
+        const template = prop("thumb", $el)
         return Frame._resolve_placeholders(template, $el)
     }
 
@@ -835,7 +835,7 @@ class Frame {
      * @returns {string[]} Empty when sli-fallback is not set.
      */
     static get_fallback_src($el) {
-        const template = prop("fallback", $el, "")
+        const template = prop("fallback", $el)
         return template.split(/\s+/).filter(Boolean)
             .map(t => Frame._resolve_placeholders(t, $el))
             .filter(Boolean)
@@ -1419,7 +1419,7 @@ class Frame {
         // Plain array concat, not jQuery's .add(...spread) - .add(selector, context) only takes 2 args, so
         // spreading more than 2 durations into it silently dropped the rest.
         const durations = $zooms.map((_, el) => $(el).data("callback")(shown, immediate)).get()
-            .concat($tags.map((_, el) => prop("step-duration", $(el), null, { fallback: "duration" })).get())
+            .concat($tags.map((_, el) => prop("step-duration", $(el), { fallback: "duration" })).get())
         // step-duration is either 0 (if any of the elements sets it) or the max value or the frame default
         // Why checking length? Prevent `Math.max(empty) -> -Infinity`
         this.step_duration = durations.length ? durations.includes(0) ? 0 : Math.max(...durations) : null
@@ -2204,7 +2204,7 @@ class Frame {
      */
     tag_names($actor = null) {
         $actor = $actor || $main
-        const raw = prop("tag-names", $actor, "")
+        const raw = prop("tag-names", $actor)
         return raw ? parsePipeList(raw) : []
     }
 
@@ -2332,9 +2332,9 @@ class Frame {
             }
 
             $el.attr(attrs).data("exif-done", 1)
-            // EXIF resolves async; if it wrote sli-datetime, drop this actor's memoized prop() lookups so a
-            // stale (pre-EXIF) value isn't served. Per-element (not global) to keep a bulk import's cache warm.
-            if (attrs["sli-datetime"]) { prop_invalidate_el(el) }
+            // EXIF resolves async: drop this actor's memoized prop() lookups so a stale (pre-EXIF) datetime or
+            // device isn't served. Per-element (not prop_write's global bump) to keep a bulk import's cache warm.
+            prop_invalidate_el(el)
             callback?.()
         }
 

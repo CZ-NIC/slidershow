@@ -164,7 +164,7 @@ class PropertyPanel {
         const pl = this.playback
         const frame = pl.frame
         const $actor = frame.$actor
-        const kind = /** @type {ActorKind} */ ($actor.length ? $actor.prop("tagName").toLowerCase() : "text")
+        const kind = /** @type {ActorKind} */ ($actor.length ? $actor.prop("tagName").toLowerCase() : frame.$frame.is("article-map") ? "map" : "text")
         const visible = (/** @type {PropertyDef} */ def) => (!def.kinds || def.kinds.includes(kind)) && (!def.when || def.when(pl))
         const rows_of = (/** @type {PropertyLevel} */ level, /** @type {Element} */ el) => Object.entries(PROPERTIES)
             .filter(([, def]) => def.levels.includes(level) && visible(def))
@@ -321,10 +321,12 @@ class PropertyPanel {
             .toggleClass("prop-own", own !== null)
             .append(this._label(p, `${p}${qualifier}`), this._field(row, own))
         if (def.hotkey) {
+            const view_pref = this.playback.is_view_pref(el, p)
             $row.append($("<button/>", {
                 type: "button", "class": "prop-hotkey", text: `⌨ ${def.hotkey}`,
-                title: `Also changed by ${def.hotkey}${def.view_pref ? " – a viewing preference: no undo, kept in the URL" : ""}`,
-            }).on("click", () => def.action ? def.action(this.playback) : wh.simulate(def.hotkey)))
+                title: `Also changed by ${def.hotkey}${view_pref ? " – a viewing preference: no undo, kept in the URL" : ""}`,
+            }).toggleClass("prop-view-pref", view_pref)
+                .on("click", () => def.action ? def.action(this.playback) : wh.simulate(def.hotkey)))
         }
         if (def.button && level === "actor" && def.button.when(this.playback)) {
             $row.append($("<button/>", { type: "button", "class": "prop-action", text: def.button.text, title: def.button.title })

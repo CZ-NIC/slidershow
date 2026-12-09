@@ -403,3 +403,15 @@ test("the panel stays quick: re-rendering it for a frame takes milliseconds", as
     console.log(`properties panel render: ${ms.toFixed(1)} ms`)
     expect(errors).toEqual([])
 })
+
+test("a map frame offers the map properties, a text frame does not", async ({ page }) => {
+    const MAP = "file://" + path.resolve(__dirname, "fixtures/map-export.html")
+    const errors = await start(page, MAP, 2)
+    await expect(field(page, "map-zoom", "ARTICLE-MAP")).toHaveValue("6")
+    await expect(field(page, "map-animate", "ARTICLE-MAP")).toHaveValue("") // inherits the default
+    await expect(field(page, "fit", "ARTICLE-MAP")).toHaveCount(0)
+    await page.evaluate(() => playback.goToFrame(0))
+    await expect(field(page, "fit", "ARTICLE")).toHaveCount(1)
+    await expect(field(page, "map-zoom", "ARTICLE")).toHaveCount(0)
+    expect(errors).toEqual([])
+})

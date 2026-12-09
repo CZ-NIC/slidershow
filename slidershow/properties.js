@@ -11,7 +11,8 @@
  *  `enum`/`bool` render as a <select> whose first option means "inherit", `points` as the point editor.
  * @typedef {"actor"|"article"|"section"|"main"} PropertyLevel
  *  `actor` is the frame's main <img>/<video>; `article` the frame itself.
- * @typedef {"img"|"video"|"text"} ActorKind What the frame shows: a photo, a video, or neither (text/HTML).
+ * @typedef {"img"|"video"|"text"|"map"} ActorKind What the frame shows: a photo, a video, a map (`<article-map>`)
+ *  or neither (text/HTML).
  * @typedef {Object} PropertyDef
  * @property {PropertyType} type
  * @property {string} group Panel group (`PROPERTY_GROUPS`).
@@ -22,8 +23,9 @@
  * @property {(pl: Playback) => boolean} [when] Shown only when this holds (ex: `x`, `y` only for a diagonal layout).
  * @property {string} [hotkey] The key that changes the property outside the panel – shown as a badge on the row.
  * @property {(pl: Playback) => void} [action] What the hotkey badge does when clicked (default: simulates the hotkey).
- * @property {boolean} [view_pref] A live viewing preference rather than content: written without undo and kept in
- *  the URL hash (see session.js). Ex: loop-presentation.
+ * @property {boolean} [view_pref] On `<main>`, a live viewing preference rather than content: written there without
+ *  undo and kept in the URL hash (see session.js). Ex: loop-presentation, the backdrop's Shift+B. Set on a lower
+ *  level, the property is content as any other (undoable).
  * @property {boolean} [nonscalar] Stored as JSON (point lists).
  * @property {string} [placeholder] Hint in an empty field instead of the inherited value.
  * @property {number} [step] `<input type=number>` step.
@@ -34,7 +36,7 @@
  */
 
 /** Panel groups in their display order. */
-const PROPERTY_GROUPS = ["Notes", "Transform", "Media", "Video", "Timing", "Layout", "Tags"]
+const PROPERTY_GROUPS = ["Notes", "Transform", "Media", "Video", "Map", "Timing", "Layout", "Tags"]
 
 /** Where a property set on the frame's media may live. */
 const ACTOR_LEVELS = /** @type {PropertyLevel[]} */ (["actor", "article", "section", "main"])
@@ -59,15 +61,30 @@ const PROPERTIES = {
     // Media
     "backdrop": {
         type: "enum", group: "Media", levels: FRAME_LEVELS, options: ["auto", "none", "blur"], default: "auto", hotkey: "Shift+b",
-        applied: pl => pl.repaint_backdrops(),
+        view_pref: true, applied: pl => pl.repaint_backdrops(),
     },
     "thumb": { type: "text", group: "Media", levels: ACTOR_LEVELS, kinds: ["img", "video"], default: "", placeholder: "thumbs/{name}.webp" },
     "fallback": { type: "text", group: "Media", levels: ACTOR_LEVELS, kinds: ["img", "video"], default: "", placeholder: "converted/{name}.jpg" },
     "datetime": { type: "text", group: "Media", levels: ["actor"], kinds: ["img", "video"] },
+    // filled in on import (EXIF, the dropped folder) – the grouping reads them
+    "device": { type: "readonly", group: "Media", levels: ["actor"], kinds: ["img", "video"] },
+    "folder": { type: "readonly", group: "Media", levels: ["actor"], kinds: ["img", "video"] },
 
     // Video
     "playback-rate": { type: "number", group: "Video", levels: ACTOR_LEVELS, kinds: ["video"], default: 1, step: 0.1 },
     "video": { type: "tokens", group: "Video", levels: ACTOR_LEVELS, kinds: ["video"], default: "autoplay controls" },
+
+    // Map
+    "map-zoom": { type: "number", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], step: 1 },
+    "map-animate": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
+    "map-geometry-show": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: false },
+    "map-geometry-criterion": {
+        type: "enum", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: "",
+        options: ["car_fast", "car_fast_traffic", "car_short", "foot_fast", "foot_hiking", "bike_road", "bike_mountain"],
+    },
+    "map-geometry-clear": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
+    "map-markers-show": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: false },
+    "map-markers-clear": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
 
     // Timing
     "duration": { type: "number", group: "Timing", levels: FRAME_LEVELS, default: 0, step: 0.1, hotkey: "Shift+Alt+f" },
@@ -104,7 +121,7 @@ const PROPERTIES = {
     // Tags – written by the tagging features (their own dialogs keep the side tables in sync), shown here read-only
     "tag": { type: "readonly", group: "Tags", levels: ["actor", "article"], hotkey: "Alt+t" },
     "tag-names": {
-        type: "readonly", group: "Tags", levels: ["main"], hotkey: "Alt+Shift+t",
+        type: "readonly", group: "Tags", levels: ["main"], default: "", hotkey: "Alt+Shift+t",
         action: pl => pl.operation._nameTagsDialog(),
     },
     "tag-hidden": {
@@ -159,14 +176,15 @@ function prop_invalidate_el(el) { _propCache.delete(el) }
  * A point list (`nonscalar`) comes back deep-frozen: it is shared by every caller through the cache.
  * @param {string} property Ex: for "sli-start" use just "start"
  * @param {JQuery<any>} $el What element to check the prop of.
- * @param {any} def Custom default value if not set in DOM or via `fallback`. If null, the `PROPERTIES` default is used.
- * @param {{fallback?: ?string, css?: boolean}} options
+ * @param {{def?: any, fallback?: ?string, css?: boolean}} options
+ *  `def`: the value when set neither in the DOM nor via `fallback`, instead of the `PROPERTIES` default
+ *   (ex: `x` of a diagonal layout defaults to the frame's index).
  *  `fallback`: name of a property whose value is used when this one is not set but the fallback is (ex: step-duration → duration);
  *   set neither, this property's own default applies.
  *  `css`: check the element's CSS first (`PROP_CALLBACKS`) – the actor's live state, ex. a step-point's rotation.
  * @returns {*} Undefined if set neither in the DOM, nor in `def`, nor in `PROPERTIES`.
  */
-function prop(property, $el, def = null, { fallback = null, css = false } = {}) {
+function prop(property, $el, { def = null, fallback = null, css = false } = {}) {
     // First, we might have to check the CSS. This has sense for actors only.
     // The CSS might have been altered by a step so that the value in the DOM
     // is not relevant.
@@ -220,9 +238,9 @@ function _prop_resolve(property, $el, def, fallback) {
     if (v === undefined) {
         if (fallback && prop_source(fallback, $el).length) {
             // the fallback only when it is set; otherwise this property's own default (ex: step-transition-duration 1, not transition-duration 0)
-            return prop(fallback, $el, def)
+            return prop(fallback, $el, { def })
         }
-        return def !== null ? def : PROPERTIES[property]?.default
+        return def ?? PROPERTIES[property]?.default
     }
     return prop_parse(v)
 }

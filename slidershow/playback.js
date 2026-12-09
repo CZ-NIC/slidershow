@@ -437,11 +437,7 @@ class Playback {
         }
         const apply = (attr, title) => {
             const from_key = tag_names_key() // key under the current name, before it changes below
-            if (attr) {
-                $main.attr("sli-title", attr)
-            } else {
-                $main.removeAttr("sli-title")
-            }
+            prop_write($main, "title", attr)
             document.title = title
             // Menu (splash field) and the grid's main ribbon both show the name outside pl.reset()'s
             // own reach (Menu isn't rebuilt by it; the grid ribbon is, but only if already displayed –
@@ -531,8 +527,8 @@ class Playback {
                     el.style.left = pos.left
                     break;
                 case "diagonal":
-                    el.style.top = frame.prop("y", null, slide_index) * 100 + "vh"
-                    el.style.left = frame.prop("x", null, slide_index) * 100 + "vw"
+                    el.style.top = frame.prop("y", null, { def: slide_index }) * 100 + "vh"
+                    el.style.left = frame.prop("x", null, { def: slide_index }) * 100 + "vw"
                     break;
                 case "row":
                     // A plain horizontal photo-strip, one frame after another – no diagonal offset (always so on mobile).
@@ -681,7 +677,7 @@ class Playback {
      * see session.js, same pattern as `sli-loop-presentation`.
      */
     get tag_hidden_mode() {
-        return prop("tag-hidden-mode", $main, "dim")
+        return prop("tag-hidden-mode", $main)
     }
 
     /**
@@ -1070,8 +1066,9 @@ class Playback {
      *  was already written meanwhile (ex: a field previewing its value while being typed in).
      * @returns {boolean} Whether anything changed.
      */
-    set_prop(target, property, value, { undoable = !PROPERTIES[property]?.view_pref, title = "", before = undefined } = {}) {
+    set_prop(target, property, value, { undoable = undefined, title = "", before = undefined } = {}) {
         const el = target instanceof Element ? target : target[0]
+        undoable ??= !this.is_view_pref(el, property)
         const was = before === undefined ? el.getAttribute(`sli-${property}`) : before
         const raw = prop_serialize(property, value)
         if (was === raw && before === undefined) {
@@ -1082,7 +1079,7 @@ class Playback {
             if (restoring && frame_index !== undefined && !this._relates_to_frame(el)) {
                 this.goToFrame(frame_index)
             }
-            const old = this.frame?.$actor.length ? prop(property, this.frame.$actor, null, { css: true }) : null
+            const old = this.frame?.$actor.length ? prop(property, this.frame.$actor, { css: true }) : null
             prop_write(el, property, v)
             this.prop_applied(el, property, old)
         }
@@ -1119,16 +1116,26 @@ class Playback {
             this.frame.refresh_actor(property, property === "rotate" ? old : null)
         }
         def?.applied?.(this, el)
-        if (def?.view_pref) {
+        if (this.is_view_pref(el, property)) {
             this.session.store()
         }
+    }
+
+    /**
+     * Is this write a live viewing preference (no undo, kept in the URL hash) rather than content?
+     * See `PropertyDef.view_pref`.
+     * @param {Element} el
+     * @param {string} property
+     * @returns {boolean}
+     */
+    is_view_pref(el, property) {
+        return Boolean(PROPERTIES[property]?.view_pref) && el === $main[0]
     }
 
     /** Cycle `<main sli-backdrop>` auto → none → blur – a live viewing preference, not undoable. */
     cycle_backdrop() {
         const next = { auto: "none", none: "blur", blur: "auto" }[String(prop("backdrop", $main))] ?? "auto"
-        this.set_prop($main, "backdrop", next, { undoable: false })
-        this.session.store()
+        this.set_prop($main, "backdrop", next) // a viewing preference: no undo, kept in the URL hash
         this.hud.info({ auto: "Blurred backdrop behind photos", none: "No backdrop", blur: "Blurred backdrop behind every picture, slides too" }[next])
     }
 

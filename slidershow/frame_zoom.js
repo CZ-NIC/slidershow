@@ -396,13 +396,13 @@ class FrameZoom {
      */
     step($el, point, instant = false) {
         const [left, top, scale, transition_duration, duration, rotate] = point
-        const transition = instant ? 0 : transition_duration ?? prop("step-transition-duration", $el, null, { fallback: "transition-duration" })
+        const transition = instant ? 0 : transition_duration ?? prop("step-transition-duration", $el, { fallback: "transition-duration" })
         this.frame.add_effect(resolve => this.moveTo($el, [left, top, scale], {
             transition,
             // a point without its own rotation shows the media's base rotation (its sli-rotate)
             rotate: rotate ?? prop("rotate", $el),
         }).then(resolve))
-        return duration ?? prop("step-duration", $el, null, { fallback: "duration" })
+        return duration ?? prop("step-duration", $el, { fallback: "duration" })
     }
 
     /**
