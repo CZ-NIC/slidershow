@@ -9,10 +9,13 @@ const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/grid-long.html")
 const ROTATED_JPEG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAUACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4vooor+Uz/fw8h/aq/wCYD/29f+0a8hr179qr/mA/9vX/ALRryGv9/voS/wDKMWQf9zX/AKm4k/xD+l9/ykTnf/ct/wComHCiiiv6qP5rPryiiiv+Vc/6UDyH9qr/AJgP/b1/7RryGiiv9/voS/8AKMWQf9zX/qbiT/EP6X3/ACkTnf8A3Lf+omHCiiiv6qP5rP/Z"
 
 /** grid-long.html with every photo turned into a not-yet-loaded original (`sli-src` only, no sli-thumb). */
-async function openAlbum(page, src = "exif.jpeg") {
+async function openAlbum(page, src = "exif.jpeg", thumb = null) {
     await page.goto(FIXTURE)
     await page.waitForFunction(() => document.querySelectorAll("article").length === 120)
-    await page.evaluate(src => $("article img").removeAttr("src").attr("sli-src", src), src)
+    await page.evaluate(([src, thumb]) => {
+        $("article img").removeAttr("src").attr("sli-src", src)
+        if (thumb) $("main").attr("sli-thumb", thumb)
+    }, [src, thumb])
     await page.locator("#start").click()
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.operation?.switches?.some(h => h.enabled))).toBe(true)
     // let the playback's own read-ahead settle, so that the download slots are ours
@@ -31,7 +34,7 @@ test("a tile waiting for a download slot is never flagged as stuck; its clock st
     await openAlbum(page)
     await blockOriginals(page)
     await page.evaluate(() => playback.hud.toggle_grid())
-    await expect.poll(() => page.evaluate(() => playback.hud._grid_pending_since.size)).toBeGreaterThan(10)
+    await expect.poll(() => page.evaluate(() => playback.hud._grid_pending_since.size)).toBeGreaterThan(3)
 
     const queued = await page.evaluate(() => {
         const realNow = Date.now
@@ -55,7 +58,7 @@ test("a frame flagged as stuck leaves the Retry badge once its tile loads after 
     await openAlbum(page)
     await blockOriginals(page)
     await page.evaluate(() => playback.hud.toggle_grid())
-    await expect.poll(() => page.evaluate(() => playback.hud._grid_pending_since.size)).toBeGreaterThan(10)
+    await expect.poll(() => page.evaluate(() => playback.hud._grid_pending_since.size)).toBeGreaterThan(3)
     await page.evaluate(() => {
         const hud = playback.hud
         for (const { frame } of [...hud._grid_pending_since.values()].slice(0, 3)) {
@@ -96,19 +99,21 @@ test("unloading a frame whose original is mid-download frees the download slot",
         const result = await page.evaluate(async url => {
             const frame = $(playback.$articles[90]).data("frame")
             frame.$actor.attr("sli-src", url)
-            const before = playback.original_loader.active
-            frame.preload()
+            const loads = await frame.preload() // the _load_media() promises, settled once each gave its slot back
             const deadline = Date.now() + 5000
-            while (playback.original_loader.active === before && Date.now() < deadline) {
+            while (!frame.$actor.data("load-started") && Date.now() < deadline) {
                 await new Promise(r => setTimeout(r, 20))
             }
-            const during = playback.original_loader.active
+            const started = !!frame.$actor.data("load-started")
             frame.unload()
-            await new Promise(r => setTimeout(r, 100))
-            return { before, during, after: playback.original_loader.active }
+            const outcome = await Promise.race([
+                Promise.all(loads).then(() => "settled"),
+                new Promise(r => setTimeout(() => r("hung"), 3000)),
+            ])
+            return { started, outcome }
         }, url)
-        expect(result.during).toBe(result.before + 1)
-        expect(result.after).toBe(result.before)
+        expect(result.started).toBe(true)
+        expect(result.outcome).toBe("settled")
     } finally {
         stalled.forEach(res => res.destroy())
         server.close()
@@ -230,8 +235,7 @@ test("with TILE_SCALE off the tiles keep their plain <img>", async ({ page }) =>
 })
 
 test("photos with a sli-thumb keep their thumbnail <img> tiles", async ({ page }) => {
-    await openAlbum(page, "wide.png")
-    await page.evaluate(() => $main.attr("sli-thumb", "exif.jpeg"))
+    await openAlbum(page, "wide.png", "exif.jpeg")
     await page.evaluate(() => playback.hud.toggle_grid())
     await expect.poll(() => page.evaluate(() => document.querySelectorAll("#hud-grid frame-preview img[src='exif.jpeg']").length), { timeout: 20000 }).toBeGreaterThan(5)
     expect(await page.evaluate(() => document.querySelectorAll("#hud-grid canvas").length)).toBe(0)

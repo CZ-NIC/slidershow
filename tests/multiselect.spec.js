@@ -212,8 +212,9 @@ test("pasted clones render a preview (not an empty placeholder)", async ({ page 
     await page.evaluate(() => playback.goToFrame(4))
     await page.evaluate(() => playback.hud.grid.paste())
     await page.waitForTimeout(600)
-    const withImg = await page.evaluate(() => $("#hud-grid frame-preview").toArray().filter(el => $(el).find("img").length).length)
-    expect(withImg).toBe(8) // all six originals + two clones show an <img>, none left as "..."
+    // a photo – an <img>, or the canvas with its downscaled copy (TileScaler)
+    const withImg = await page.evaluate(() => $("#hud-grid frame-preview").toArray().filter(el => $(el).find("img, canvas.sli-tile-scaled").length).length)
+    expect(withImg).toBe(8) // all six originals + two clones show a photo, none left as "..."
 })
 
 test("Delete removes the whole selection as one undoable", async ({ page }) => {
