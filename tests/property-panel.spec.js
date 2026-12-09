@@ -361,3 +361,90 @@ test("the panel stays quick: re-rendering it for a frame takes milliseconds", as
     console.log(`properties panel render: ${ms.toFixed(1)} ms`)
     expect(errors).toEqual([])
 })
+
+test("a map frame offers the map properties, a text frame does not", async ({ page }) => {
+    const MAP = "file://" + path.resolve(__dirname, "fixtures/map-export.html")
+    const errors = await start(page, MAP, 2)
+    await expect(field(page, "map-zoom", "ARTICLE-MAP")).toHaveValue("6")
+    await expect(field(page, "map-animate", "ARTICLE-MAP")).toHaveValue("") // inherits the default
+    await expect(field(page, "fit", "ARTICLE-MAP")).toHaveCount(0)
+    await page.evaluate(() => playback.goToFrame(0))
+    await expect(field(page, "fit", "ARTICLE")).toHaveCount(1)
+    await expect(field(page, "map-zoom", "ARTICLE")).toHaveCount(0)
+    expect(errors).toEqual([])
+})
+
+test("moving within a section keeps the Section and Main tabs, yet they show every change and fold", async ({ page }) => {
+    const errors = await start(page)
+    await page.evaluate(() => $("#hud-properties .prop-tab-content[data-level=Section]").attr("data-probe", "kept"))
+    await page.evaluate(() => playback.goToFrame(1)) // #a2, the same section
+    await expect(field(page, "step-shown", "ARTICLE")).toHaveValue("true") // the Frame tab follows
+    await expect(page.locator("#hud-properties .prop-tab-content[data-level=Section]")).toHaveAttribute("data-probe", "kept")
+
+    // a write anywhere renders them anew, with the new value
+    await page.evaluate(() => playback.set_prop($("#a2").closest("section"), "duration", 5))
+    await tab(page, "Section")
+    await expect(field(page, "duration", "SECTION")).toHaveValue("5")
+
+    // a group folded on one tab is folded on the kept ones too
+    await tab(page, "Frame")
+    await page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing] summary").click()
+    await page.evaluate(() => playback.goToFrame(0))
+    await tab(page, "Section")
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")).not.toHaveAttribute("open")
+
+    // another section: its own tab
+    await page.evaluate(() => playback.goToFrame(2))
+    await expect(field(page, "duration", "SECTION")).toHaveValue("")
+    expect(errors).toEqual([])
+})
+
+test("an inherited value says where it comes from, an own value does not", async ({ page }) => {
+    const errors = await start(page)
+    const source = (p, tag) => page.locator(`#hud-properties [data-property="${p}"][data-el-tag="${tag}"] .prop-source`)
+    await expect(source("duration", "ARTICLE")).toHaveCount(0) // #a1 sets its own
+    await page.evaluate(() => playback.set_prop($("#a1"), "duration", null))
+    await expect(source("duration", "ARTICLE")).toHaveText("from section")
+    await tab(page, "Section")
+    await page.evaluate(() => playback.set_prop($("#a1").parent(), "duration", null))
+    await expect(source("duration", "SECTION")).toHaveText("from main")
+    await expect(source("transition", "SECTION")).toHaveCount(0) // a mere default comes from nowhere
+    expect(errors).toEqual([])
+})
+
+test("Escape on a button of the panel gives the keys back to the presentation first, then closes the panel", async ({ page }) => {
+    const errors = await start(page)
+    await page.locator("#hud-properties .prop-tabs button", { hasText: "Main" }).focus()
+    await page.keyboard.press("Escape")
+    await expect(page.locator("#hud-properties")).toBeVisible()
+    expect(await page.evaluate(() => $("#hud-properties")[0].contains(document.activeElement))).toBe(false)
+    await page.keyboard.press("Escape")
+    await expect(page.locator("#hud-properties")).toBeHidden()
+    expect(await page.evaluate(() => playback.hud.grid_visible)).toBe(false)
+    expect(errors).toEqual([])
+})
+
+test("the panorama row writes its tokens; x and y appear with a diagonal layout only", async ({ page }) => {
+    const errors = await start(page, POINTS, 2)
+    const panorama = field(page, "panorama", "IMG")
+    await panorama.fill("none 8s")
+    await panorama.press("Tab")
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-panorama"))).toBe("none 8s")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-panorama"))).toBeUndefined()
+
+    await expect(page.locator("#hud-properties [data-property=x]")).toHaveCount(0)
+    await tab(page, "Main")
+    await field(page, "spread-frames", "MAIN").selectOption("diagonal")
+    await expect(page.locator("#hud-properties [data-property=x][data-el-tag=ARTICLE]")).toHaveCount(1)
+    await expect(page.locator("#hud-properties [data-property=y][data-el-tag=ARTICLE]")).toHaveCount(1)
+    expect(errors).toEqual([])
+})
+
+test("the tag-names badge opens the tag naming dialog", async ({ page }) => {
+    const errors = await start(page)
+    await tab(page, "Main")
+    await page.locator("#hud-properties [data-property=tag-names][data-el-tag=MAIN] .prop-hotkey").click()
+    await expect(page.locator(".ZebraDialog")).toBeVisible()
+    expect(errors).toEqual([])
+})

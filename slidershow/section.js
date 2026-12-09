@@ -67,8 +67,8 @@ class SectionController {
             return
         }
         pl.changes.undoable(`Rename section ${this.getSectionName($section)}`,
-            () => name ? $section.attr("sli-title", name) : $section.removeAttr("sli-title"),
-            () => old ? $section.attr("sli-title", old) : $section.removeAttr("sli-title"),
+            () => prop_write($section, "title", name),
+            () => prop_write($section, "title", old),
             () => pl.reset())
     }
 
@@ -529,7 +529,7 @@ class SectionController {
                     // separate from sli-name (the stable key sections are matched/reused by) – renaming
                     // a tag later only refreshes sli-title on the next regroup, sli-name never changes.
                     if (refreshTitle) {
-                        title ? section.setAttribute("sli-title", title) : section.removeAttribute("sli-title")
+                        prop_write(section, "title", title)
                     }
                     if (attached) {
                         placeholder.replaceWith(section)

@@ -42,6 +42,13 @@ class PropertyPanel {
         this._scheduled = false
         /** A field is previewing its value: its own write must not re-render the panel under the typing user. */
         this._previewing = false
+        /** Bumped by every property write – the rendered Section and Main tabs are reused until it moves. */
+        this._generation = 0
+        /**
+         * The Section and Main tabs as last rendered, for the next frame under the same ancestors to reuse.
+         * @type {?{key: any[], $levels: Partial<Record<PanelLevel, JQuery>>}}
+         */
+        this._ancestors = null
 
         document.addEventListener("sli-prop", e => this._on_prop(/** @type {CustomEvent} */(e).detail))
         // Capture on window: it runs before WebHotkeys' own capture listener on document, so the panel's
@@ -73,6 +80,20 @@ class PropertyPanel {
     }
 
     /**
+     * Show a group of the panel – open the panel and unfold the group, even if the user had folded it, so
+     * that the result of an action outside of the panel is actually visible (ex: marking a video's trim).
+     * @param {string} group One of `PROPERTY_GROUPS`.
+     */
+    async reveal(group) {
+        this.openGroups.add(group)
+        if (this.visible) {
+            await this.render()
+        } else {
+            await this.toggle()
+        }
+    }
+
+    /**
      * Something changed – re-render once the current task is through (many writes come in a burst).
      */
     changed() {
@@ -94,6 +115,7 @@ class PropertyPanel {
      * @param {{el: Element, property: string}} detail
      */
     _on_prop({ el, property }) {
+        this._generation++
         // the point editors reread their list (ex: after an undo) – unless the write was their own
         for (const editor of Object.values(this._points)) {
             if (editor && property === editor.p) {
@@ -106,16 +128,22 @@ class PropertyPanel {
     }
 
     /**
-     * Drop what belonged to the previous frame (`Hud.refresh()` on every frame change).
+     * Follow the new frame (`Hud.refresh()` on every frame change).
+     * @returns {Promise<void>}
      */
-    frame_changed() {
+    async frame_changed() {
+        this._drop_points()
+        if (this.visible) {
+            await this.render()
+        }
+    }
+
+    /** Drop the point editors of a frame we are no longer at. */
+    _drop_points() {
         if (this._pointsFrame && this._pointsFrame !== this.playback.frame) {
             Object.values(this._points).forEach(editor => editor?.blur())
             this._points = { "step-points": null, "video-points": null }
             this._pointsFrame = null
-        }
-        if (this.visible) {
-            this.render()
         }
     }
 
@@ -124,6 +152,7 @@ class PropertyPanel {
         this.$root.empty()
         this._points = { "step-points": null, "video-points": null }
         this._pointsFrame = null
+        this._ancestors = null
     }
 
     /**
@@ -139,7 +168,7 @@ class PropertyPanel {
             return null
         }
         if (this._pointsFrame !== frame) {
-            this.frame_changed()
+            this._drop_points()
             this._pointsFrame = frame
         }
         return this._points[p] ??= new PointsEditor(this.playback, $actor, p)
@@ -155,6 +184,13 @@ class PropertyPanel {
         Object.values(this._points).forEach(editor => editor?.activePoint && editor.leave())
     }
 
+    /** @returns {ActorKind} What the current frame shows – decides which properties are offered. */
+    _kind() {
+        const frame = this.playback.frame
+        const $actor = frame.$actor
+        return /** @type {ActorKind} */ ($actor.length ? $actor.prop("tagName").toLowerCase() : frame.$frame.is("article-map") ? "map" : "text")
+    }
+
     /**
      * The rows of the current frame, by level: the media and the frame itself, then every section around
      * it, then main. A property appears on each level it may be set on (`PropertyDef.levels`).
@@ -164,7 +200,7 @@ class PropertyPanel {
         const pl = this.playback
         const frame = pl.frame
         const $actor = frame.$actor
-        const kind = /** @type {ActorKind} */ ($actor.length ? $actor.prop("tagName").toLowerCase() : "text")
+        const kind = this._kind()
         const visible = (/** @type {PropertyDef} */ def) => (!def.kinds || def.kinds.includes(kind)) && (!def.when || def.when(pl))
         const rows_of = (/** @type {PropertyLevel} */ level, /** @type {Element} */ el) => Object.entries(PROPERTIES)
             .filter(([, def]) => def.levels.includes(level) && visible(def))
@@ -193,6 +229,12 @@ class PropertyPanel {
         const frame = this.playback.frame
         const blocks = this._rows()
         const actorRowsShared = frame.$frame.find("video, img").length > 1
+        // Browsing the frames of one section changes the Frame tab only: the Section and Main tabs are the
+        // same rows of the same elements, unless a property was written since (or the frame shows another
+        // kind of media, which offers other properties).
+        const key = [this._generation, this._kind(), ...blocks.filter(b => b.level !== "Frame").map(b => b.el)]
+        const reused = this._ancestors && arraysEqual(this._ancestors.key, key) ? this._ancestors.$levels : {}
+        Object.values(reused).forEach($level => $level.detach()) // out of the way of the empty() below, events kept
 
         const $filter = $("<input/>", { type: "search", placeholder: "🔍 Filter properties…", "class": "prop-filter" })
             .val(this._query ?? "")
@@ -201,6 +243,10 @@ class PropertyPanel {
         const $levels = {}
 
         for (const block of blocks) {
+            if (reused[block.level]) {
+                $levels[block.level] = reused[block.level]
+                continue
+            }
             const $level = $levels[block.level] ??= $("<div/>", { "class": "prop-tab-content", "data-level": block.level })
             if (block.level === "Section" && blocks.filter(b => b.level === "Section").length > 1) {
                 const title = block.el.getAttribute("sli-title") || block.el.id || "section"
@@ -258,6 +304,7 @@ class PropertyPanel {
             this.activeLevel = "Frame"
         }
 
+        this._ancestors = { key, $levels: { Section: $levels.Section, Main: $levels.Main } }
         $filter.on("input", () => this._filter(String($filter.val())))
         this.$root.empty().append(
             $("<p/>", { "class": "prop-hint", "text": "Properties panel (Alt+P) · Ctrl+↑↓ rows · Alt+PageUp/Down tabs" }),
@@ -265,6 +312,10 @@ class PropertyPanel {
         this._activate(this.activeLevel)
         if (this._query) {
             this._filter(this._query)
+        } else { // a reused tab: its groups follow what was folded meanwhile on another tab
+            this.$root.find(".prop-group").each((_, details) => {
+                /** @type {HTMLDetailsElement} */ (details).open = this.openGroups.has(details.dataset.group)
+            })
         }
         this.$root.scrollTop(scroll)
         if (focus) {
@@ -320,11 +371,20 @@ class PropertyPanel {
         const $row = $("<div/>", { "class": "prop-row", "data-property": p, "data-el-tag": el.tagName })
             .toggleClass("prop-own", own !== null)
             .append(this._label(p, `${p}${qualifier}`), this._field(row, own))
+        if (own === null && def.type !== "points") {
+            // where an inherited value comes from (a mere default comes from nowhere)
+            const $source = $(el).parent().closest(`[sli-${p}]`)
+            if ($source.length) {
+                $row.append($("<span/>", { "class": "prop-source", text: `from ${$source.prop("tagName").toLowerCase()}` }))
+            }
+        }
         if (def.hotkey) {
+            const view_pref = this.playback.is_view_pref(el, p)
             $row.append($("<button/>", {
                 type: "button", "class": "prop-hotkey", text: `⌨ ${def.hotkey}`,
-                title: `Also changed by ${def.hotkey}${def.view_pref ? " – a viewing preference: no undo, kept in the URL" : ""}`,
-            }).on("click", () => def.action ? def.action(this.playback) : wh.simulate(def.hotkey)))
+                title: `Also changed by ${def.hotkey}${view_pref ? " – a viewing preference: no undo, kept in the URL" : ""}`,
+            }).toggleClass("prop-view-pref", view_pref)
+                .on("click", () => def.action ? def.action(this.playback) : wh.simulate(def.hotkey)))
         }
         if (def.button && level === "actor" && def.button.when(this.playback)) {
             $row.append($("<button/>", { type: "button", "class": "prop-action", text: def.button.text, title: def.button.title })

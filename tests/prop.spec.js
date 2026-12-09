@@ -17,7 +17,7 @@ test("prop() walks element → article → section → main with type coercion",
         numeric: prop("playback-rate", $("#a3")),
         string_false: prop("start", $("#a3")),
         prop_default: prop("thumb", $("#a1")),
-        custom_default: prop("fit", $("#a1"), "custom"),
+        custom_default: prop("fit", $("#a1"), { def: "custom" }),
     }))
 
     expect(values).toEqual({
@@ -131,9 +131,9 @@ test("prop() options: a fallback property, and the live CSS of an actor", async 
     await expect(page.locator("#start")).toBeVisible()
     const r = await page.evaluate(() => {
         const $a1 = $("#a1")
-        const fallback = prop("step-duration", $a1, null, { fallback: "duration" })
+        const fallback = prop("step-duration", $a1, { fallback: "duration" })
         $a1.css("rotate", "33deg")
-        return { fallback, css: prop("rotate", $a1, null, { css: true }), dom: prop("rotate", $a1) }
+        return { fallback, css: prop("rotate", $a1, { css: true }), dom: prop("rotate", $a1) }
     })
     expect(r).toEqual({ fallback: 1, css: 33, dom: 90 })
 })
@@ -157,7 +157,7 @@ test("prop() fallback: only when the fallback is set, otherwise the property's o
     await expect(page.locator("#start")).toBeVisible()
     const r = await page.evaluate(() => {
         const $a1 = $("#a1")
-        const read = () => prop("step-transition-duration", $a1, null, { fallback: "transition-duration" })
+        const read = () => prop("step-transition-duration", $a1, { fallback: "transition-duration" })
         const unset = read()
         prop_write($main, "transition-duration", 0)
         const fallback = read()
@@ -168,4 +168,33 @@ test("prop() fallback: only when the fallback is set, otherwise the property's o
         return { unset, fallback, own }
     })
     expect(r).toEqual({ unset: 1, fallback: 0, own: 2 })
+})
+
+test("every property read through prop() is declared, with its default, in PROPERTIES", async ({ page }) => {
+    await page.goto(FIXTURE)
+    await expect(page.locator("#start")).toBeVisible()
+    const values = await page.evaluate(() => ({
+        animate: prop("map-animate", $("#a1")),
+        geometry: prop("map-geometry-show", $("#a1")),
+        criterion: prop("map-geometry-criterion", $("#a1")),
+        tag_names: prop("tag-names", $("#a1")),
+        tag_hidden_mode: prop("tag-hidden-mode", $main),
+    }))
+    expect(values).toEqual({ animate: true, geometry: false, criterion: "", tag_names: "", tag_hidden_mode: "dim" })
+})
+
+test("renaming a section or the presentation is seen by prop() at once", async ({ page }) => {
+    await page.goto(FIXTURE + "#1?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
+    const r = await page.evaluate(() => {
+        const $section = $("#a1").closest("section")
+        const before = prop("title", $section) // cached
+        let fired = 0
+        document.addEventListener("sli-prop", () => fired++)
+        playback.section_controller.renameSection($section, "Renamed")
+        const section = prop("title", $section)
+        playback.set_presentation_name("Show")
+        return { before, section, main: prop("title", $main), fired: fired >= 2 }
+    })
+    expect(r).toEqual({ before: undefined, section: "Renamed", main: "Show", fired: true })
 })

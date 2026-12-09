@@ -146,6 +146,18 @@ class Operation {
     }
 
     /**
+     * Keys that belong to something else than the hotkeys right now – WebHotkeys' `ignore` (launch.js) leaves
+     * them alone, to their own listener or to the focused element's native action:
+     *  - a plain arrow panning a zoomed-in photo (`FrameZoom.owns()`), not stepping the playback.
+     * @param {?HTMLElement} active The focused element.
+     * @param {KeyboardEvent} e
+     * @returns {boolean}
+     */
+    static keyOwnedElsewhere(active, e) {
+        return Boolean(typeof playback !== "undefined" && playback?.frame?.zoom?.owns(e))
+    }
+
+    /**
      * Silence every hotkey until the returned release() is called – for an input living outside of any
      * modal (the inline section rename in the grid), where WebHotkeys would still let Ctrl+C/V, digits
      * and the other non-typing keys through. A Zebra_Dialog modal needs nothing of this: the `modal`
@@ -689,7 +701,7 @@ class Operation {
         }
 
         function rotate(deg) {
-            const old = prop("rotate", act(), null, { css: true })
+            const old = prop("rotate", act(), { css: true })
             pl.set_prop(act(), "rotate", (old + deg) % 360, { title: `Rotate ${deg}°` })
         }
     }
@@ -746,24 +758,12 @@ class Operation {
                 () => {
                     frame.setVideoCut($actor, after.start, after.stop)
                     pl.hud.playback_icon(`${which === "start" ? "⏱▶" : "⏱■"} ${time}s`)
-                    revealVideoCutInput()
+                    pl.hud.propertyPanel.reveal("Video")
                 },
                 () => {
                     frame.setVideoCut($actor, before.start, before.stop)
-                    revealVideoCutInput()
+                    pl.hud.propertyPanel.reveal("Video")
                 })
-
-            // Opens the panel (like addPoint()) and force-opens the Video group even if the user had
-            // collapsed it earlier, so the result of the mark is always actually visible, not just
-            // written to the DOM.
-            async function revealVideoCutInput() {
-                pl.hud.propertyPanel.openGroups.add("Video")
-                if (!pl.hud.properties_visible) {
-                    await pl.hud.toggle_properties()
-                } else {
-                    pl.hud.propertyPanel.render()
-                }
-            }
         }
     }
 
@@ -981,8 +981,10 @@ class Operation {
             // the overlays, one per press: the palette (shown alone), the menu (the palette with it)...
             [() => hud.palette_visible && !hud.menu_visible, () => hud.palette.hide()],
             [() => hud.menu_visible, () => hud.show_menu(false)],
-            // ...a field without an Escape of its own: leave it (ex: the panel's filter, focused on opening)...
-            [() => Operation.isTextField(document.activeElement), () => /** @type {HTMLElement} */ (document.activeElement).blur()],
+            // ...a field without an Escape of its own, or any control of the panel: leave it (ex: the panel's
+            // filter, focused on opening), the keys are the presentation's again...
+            [() => Operation.isTextField(document.activeElement) || hud.$hud_properties[0].contains(document.activeElement),
+                () => /** @type {HTMLElement} */ (document.activeElement).blur()],
             // ...the panel
             [() => hud.properties_visible, () => hud.toggle_properties()],
             // a zoomed-in photo or video

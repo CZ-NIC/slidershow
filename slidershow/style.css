@@ -2058,6 +2058,13 @@ frame-preview {
                 font-style: italic;
             }
 
+            /* which ancestor an inherited value comes from */
+            .prop-source {
+                font-size: 75%;
+                opacity: 0.6;
+                white-space: nowrap;
+            }
+
             .prop-hotkey,
             .prop-reset,
             .prop-action {
@@ -2074,6 +2081,11 @@ frame-preview {
             .prop-hotkey {
                 font-family: monospace;
                 opacity: 0.7;
+
+                /* a viewing preference (no undo, kept in the URL) */
+                &.prop-view-pref {
+                    border-style: dashed;
+                }
 
                 &:hover {
                     opacity: 1;
