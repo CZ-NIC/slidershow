@@ -440,3 +440,53 @@ test("moving within a section keeps the Section and Main tabs, yet they show eve
     await expect(field(page, "duration", "SECTION")).toHaveValue("")
     expect(errors).toEqual([])
 })
+
+test("an inherited value says where it comes from, an own value does not", async ({ page }) => {
+    const errors = await start(page)
+    const source = (p, tag) => page.locator(`#hud-properties [data-property="${p}"][data-el-tag="${tag}"] .prop-source`)
+    await expect(source("duration", "ARTICLE")).toHaveCount(0) // #a1 sets its own
+    await page.evaluate(() => playback.set_prop($("#a1"), "duration", null))
+    await expect(source("duration", "ARTICLE")).toHaveText("from section")
+    await tab(page, "Section")
+    await page.evaluate(() => playback.set_prop($("#a1").parent(), "duration", null))
+    await expect(source("duration", "SECTION")).toHaveText("from main")
+    await expect(source("transition", "SECTION")).toHaveCount(0) // a mere default comes from nowhere
+    expect(errors).toEqual([])
+})
+
+test("Escape on a button of the panel gives the keys back to the presentation first, then closes the panel", async ({ page }) => {
+    const errors = await start(page)
+    await page.locator("#hud-properties .prop-tabs button", { hasText: "Main" }).focus()
+    await page.keyboard.press("Escape")
+    await expect(page.locator("#hud-properties")).toBeVisible()
+    expect(await page.evaluate(() => $("#hud-properties")[0].contains(document.activeElement))).toBe(false)
+    await page.keyboard.press("Escape")
+    await expect(page.locator("#hud-properties")).toBeHidden()
+    expect(await page.evaluate(() => playback.hud.grid_visible)).toBe(false)
+    expect(errors).toEqual([])
+})
+
+test("the panorama row writes its tokens; x and y appear with a diagonal layout only", async ({ page }) => {
+    const errors = await start(page, POINTS, 2)
+    const panorama = field(page, "panorama", "IMG")
+    await panorama.fill("none 8s")
+    await panorama.press("Tab")
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-panorama"))).toBe("none 8s")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-panorama"))).toBeUndefined()
+
+    await expect(page.locator("#hud-properties [data-property=x]")).toHaveCount(0)
+    await tab(page, "Main")
+    await field(page, "spread-frames", "MAIN").selectOption("diagonal")
+    await expect(page.locator("#hud-properties [data-property=x][data-el-tag=ARTICLE]")).toHaveCount(1)
+    await expect(page.locator("#hud-properties [data-property=y][data-el-tag=ARTICLE]")).toHaveCount(1)
+    expect(errors).toEqual([])
+})
+
+test("the tag-names badge opens the tag naming dialog", async ({ page }) => {
+    const errors = await start(page)
+    await tab(page, "Main")
+    await page.locator("#hud-properties [data-property=tag-names][data-el-tag=MAIN] .prop-hotkey").click()
+    await expect(page.locator(".ZebraDialog")).toBeVisible()
+    expect(errors).toEqual([])
+})

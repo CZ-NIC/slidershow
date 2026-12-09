@@ -2058,6 +2058,13 @@ frame-preview {
                 font-style: italic;
             }
 
+            /* which ancestor an inherited value comes from */
+            .prop-source {
+                font-size: 75%;
+                opacity: 0.6;
+                white-space: nowrap;
+            }
+
             .prop-hotkey,
             .prop-reset,
             .prop-action {
