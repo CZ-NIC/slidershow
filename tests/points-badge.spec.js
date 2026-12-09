@@ -183,3 +183,38 @@ test("a just-added point gets a details row with transition/duration inputs and 
     await page.evaluate(() => playback.changes.undo())
     await expect.poll(points).toEqual([[x, y, zoom, 2.5]])
 })
+
+test("Space or Enter on a control of the badge acts on the control, not on the presentation", async ({ page }) => {
+    const errors = []
+    page.on("pageerror", e => errors.push(e.message))
+    await start(page, "#2?start&editing") // an image with no points yet
+    await page.evaluate(() => {
+        playback.play_pause(false)
+        // what the presentation's own Space / Enter / "m" would do
+        window.calls = []
+        for (const name of ["goNext", "play_pause"]) {
+            const original = playback[name].bind(playback)
+            playback[name] = (...args) => { calls.push(name); return original(...args) }
+        }
+        const grid = playback.hud.toggle_grid.bind(playback.hud)
+        playback.hud.toggle_grid = (...args) => { calls.push("grid"); return grid(...args) }
+        const map = playback.hud_map.toggle.bind(playback.hud_map)
+        playback.hud_map.toggle = (...args) => { calls.push("map"); return map(...args) }
+    })
+    await page.keyboard.press("Alt+s")
+    await page.keyboard.press("Alt+s")
+    const remove = page.locator("#hud-points .hud-point-details .hud-point-remove")
+    const points = () => page.evaluate(() => JSON.parse(playback.frame.$actor.attr("sli-step-points") || "[]").length)
+    await expect.poll(points).toBe(2)
+
+    await remove.focus()
+    await page.keyboard.press("Space") // the button's own click – not "Next"
+    await expect.poll(points).toBe(1)
+    await page.keyboard.press("Alt+s")
+    await remove.focus()
+    await page.keyboard.press("m") // a single letter (here "toggle the map") is not the presentation's either
+    await page.keyboard.press("Enter") // the button's own click – not "open the grid"
+    await expect.poll(points).toBe(1)
+    expect(await page.evaluate(() => calls)).toEqual([])
+    expect(errors).toEqual([])
+})

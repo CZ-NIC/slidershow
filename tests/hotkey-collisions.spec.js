@@ -14,6 +14,8 @@ const fixture = name => "file://" + path.resolve(__dirname, `fixtures/${name}.ht
 const ALLOWED = [
     // the grid's cursor keys (arrows, PageUp/Down, Space) take over the playthrough's while it is open
     ["Playthrough", "Grid"],
+    // …and its Delete / Shift+Delete (the selection) over editing's (the frame, the element)
+    ["Editing", "Grid"],
 ]
 
 /** The live hotkeys grouped by their combination; a combination claimed twice within one scope is reported. */
@@ -50,6 +52,8 @@ for (const [label, name, hash] of [
     ["editing and tagging", "tags", "&editing&tagging"],
     ["the grid", "tags", "&grid"],
     ["the grid in tagging mode", "tags", "&grid&tagging"],
+    ["the grid in editing mode", "tags", "&grid&editing"],
+    ["a video in editing and tagging mode", "video-points", "&editing&tagging"],
     ["the properties panel", "tags", "&properties"],
 ]) {
     test(`no two live hotkeys share a key: ${label}`, async ({ page }) => {
