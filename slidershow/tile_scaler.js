@@ -370,6 +370,7 @@ class TileScaler {
      * @param {Frame} frame
      */
     async _fallback(canvas, frame) {
+        const tile = canvas.closest("frame-preview")
         try {
             if (!canvas.isConnected) {
                 return
@@ -383,7 +384,7 @@ class TileScaler {
                 canvas.replaceWith(original[0])
             }
         } finally {
-            canvas.closest("frame-preview")?.classList.remove("scaling")
+            tile?.classList.remove("scaling")
         }
     }
 

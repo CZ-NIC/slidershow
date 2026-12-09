@@ -616,6 +616,8 @@ class Frame {
      * @returns {Promise}
      */
     static async _load_media($el, el, frame = null) {
+        // Taken before the first await – an unload_media() during the READ_SRC read must count as well.
+        const gen = Number($el.data("load-gen") || 0)
         const src = (await $el.data(READ_SRC)?.(true)) || $el.attr("sli-src")
         if (!src) { // no place to set the src from
             return null
@@ -627,7 +629,6 @@ class Frame {
         // behind, or the data saver switched on) while it is still in flight. Every assignment below is
         // gated on this token, bumped by unload_media(), so a late arrival cannot paint itself over
         // whatever the element holds by then.
-        const gen = Number($el.data("load-gen") || 0)
         const stale = () => Number($el.data("load-gen") || 0) !== gen
         // The current frame (distance 0) loads immediately; everything else queues on the given limiter,
         // ranked around wherever the presenter is looking (the grid's scroll position while it is open).
