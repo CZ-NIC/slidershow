@@ -636,7 +636,9 @@ class GridController {
                  * @param {HTMLElement} button
                  */
                 (button) => () => {
-                    const section = this.hud.playback.frame.$frame.closest("section")
+                    // the pinned ribbon's section if there is one (that is what Ctrl+Arrow moves too),
+                    // else the one the cursor frame is in
+                    const section = this.pasteTarget?.is("section") ? this.pasteTarget : this.hud.playback.frame.$frame.closest("section")
                     if (!section.length) { // we do not support ex. ordering frames directly in main
                         this.hud.info("The frame is not in any section")
                         return
@@ -664,36 +666,36 @@ class GridController {
                 () => this.hud.grid_visible,
                 navtext
             ])
-            const cap = text => text.charAt(0).toUpperCase() + text.slice(1)
-            // Searchable names: "Add subsection to the beginning", "Sort frames by name ⇓", "Delete section"…
-            const rowButtonNames = {
-                "untag-all": `Untag all frames in ${navtext}`,
-                "flatten-subsections": `Flatten subsections of ${navtext}`,
-                "delete": `Delete ${navtext}`,
+            const scope = navtext === "section" ? "this section" : "the presentation"
+            /** Searchable names: "Add subsection to the beginning of this section", "Move section up"… */
+            const name = (/** @type {HTMLElement} */ btn) => {
+                const text = $(btn).text().trim(), param = btn.dataset.param
+                switch (btn.dataset.role) {
+                    case "add-subsection": return `Add subsection to the ${param === "before" ? "beginning" : "end"} of ${scope}`
+                    case "sort-sections": return `Sort subsections of ${scope} ${text}`
+                    case "flatten-subsections": return `Flatten subsections of ${scope}`
+                    case "collapse-all": return `Collapse all subsections of ${scope}`
+                    case "expand-all": return `Expand all subsections of ${scope}`
+                    case "untag-all": return `Untag all frames in ${scope}`
+                    case "move-up": return "Move section up, before the previous one"
+                    case "move-down": return "Move section down, after the next one"
+                    case "indent": return "Indent section into the one above"
+                    case "outdent": return "Outdent section out of its parent"
+                    case "delete": return `Delete ${scope}`
+                    case "import": return `Add media frame to ${scope}`
+                    case "new-frame": return `Add text frame to ${scope}`
+                    case "regroup": return `Regroup frames of ${scope} ${text}`
+                    default: return btn.dataset.role.match(/^(name|date)-/) ? `Order frames of ${scope} ${text}` : text
+                }
             }
-
-            $sc.find(".section-menu").each((_, menu) => {
-                const group = $(menu).find("span").first().text().replace(" ▾", "").trim()
-                const label = $(menu).closest(".section-menu-row").find(".section-menu-row-label").first().text().trim()
-                    .replace(/s$/, "") // "frames" -> "frame"
-                $(menu).find("button").each((_, btn) => {
-                    const text = $(btn).text()
-                    // "Add subsection to the beginning", "Sort frame by name ⇓", "Collapse all subsection"
-                    addCmd(cap(text.startsWith(group) ? `${text} ${label}` : `${group} ${label} ${text}`), btn)
-                })
-            })
-
-            $sc.find(".section-menu-row > button").each((_, btn) => {
-                addCmd(rowButtonNames[btn.dataset.role] || cap($(btn).text()), btn)
-            })
+            $sc.find("button[data-role]").each((_, btn) => { addCmd(name(btn), btn) })
         }
         return commands
     }
 
 
-    // Row 1 (subsection ops + container-level misc) sits level with the title – it's the first line of
-    // .section-menus, which is a flex sibling of .section-title. Row 2 (own-frame ops) is a second line
-    // below it. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
+    // Row 1 (subsection ops + container-level misc) and row 2 (own-frame ops) float side by side on the
+    // title line (.section-menus, see style.css); only a narrow window wraps row 2 below. Shared by <main> and <section> alike – both can hold subsections and loose frames at once.
     // Only the row-1 tail differs: a section can be deleted, the presentation can't; only the presentation
     // shows the tag-filter.
     _subsectionMenuRow = `<span class="section-menu-row-label">subsection</span>

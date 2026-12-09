@@ -110,18 +110,24 @@ test("section moves are undoable and redoable", async ({ page }) => {
     expect(await outline(page)).toBe("S1,S2,S4,S3(S3-sub)")
 })
 
-test("dragging a ribbon onto the upper half of another drops it as a sibling in that gap, not nested", async ({ page }) => {
+test("dropping a ribbon anywhere on another one puts it in the gap above it, as a sibling – never nested by accident", async ({ page }) => {
     await openGrid(page)
-    await dragRibbon(page, "S3", "S2", 0.25)
-    await expect(ribbon(page, "S2")).toHaveClass(/section-drop-before/) // the indicator: a bar above S2
-    await page.mouse.up()
-    expect(await outline(page)).toBe("S1,S3(S3-sub),S2,S4")
+    for (const frac of [0.1, 0.9]) {
+        await dragRibbon(page, "S3", "S2", frac)
+        await expect(ribbon(page, "S2")).toHaveClass(/section-drop-before/) // the indicator: a bar above S2
+        await expect(ribbon(page, "S2")).toHaveAttribute("data-drop-label", "⤒ Move before S2")
+        await page.mouse.up()
+        expect(await outline(page)).toBe("S1,S3(S3-sub),S2,S4")
+        await page.evaluate(() => playback.changes.undo())
+    }
 })
 
-test("dragging a ribbon onto the lower half nests it, with an 'into' indicator", async ({ page }) => {
+test("holding a dragged ribbon still over another one nests it there, with an 'into' indicator", async ({ page }) => {
     await openGrid(page)
-    await dragRibbon(page, "S1", "S2", 0.75)
-    await expect(ribbon(page, "S2")).toHaveClass(/section-drop-into/)
+    await dragRibbon(page, "S1", "S2", 0.5)
+    await expect(ribbon(page, "S2")).toHaveClass(/section-drop-before/)
+    await expect(ribbon(page, "S2")).toHaveClass(/section-drop-into/, { timeout: 3000 }) // the mouse rests
+    await expect(ribbon(page, "S2")).toHaveAttribute("data-drop-label", "⤓ Move into S2")
     await page.mouse.up()
     expect(await outline(page)).toBe("S2(S1),S3(S3-sub),S4")
     await page.evaluate(() => playback.changes.undo())

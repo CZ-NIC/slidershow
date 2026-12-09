@@ -106,3 +106,27 @@ test("arrows pan a zoomed photo, but not while typing into a form control (prope
     await page.keyboard.press("ArrowUp")
     await expect.poll(position).not.toEqual(before)
 })
+
+test("with a sli-thumb, the zoomed photo's grid tile shows the whole photo too", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [40, 30, 3], { transition: 0 }))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].style.scale)).not.toBe("")
+    const styles = await page.evaluate(async () => {
+        // (a thumbnail is derived from a `sli-src` – here the very same inline picture)
+        const src = playback.frame.$actor.attr("src")
+        playback.frame.$actor.attr({ "sli-src": src, "sli-thumb": src })
+        prop_invalidate()
+        const html = await playback.frame.get_preview_thumb()
+        return $("<div>").html(html).find("img, video").toArray().map(el => [el.style.scale, el.style.translate])
+    })
+    expect(styles.length).toBeGreaterThan(0)
+    for (const s of styles) expect(s).toEqual(["", ""])
+})
+
+test("a PDF page (current step state kept) keeps the zoom", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [40, 30, 3], { transition: 0 }))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].style.scale)).not.toBe("")
+    const scale = await page.evaluate(() => $("<div>").html(playback.frame.get_preview(true, true)).find("img, video")[0].style.scale)
+    expect(scale).toBe("3")
+})

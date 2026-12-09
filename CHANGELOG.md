@@ -36,9 +36,9 @@
 ### Grid
 * enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen
 * fix: a photo zoomed in before a cut/paste/move showed up zoomed (a piece of sky) in the grid – thumbnails always show the whole photo
-* enh: the menus shown when hovering a section header float over the photos below instead of pushing them down
-* fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon shows where it drops (a bar between sections, an outline to nest) and nests only when dropped into a section
-* enh: every grid ribbon button is searchable in the command palette by a clear name, with new "Add section here / at the beginning / at the end", "Clear tag filter" and retry commands
+* enh: the menus shown when hovering a section header sit on the header's own line, right of its name (a narrow window wraps the rest just below), so they no longer push the photos down and every item is reachable with the mouse
+* fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon drops it as a sibling right above the section it is released on ("Move before …"), and nests it only when held still over that section for a moment ("Move into …")
+* enh: every grid ribbon button is searchable in the command palette by a clear name ("Move section up, before the previous one", "Add subsection to the beginning of this section"…) and acts on the pinned section; new "Add section here" (an empty section right after the current frame, ready for <kbd>Ctrl+V</kbd>), "Add section at the beginning / at the end", "Clear tag filter" and retry commands
 
 ### Tagging
 * fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip

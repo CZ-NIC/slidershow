@@ -41,8 +41,36 @@ test("sections can be added from the palette", async ({ page }) => {
 test("the grid ribbon buttons are named searchably in the palette", async ({ page }) => {
     await page.goto(FIXTURE + "#1?start&grid")
     const commands = await descriptions(page)
-    expect(commands).toContain("Add subsection to the beginning")
-    expect(commands).toContain("Add frame media")
-    expect(commands).toContain("Delete section")
-    expect(commands).toContain("Untag all frames in presentation")
+    expect(commands).toContain("Add subsection to the beginning of this section")
+    expect(commands).toContain("Add media frame to this section")
+    expect(commands).toContain("Delete this section")
+    expect(commands).toContain("Untag all frames in the presentation")
+    expect(commands).toContain("Move section up, before the previous one")
+})
+
+test("'Add section here' puts an empty section right after the current frame, pinned in the grid", async ({ page }) => {
+    await page.goto(FIXTURE + "#1?start&grid")
+    await expect(page.locator("#hud-grid frame-preview").first()).toBeAttached()
+    const current = await page.evaluate(() => playback.frame.$frame[0].outerHTML)
+    await page.evaluate(() => playback.hud.palette._commands.find(c => c.description === "Add section here").callback())
+    const placed = await page.evaluate(current => {
+        const $s = playback.hud.grid.pasteTarget
+        return [$s?.is("section"), $s?.children().length, $s?.prev()[0]?.outerHTML === current]
+    }, current)
+    expect(placed).toEqual([true, 0, true])
+    await page.evaluate(() => playback.changes.undo())
+    expect(await page.evaluate(() => $("main section:empty").length)).toBe(0)
+})
+
+test("a ribbon command from the palette acts on the pinned ribbon's section", async ({ page }) => {
+    await page.goto(FIXTURE + "#1?start&grid")
+    await expect(page.locator("#hud-grid frame-preview").first()).toBeAttached()
+    const names = await page.evaluate(() => {
+        $main.append($("<section sli-name='Other'><article>o</article></section><section sli-name='Pinned'><article>x</article></section>"))
+        playback.reset()
+        playback.hud.grid.togglePasteTarget($("section[sli-name='Pinned']"))
+        playback.hud.palette._commands.find(c => c.description === "Move section up, before the previous one").callback()
+        return $main.children("section[sli-name]").map((_, s) => s.getAttribute("sli-name")).get()
+    })
+    expect(names).toEqual(["Pinned", "Other"]) // not the cursor frame's section
 })

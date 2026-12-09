@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <script>if (!location.hash) location.hash = "#1?start&grid"</script>
+    <script src="../../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- Demo: section hover menus on the ribbon line, moving sections (keys, menu, drag), palette names.
+         Personal media, absolute paths. -->
+    <main>
+<section sli-name="Příjezd"><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004435.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112516.jpg" /></article></section>
+<section sli-name="Pláže"><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112558.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /></article><section sli-name="Sever"><article><img src="file:///home/edvard/edvard/www/slidershow/kontakt.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /></article></section>
+<section sli-name="Jih"><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004435.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112516.jpg" /></article></section>
+<section sli-name="Západ s velmi dlouhým názvem"><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112558.jpg" /></article></section>
+</section>
+<section sli-name="Hory"><article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/kontakt.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004432.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_004435.jpg" /></article></section>
+<section sli-name="Město"><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112516.jpg" /></article><article><img src="file:///home/edvard/edvard/www/slidershow/20230223_112558.jpg" /></article></section>
+<section sli-name="Odjezd"><article><img src="file:///home/edvard/edvard/www/slidershow/20230305_131924.jpg" /></article></section>
+    </main>
+    <div style="position:fixed;bottom:8px;left:8px;z-index:100;max-width:36em;padding:6px 10px;background:#ffe;color:#000;font:13px sans-serif;border-radius:4px">
+        <b>1) Menu sekce:</b> najeď na lištu sekce – menu je na stejném řádku vpravo od názvu, fotky pod ním
+        se nehnou; dojeď myší přímo na <i>frames add</i> / <i>order</i>. Zúž okno – co se nevejde, zalomí se pod lištu.<br>
+        <b>2) Přesun sekce:</b> klikni na lištu „Město“ (připíchne se) a <kbd>Ctrl+↑</kbd> – přeskočí právě jednu
+        sousední sekci („Hory“), celou i s podsekcemi. Nebo menu <i>move ▾</i> (up/down/indent/outdent).<br>
+        <b>3) Tažení lišty:</b> pusť lištu na jinou lištu → „Move before …“ (sourozenec nad ní). Podrž ji chvíli
+        v klidu → „Move into …“ (vnoří se). <kbd>Ctrl+Z</kbd> vrací.<br>
+        <b>4) Paleta</b> (<kbd>/</kbd>): „move section“, „add section here“, „add subsection beginning“.
+    </div>
+</body>
+
+</html>

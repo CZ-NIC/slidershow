@@ -153,9 +153,10 @@ class SectionController {
      * Appends a new section to the $main and write the default options as attributes.
      * @param {JQuery<HTMLElement>} $supersection
      * @param {boolean} prepend
+     * @param {?JQuery} $after Put it right after this frame/section instead (as its sibling).
      * @returns {JQuery} Section
      */
-    insertNewSection($supersection, prepend = false) {
+    insertNewSection($supersection, prepend = false, $after = null) {
         const pl = this.playback
         const formData = new FormData(/** @type {HTMLFormElement} */ ($("#defaults")[0]))
         formData.delete('path') // path does not belong to <section>
@@ -167,7 +168,7 @@ class SectionController {
             .filter(([key, value]) => value !== '')))
             .appendTo($main)
         pl.changes.undoable("Insert new section",
-            () => prepend ? $section.prependTo($supersection) : $section.appendTo($supersection),
+            () => $after ? $section.insertAfter($after) : prepend ? $section.prependTo($supersection) : $section.appendTo($supersection),
             () => $section.detach(),
             () => pl.resetAndGo()
         )
@@ -256,7 +257,9 @@ class SectionController {
         const $neighbour = dir < 0 ? $section.prevAll("section").first() : $section.nextAll("section").first()
         const moved = $neighbour.length && this.moveSectionTo($section, $neighbour, dir < 0 ? "before" : "after")
         if (!moved) {
-            this.playback.hud.info(`This is already the ${dir < 0 ? "first" : "last"} section here`)
+            const parent = $section.parent("section").length ? "its parent section" : "the presentation"
+            this.playback.hud.info(`This is already the ${dir < 0 ? "first" : "last"} section in ${parent}`
+                + ($section.parent("section").length ? " – move ▾ outdent takes it out" : ""))
         }
         return !!moved
     }
