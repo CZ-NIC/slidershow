@@ -220,3 +220,26 @@ test("video cut trim lives in sli-src, survives unload/reload, and reaches the e
         fs.rmSync(EXPORTED, { force: true })
     }
 })
+
+test("Alt+, marks the trim start: the panel opens with its Video group unfolded; undo restores it", async ({ page }) => {
+    const errors = []
+    page.on("pageerror", e => errors.push(e.message))
+    await start(page, "#2?start&editing") // a video without points (they would jump around)
+    await page.evaluate(() => playback.play_pause(false))
+    await seek(page, 3)
+    // the group folded beforehand – the mark must still be seen
+    await page.keyboard.press("Alt+p")
+    await page.locator("#hud-properties .prop-tab-content.active details[data-group=Video] summary").click()
+    await page.keyboard.press("Alt+p")
+    await expect(page.locator("#hud-properties")).toBeHidden()
+
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.press("Alt+,")
+    await expect(page.locator("#hud-properties")).toBeVisible()
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Video]")).toHaveAttribute("open")
+    await expect(page.locator('#hud-properties [data-property="video-cut"] input')).toHaveValue("3")
+
+    await page.evaluate(() => playback.changes.undo())
+    await expect(page.locator('#hud-properties [data-property="video-cut"] input')).toHaveValue("")
+    expect(errors).toEqual([])
+})

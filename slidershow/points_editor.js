@@ -564,7 +564,7 @@ class PointsEditor {
         const zoomField = (/** @type {string} */ label, /** @type {string} */ key, /** @type {number} */ index, /** @type {string} */ title) => {
             const $input = number(point.position[index], {
                 min: 0, title,
-                placeholder: prop(index === 3 ? "step-transition-duration" : "step-duration", this.$actor, null, { fallback: index === 3 ? "transition-duration" : "duration" }),
+                placeholder: prop(index === 3 ? "step-transition-duration" : "step-duration", this.$actor, { fallback: index === 3 ? "transition-duration" : "duration" }),
             })
             $input
                 .on("input", () => {
@@ -778,7 +778,7 @@ class PointStep {
      */
     static fromActor(editor, $actor, videoStep) {
         const p = new PointStep(editor.zoom.get($actor), null, videoStep ? /** @type {HTMLVideoElement} */ ($actor[0]) : null)
-        const rotate = prop("rotate", $actor, null, { css: true })
+        const rotate = prop("rotate", $actor, { css: true })
         if (rotate) {
             p.position[5] = rotate
         }
@@ -876,7 +876,7 @@ class PointStep {
         const [left, top, scale, transition, , rotate] = this.position
         // Deferred: a synchronous move would land between the two clicks of a double-click on the pill.
         setTimeout(() => zoom.moveTo($actor, [left, top, scale], {
-            transition: transition ?? prop("step-transition-duration", $actor, null, { fallback: "transition-duration" }),
+            transition: transition ?? prop("step-transition-duration", $actor, { fallback: "transition-duration" }),
             rotate: rotate ?? prop("rotate", $actor),
         }), 0)
     }

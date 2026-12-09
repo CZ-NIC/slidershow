@@ -411,7 +411,7 @@ class Hud {
             this._resume_videos() // after goToFrame – it decides whether we land on the suspended frame at all
             this._updateGridStatusRow() // outstanding fetches (if any) keep running, just no longer shown
         }
-        this.playback.operation.grid.toggle(on)
+        this.playback.operation.sync_groups()
         this.playback.session.store()
     }
 

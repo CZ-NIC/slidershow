@@ -48,12 +48,11 @@ class Session {
                     break;
                 case "editing":
                     pl.editing_mode = true
-                    pl.operation.editing.enable()
+                    pl.operation.sync_groups()
                     break;
                 case "tagging":
                     pl.tagging_mode = true
-                    pl.operation.tagging.enable()
-                    pl.operation.displaceSeeking(true)
+                    pl.operation.sync_groups()
                     break;
                 case "tag-filter":
                     // Collect all tag-filter values (may appear multiple times)

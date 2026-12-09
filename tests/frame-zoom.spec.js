@@ -62,7 +62,7 @@ test("arrows pan a zoomed photo, but not while typing into a form control (prope
     await expect.poll(() => page.evaluate(() => playback.operation?.switches?.some(h => h.enabled))).toBe(true)
     await page.evaluate(() => playback.hud._help = [{ page: "structure", text: "#" }])
     await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [0, 0, 3], { transition: 0 })) // zoom in
-    await expect.poll(() => page.evaluate(() => !!playback.frame.zoom.keys)).toBe(true)
+    await expect.poll(() => page.evaluate(() => playback.frame.zoom.panning)).toBe(true)
     const position = () => page.evaluate(() => {
         const wz = [...playback.frame.zoom._zoomed.values()][0].wzoom.content
         return [wz.currentLeft, wz.currentTop, wz.currentScale]

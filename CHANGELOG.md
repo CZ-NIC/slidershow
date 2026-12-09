@@ -8,6 +8,8 @@
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
 * fix: arrow keys in a text field, number, drop-down or other form control (e.g. in the properties panel) no longer move a zoomed-in photo
+* fix: a letter key or <kbd>Enter</kbd> on a button, checkbox or drop-down of the properties panel or the points badge belongs to that control – it no longer triggers a presentation shortcut (<kbd>m</kbd> toggling the map, …)
+* fix: <kbd>Delete</kbd> in the grid removes the whole selection even when editing mode was switched on with the grid open
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
@@ -35,6 +37,7 @@
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+* enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
 
 ### Grid
 * enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen

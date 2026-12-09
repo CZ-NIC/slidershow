@@ -2075,6 +2075,11 @@ frame-preview {
                 font-family: monospace;
                 opacity: 0.7;
 
+                /* a viewing preference (no undo, kept in the URL) */
+                &.prop-view-pref {
+                    border-style: dashed;
+                }
+
                 &:hover {
                     opacity: 1;
                 }

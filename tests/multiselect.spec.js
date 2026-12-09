@@ -225,3 +225,13 @@ test("Delete removes the whole selection as one undoable", async ({ page }) => {
     await page.evaluate(() => playback.changes.undo())
     expect(await filenames(page)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
 })
+
+// The grid's keys win over the groups switched on while it is open – a mode toggled in the grid must not
+// put its own Delete (remove the frame) ahead of the grid's (remove the selection).
+test("Delete in the grid removes the selection even after editing mode was switched on there", async ({ page }) => {
+    await page.evaluate(() => { playback.goToFrame(1); playback.hud.grid.extendTo(2) })
+    await page.keyboard.press("Alt+e") // editing mode on, the grid still open
+    await expect.poll(() => page.evaluate(() => playback.editing_mode)).toBe(true)
+    await page.keyboard.press("Delete")
+    await expect.poll(() => filenames(page)).toEqual(["0.jpg", "3.jpg", "4.jpg", "5.jpg"])
+})
