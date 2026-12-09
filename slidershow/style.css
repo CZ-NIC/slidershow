@@ -977,7 +977,8 @@ frame-preview {
            object-fit:contain) – fine full-screen, but it wastes a lot of the tile as grey padding in a small
            overview. Crop to fill instead, like any normal photo-grid/gallery app. */
         frame-preview img,
-        frame-preview video {
+        frame-preview video,
+        frame-preview canvas.sli-tile-scaled {
             object-fit: cover;
             /* Anchored above the middle, not dead centre: a phone photo's subject (faces, a horizon, a
                building) almost always sits in the upper half, so a centred crop eats the interesting part
@@ -1197,7 +1198,8 @@ frame-preview {
             &[data-fit="contain"] {
 
                 frame-preview img,
-                frame-preview video {
+                frame-preview video,
+                frame-preview canvas.sli-tile-scaled {
                     object-fit: contain;
                     object-position: center;
                 }
@@ -1649,7 +1651,8 @@ frame-preview {
                Neutral/grey while merely queued behind THUMB_CONCURRENCY's concurrent slots (nothing is
                downloading yet, so a percentage would be meaningless); switches to the active color once
                ".fetching" lands (assureThumbnail()'s onStart, or immediately for the fallback path). */
-            &.loading::after {
+            &.loading::after,
+            &.scaling::after /* the original has arrived, its small copy for the tile is being made (TileScaler) */ {
                 content: '';
                 position: absolute;
                 top: 50%;
@@ -1663,7 +1666,8 @@ frame-preview {
                 animation: hud-spin .8s linear infinite;
             }
 
-            &.loading.fetching::after {
+            &.loading.fetching::after,
+            &.scaling::after {
                 border-top-color: var(--indicator-progress);
             }
 
@@ -2264,7 +2268,8 @@ article-map {
 article {
 
     img,
-    video {
+    video,
+    canvas.sli-tile-scaled /* a grid tile's downscaled copy of the photo stands in for its <img> (TileScaler) */ {
         max-width: 100%;
         max-height: 100%;
 
@@ -2280,7 +2285,7 @@ article {
 
     /* A <figcaption> overlays the frame instead of taking part in its layout, so a single photo/video
        with a caption still fills the whole frame as if it were the only child (see is_media_only). */
-    &:has(> figcaption):not(:has(> :not(img, video, figcaption))):not(:has(> :is(img, video) ~ :is(img, video))) > :is(img, video) {
+    &:has(> figcaption):not(:has(> :not(img, video, canvas.sli-tile-scaled, figcaption))):not(:has(> :is(img, video, canvas.sli-tile-scaled) ~ :is(img, video, canvas.sli-tile-scaled))) > :is(img, video, canvas.sli-tile-scaled) {
         width: 100%;
         height: 100%;
         object-fit: contain;

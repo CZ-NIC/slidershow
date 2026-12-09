@@ -16,6 +16,9 @@
 * enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
 * enh: a dropped thumbnail lands at once instead of after a freeze; scrolling the grid (and dragging in it) no longer stutters while thumbnails load
 * fix: the "Import here" label no longer stays stuck on a photo after a cancelled file drag
+* enh: a grid of big photos without `sli-thumb` no longer lags on every arrow key – each tile shows a small copy of its photo (a spinner until it is ready), and the full-size originals are freed from memory meanwhile
+* fix: in a big grid, tiles still waiting for their turn to download are no longer reported as stuck ("⚠ Retry"), a frame that loads after all leaves the Retry badge, and tiles scrolled far away stop downloading
+* fix: holding an arrow key in the grid scrolls along with the cursor instead of letting it run off the screen
 
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
