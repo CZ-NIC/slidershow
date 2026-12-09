@@ -371,6 +371,13 @@ class PropertyPanel {
         const $row = $("<div/>", { "class": "prop-row", "data-property": p, "data-el-tag": el.tagName })
             .toggleClass("prop-own", own !== null)
             .append(this._label(p, `${p}${qualifier}`), this._field(row, own))
+        if (own === null && def.type !== "points") {
+            // where an inherited value comes from (a mere default comes from nowhere)
+            const $source = $(el).parent().closest(`[sli-${p}]`)
+            if ($source.length) {
+                $row.append($("<span/>", { "class": "prop-source", text: `from ${$source.prop("tagName").toLowerCase()}` }))
+            }
+        }
         if (def.hotkey) {
             const view_pref = this.playback.is_view_pref(el, p)
             $row.append($("<button/>", {

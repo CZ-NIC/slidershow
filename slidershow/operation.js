@@ -1028,8 +1028,10 @@ class Operation {
             // the overlays, one per press: the palette (shown alone), the menu (the palette with it)...
             [() => hud.palette_visible && !hud.menu_visible, () => hud.palette.hide()],
             [() => hud.menu_visible, () => hud.show_menu(false)],
-            // ...a field without an Escape of its own: leave it (ex: the panel's filter, focused on opening)...
-            [() => Operation.isTextField(document.activeElement), () => /** @type {HTMLElement} */ (document.activeElement).blur()],
+            // ...a field without an Escape of its own, or any control of the panel: leave it (ex: the panel's
+            // filter, focused on opening), the keys are the presentation's again...
+            [() => Operation.isTextField(document.activeElement) || hud.$hud_properties[0].contains(document.activeElement),
+                () => /** @type {HTMLElement} */ (document.activeElement).blur()],
             // ...the panel
             [() => hud.properties_visible, () => hud.toggle_properties()],
             // a zoomed-in photo or video
