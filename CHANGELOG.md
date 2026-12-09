@@ -4,12 +4,15 @@
 
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`wide` by default, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 * feat: `sli-spread-frames` accepts `row` and `column`
 * fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
 
 ### Properties
+* feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
+* enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
 * enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
 
 ### Export and sorting

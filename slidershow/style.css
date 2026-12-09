@@ -1923,7 +1923,8 @@ frame-preview {
             }
 
             .prop-hotkey,
-            .prop-reset {
+            .prop-reset,
+            .prop-action {
                 cursor: pointer;
                 border: 1px solid var(--border-muted);
                 border-radius: 5px;

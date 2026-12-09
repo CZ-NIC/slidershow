@@ -13,6 +13,9 @@ async function start(page, fixture = PROPS, frame = 1) {
     page.on("pageerror", e => errors.push(e.message))
     await page.goto(`${fixture}#${frame}?start`)
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
+    // `?start` auto-forwards (a frame here lasts 1 s) – on a loaded machine it would move on under the test
+    await page.evaluate(i => playback.goToFrame(i), frame - 1)
+    await expect.poll(() => page.evaluate(() => playback.frame.index)).toBe(frame - 1)
     await page.evaluate(() => playback.hud._help = [{ page: "structure", text: "### `sli-duration`\n\nHow long a frame lasts.\n" }])
     await page.keyboard.press("Alt+p")
     await expect(page.locator("#hud-properties")).toBeVisible()
@@ -117,19 +120,19 @@ test("the active tab and collapsed groups survive moving to another frame", asyn
     const errors = await start(page)
     await tab(page, "Section")
     await expect(page.locator("#hud-properties .prop-tabs button.active")).toHaveText("Section")
-    await page.locator("#hud-properties .prop-tab-content.active summary", { hasText: "Timing" }).click()
-    await expect(page.locator("#hud-properties .prop-tab-content.active details", { hasText: "Timing" })).not.toHaveAttribute("open")
+    await page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing] > summary").click()
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")).not.toHaveAttribute("open")
 
     await page.evaluate(() => playback.goToFrame(1))
     await expect.poll(() => page.evaluate(() => playback.frame.index)).toBe(1)
     await expect(page.locator("#hud-properties .prop-tabs button.active")).toHaveText("Section")
-    await expect(page.locator("#hud-properties .prop-tab-content.active details", { hasText: "Timing" })).not.toHaveAttribute("open")
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")).not.toHaveAttribute("open")
     expect(errors).toEqual([])
 })
 
 test("the filter shows only matching rows, across collapsed groups", async ({ page }) => {
     const errors = await start(page)
-    await page.locator("#hud-properties .prop-tab-content.active summary", { hasText: "Timing" }).click()
+    await page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing] > summary").click()
     await page.locator("#hud-properties input.prop-filter").fill("step-sh")
     await expect(page.locator("#hud-properties [data-property=step-shown][data-el-tag=ARTICLE]")).toBeVisible()
     await expect(page.locator("#hud-properties [data-property=duration][data-el-tag=ARTICLE]")).toBeHidden()
@@ -197,5 +200,164 @@ test("the notes field writes the presenter's notes", async ({ page }) => {
     await page.locator("#hud-properties textarea[data-property=notes]").fill("Hello notes")
     await page.locator("#hud-properties textarea[data-property=notes]").press("Tab")
     await expect.poll(() => page.evaluate(() => playback.frame.get_notes())).toContain("Hello notes")
+    expect(errors).toEqual([])
+})
+
+// ---- the declarative property list: every property, its type, its hotkey ----
+
+test("every frame-level property of the list is offered, typed: a select for an enum, inheriting by default", async ({ page }) => {
+    const errors = await start(page)
+    const transition = field(page, "transition", "ARTICLE")
+    await expect(transition).toHaveJSProperty("tagName", "SELECT")
+    await expect(transition).toHaveValue("") // inherit
+    await transition.selectOption("fade")
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-transition"))).toBe("fade")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-transition"))).toBeUndefined()
+
+    // a text frame offers fit, a photo frame would not
+    await expect(page.locator("#hud-properties [data-property=fit][data-el-tag=ARTICLE]")).toHaveCount(1)
+    await expect(page.locator("#hud-properties [data-property=panorama]")).toHaveCount(0)
+    // main-only properties sit in the Main tab
+    for (const p of ["spread-frames", "start", "loop-presentation", "tag-names", "tag-hidden-mode", "title"]) {
+        await expect(page.locator(`#hud-properties [data-property="${p}"][data-el-tag=MAIN]`)).toHaveCount(1)
+    }
+    // x/y only for a diagonal layout
+    await expect(page.locator("#hud-properties [data-property=x]")).toHaveCount(0)
+    expect(errors).toEqual([])
+})
+
+test("a photo frame offers the media properties on the image, thumb and fallback on every level", async ({ page }) => {
+    const errors = await start(page, POINTS, 2)
+    for (const p of ["panorama", "thumb", "fallback", "rotate", "step-points"]) {
+        await expect(page.locator(`#hud-properties [data-property="${p}"][data-el-tag=IMG]`)).toHaveCount(1)
+    }
+    await expect(page.locator("#hud-properties [data-property=thumb][data-el-tag=SECTION]")).toHaveCount(1)
+    await expect(page.locator("#hud-properties [data-property=thumb][data-el-tag=MAIN]")).toHaveCount(1)
+    await expect(page.locator("#hud-properties [data-property=fit]")).toHaveCount(0)
+    expect(errors).toEqual([])
+})
+
+test("a value set on the element itself is marked, and × removes it (back to inheriting)", async ({ page }) => {
+    const errors = await start(page)
+    const row = page.locator("#hud-properties [data-property=duration][data-el-tag=ARTICLE]")
+    await expect(row).toHaveClass(/prop-own/)
+    await row.locator(".prop-reset").click()
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-duration"))).toBeUndefined()
+    await expect(row).not.toHaveClass(/prop-own/)
+    await expect(field(page, "duration", "ARTICLE")).toHaveAttribute("placeholder", "2")
+    expect(errors).toEqual([])
+})
+
+test("a property changed by its hotkey shows in the open panel at once; its badge runs the hotkey", async ({ page }) => {
+    const errors = await start(page)
+    await tab(page, "Main")
+    await page.evaluate(() => document.activeElement.blur()) // out of the filter, where Shift+b would type a "B"
+    await page.keyboard.press("Shift+b") // cycles <main sli-backdrop>
+    await expect(field(page, "backdrop", "MAIN")).toHaveValue("none")
+
+    await page.locator("#hud-properties [data-property=backdrop][data-el-tag=MAIN] .prop-hotkey").click()
+    await expect(field(page, "backdrop", "MAIN")).toHaveValue("blur")
+    expect(errors).toEqual([])
+})
+
+test("a viewing preference (loop-presentation) is not undoable, a rotation by key is", async ({ page }) => {
+    const errors = await start(page, POINTS, 2)
+    await page.evaluate(() => document.activeElement.blur()) // out of the filter, where the keys would type
+    await page.keyboard.press("Shift+l")
+    await expect.poll(() => page.evaluate(() => $main.attr("sli-loop-presentation"))).toBe("true")
+    await page.keyboard.press("r")
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-rotate"))).toBe("90")
+    await expect(field(page, "rotate", "IMG")).toHaveValue("90")
+
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("sli-rotate"))).toBeUndefined()
+    await page.evaluate(() => playback.changes.undo()) // nothing more to undo – the loop stays
+    expect(await page.evaluate(() => $main.attr("sli-loop-presentation"))).toBe("true")
+    expect(errors).toEqual([])
+})
+
+test("read-only tag rows show the value; tag-names offers its dialog", async ({ page }) => {
+    const errors = await start(page)
+    await page.evaluate(() => playback.set_prop($main, "tag-names", "family | friends"))
+    await tab(page, "Main")
+    await expect(page.locator("#hud-properties [data-property=tag-names][data-el-tag=MAIN] .prop-readonly")).toHaveText("family | friends")
+    expect(errors).toEqual([])
+})
+
+test("clearing the filter brings back the groups' own open/closed state", async ({ page }) => {
+    const errors = await start(page)
+    const timing = page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")
+    await timing.locator("summary").click()
+    await expect(timing).not.toHaveAttribute("open")
+    await page.locator("#hud-properties input.prop-filter").fill("dur")
+    await expect(timing).toHaveAttribute("open")
+    await page.locator("#hud-properties input.prop-filter").fill("")
+    await expect(timing).not.toHaveAttribute("open")
+    expect(errors).toEqual([])
+})
+
+// ---- keyboard ----
+
+test("Alt+P puts the cursor into the filter; ↓ goes to the first row, Ctrl+↓ further", async ({ page }) => {
+    const errors = await start(page)
+    await expect(page.locator("#hud-properties input.prop-filter")).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(page.locator("#hud-properties textarea[data-property=notes]")).toBeFocused()
+    await page.keyboard.press("Control+ArrowDown")
+    const focused = await page.evaluate(() => $(document.activeElement).closest(".prop-row").attr("data-property"))
+    expect(focused).not.toBe("notes")
+    expect(await page.evaluate(() => playback.frame.index)).toBe(0) // no arrow reached the presentation
+    expect(errors).toEqual([])
+})
+
+test("Alt+PageDown / Alt+PageUp switch the tabs while the cursor is in the panel", async ({ page }) => {
+    const errors = await start(page)
+    await page.keyboard.press("Alt+PageDown")
+    await expect(page.locator("#hud-properties .prop-tabs button.active")).toHaveText("Section")
+    await page.keyboard.press("Alt+PageDown")
+    await expect(page.locator("#hud-properties .prop-tabs button.active")).toHaveText("Main")
+    await page.keyboard.press("Alt+PageUp")
+    await expect(page.locator("#hud-properties .prop-tabs button.active")).toHaveText("Section")
+    expect(await page.evaluate(() => playback.frame.index)).toBe(0) // not "previous section"
+    expect(errors).toEqual([])
+})
+
+test("Space on a group's summary folds it instead of going to the next frame", async ({ page }) => {
+    const errors = await start(page)
+    const summary = page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing] summary")
+    await summary.focus()
+    await page.keyboard.press("Space")
+    await expect(page.locator("#hud-properties .prop-tab-content.active details[data-group=Timing]")).not.toHaveAttribute("open")
+    expect(await page.evaluate(() => playback.frame.index)).toBe(0)
+    expect(errors).toEqual([])
+})
+
+test("typing into a number field previews it, the whole edit is one undo step", async ({ page }) => {
+    const errors = await start(page)
+    const duration = field(page, "duration", "ARTICLE")
+    await duration.fill("")
+    await duration.pressSequentially("42")
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("42") // previewed, before any change event
+    await expect(duration).toBeFocused() // the re-render did not steal the cursor
+    await duration.press("Tab")
+    await page.evaluate(() => playback.changes.undo())
+    await expect.poll(() => page.evaluate(() => $("#a1").attr("sli-duration"))).toBe("1")
+    expect(errors).toEqual([])
+})
+
+test("the panel stays quick: re-rendering it for a frame takes milliseconds", async ({ page }) => {
+    const errors = await start(page, POINTS, 1)
+    const ms = await page.evaluate(async () => {
+        const panel = playback.hud.propertyPanel
+        await panel.render() // warm (docs memo)
+        const t = performance.now()
+        for (let i = 0; i < 20; i++) {
+            await panel.render()
+        }
+        return (performance.now() - t) / 20
+    })
+    expect(ms).toBeLessThan(40)
+    console.log(`properties panel render: ${ms.toFixed(1)} ms`)
     expect(errors).toEqual([])
 })

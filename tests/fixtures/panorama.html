@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <script src="../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- Photos of different proportions for sli-panorama: a real panorama (5:1), a phone photo (2.17:1,
+         the 19.5:9 sensor format – not a panorama) and a tall one (1:5). -->
+    <main>
+        <section>
+            <article id="f-wide"><img id="wide" src="wide.png" /></article>
+            <article id="f-phone"><img id="phone" src="phone.png" /></article>
+            <article id="f-tall"><img id="tall" src="tall.png" /></article>
+            <article id="f-tall-down"><img id="tall-down" sli-panorama="down" src="tall.png" /></article>
+            <article id="f-tall-only"><img id="tall-only" sli-panorama="tall" src="tall.png" /></article>
+            <article id="f-wide-tall-only"><img id="wide-tall-only" sli-panorama="tall" src="wide.png" /></article>
+            <article id="f-tall-wide-down"><img id="tall-wide-down" sli-panorama="wide down" src="tall.png" /></article>
+            <article id="f-tall-always"><img id="tall-always" sli-panorama="always" src="tall.png" /></article>
+            <article id="f-none"><img id="none" sli-panorama="none" src="wide.png" /></article>
+            <article id="f-always"><img id="always" sli-panorama="always" src="phone.png" /></article>
+            <article id="f-left"><img id="left" sli-panorama="left 3s" src="wide.png" /></article>
+            <article id="f-points"><img id="points" sli-step-points="[[0,0,2],[]]" src="wide.png" /></article>
+        </section>
+        <section sli-panorama="both left up">
+            <article id="f-both-wide"><img id="both-wide" src="wide.png" /></article>
+            <article id="f-both-tall"><img id="both-tall" src="tall.png" /></article>
+        </section>
+        <section sli-panorama="none">
+            <article id="f-inherit"><img id="inherit" sli-panorama="always" src="wide.png" /></article>
+            <article id="f-off"><img id="off" src="wide.png" /></article>
+        </section>
+    </main>
+</body>
+
+</html>

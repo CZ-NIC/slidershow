@@ -425,6 +425,8 @@ class FrameZoom {
             if (e.target === el) {
                 e.stopPropagation()
                 e.preventDefault()
+                // …nor the click this press ends in (it would pause the playback, see _init())
+                el.parentElement?.addEventListener("click", ev => ev.target === el && ev.stopPropagation(), { capture: true, once: true })
                 skip()
             }
         }

@@ -85,3 +85,18 @@ test("the print-pdf hash lays the presentation out on its own", async ({ page })
     // Generous: the layout walks (and loads) the whole presentation before the pages appear.
     await expect(page.locator("print-page")).toHaveCount(4, { timeout: 20000 })
 })
+
+test("a panorama does not hold up the export, its page shows the whole photo", async ({ page }) => {
+    const PANORAMA = "file://" + path.resolve(__dirname, "fixtures/panorama.html")
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(PANORAMA)
+    await page.locator("#start").click()
+    await expect.poll(() => page.url()).toContain("#1")
+    // only the first frame (a 5:1 panorama, ~10 s of panning) is printed
+    await page.evaluate(() => $("article").not("#f-wide").remove())
+    await page.evaluate(() => playback.reset())
+    const t = Date.now()
+    expect(await page.evaluate(() => menu.pdf.build({ include_steps: false }))).toBe(1)
+    expect(Date.now() - t).toBeLessThan(4000)
+    expect(await page.evaluate(() => document.querySelector("print-page img").style.scale)).toBe("")
+})

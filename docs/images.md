@@ -96,7 +96,32 @@ It costs next to nothing: the photo (its [thumbnail](#thumbnail-preview-sli-thum
 
 ## Panoramic images
 
-When an image is much longer than the screen, we show it slowly first before resizing it to fit the screen. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). It starts when the image proportion width / height > `sli-panorama-threshold=2`.
+### `sli-panorama`
+A photo much wider than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. A tall photo can be panned from top to bottom the same way, on request. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). The panorama is not a step: Space or a click on the photo skips it, an arrow goes straight on to the next frame. It is planned for the current window, so a window resize plans it anew; a PDF export shows the whole photo.
+
+The value is a list of tokens, each optional, in any order:
+
+| token | meaning |
+|---|---|
+| `auto` (default) | wide photos pan; tall ones only when you give `up` or `down` (so `<img sli-panorama="down">` pans that one tall photo) |
+| `wide` / `tall` / `both` | only wide photos / only tall photos / both |
+| `always` | wide and tall photos alike, as soon as they are larger than the screen and of other proportions – the threshold is ignored |
+| `none` | never |
+| a number, ex. `1.6` (default) | the threshold: how many times the photo's proportion has to exceed the **screen's** one. A 2.17:1 phone photo on a 16:9 screen is 1.22 times wider – no panorama; a 5:1 panorama is 2.8 times wider. Beware that on a landscape screen an ordinary portrait photo is tall enough: a 3:4 one is 2.4 times taller than 16:9 – so `tall` and `both` pan most portrait photos. |
+| `right` / `left` | where the camera travels along a wide photo. Default: `right` (starts at its left edge). |
+| `down` / `up` | where the camera travels along a tall photo. Default: `down` (starts at its top edge). |
+| a duration, ex. `8s` | how long the pan takes; default about 100 px of the screen per second, at most 15 s |
+
+Tokens are inherited one by one: `<section sli-panorama="none">` switches the panoramas of a whole section off, an image inside it with `sli-panorama="always"` keeps them, while `sli-panorama="left"` on an image only changes the direction, keeping the mode and the threshold from above. An explicit mode wins over a direction: under `<section sli-panorama="wide">`, an image's `down` does not make it pan – write `tall` or `both` there.
+
+```html
+<main sli-panorama="both 2"> <!-- wide and tall photos, only those twice as wide/tall as the screen -->
+    <article><img src="beach.jpg" sli-panorama="left 8s" /></article>
+    <article><img src="tower.jpg" sli-panorama="up" /></article>
+</main>
+```
+
+The panorama is played by the same engine as [`sli-step-points`](#sli-step-points), and an image with step-points has no panorama. To fine-tune one, click *→ step-points* next to `panorama` in the properties panel (<kbd>Alt+P</kbd>): the panorama is written as three step-points (start, end, the whole photo) and the image gets `sli-panorama="none"`. Undoable.
 
 ## Preload
 When you have thousands of images, your browser may choke. Use `sli-src` instead of `src` as a preload.

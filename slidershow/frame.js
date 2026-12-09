@@ -133,7 +133,7 @@ class Frame {
      * (Zero aware, you can safely set `sli-prop=0`.)
      * @param {string} property
      * @param {JQuery|null} $actor What element to check the prop of. If null, frame is checked.
-     * @param {any} def Custom default value if not set in DOM (when PROP_DEFAULT default value is not desirable).
+     * @param {any} def Custom default value if not set in DOM (when the PROPERTIES default is not desirable).
      * @returns
      */
     prop(property, $actor = null, def = null) {
@@ -1524,9 +1524,12 @@ class Frame {
         // How many times the photo is wider (or taller) than the screen, proportion-wise.
         const wide = (w / h) / (main_w / main_h)
         const tall = 1 / wide
+        // the photo's shape picks the axis; the mode says whether that shape pans at all
+        const horizontal = wide >= tall
+        if (!Frame.panorama_orientations(t)[horizontal ? "wide" : "tall"]) {
+            return null
+        }
         const threshold = t.mode === "always" ? 1 : Number(t.threshold)
-        const direction = t.direction
-        const horizontal = direction ? ["left", "right"].includes(direction) : wide >= tall
         const factor = horizontal ? wide : tall
         // a photo smaller than the screen would just get blurry when zoomed to fill it
         const big_enough = horizontal ? w > main_w : h > main_h
@@ -1538,8 +1541,8 @@ class Frame {
         const scale = factor
         const travel = horizontal ? (w * ratio * scale - main_w) / 2 : (h * ratio * scale - main_h) / 2 // screen px from the centre
         const offset = travel / ratio / scale // the same in natural px, as FrameZoom positions are
-        // the camera travels towards `direction` – the photo moves the other way
-        const towards = direction ?? (horizontal ? "right" : "down")
+        // the camera travels towards the direction – the photo moves the other way
+        const towards = horizontal ? t.horizontal ?? "right" : t.vertical ?? "down"
         const sign = ["right", "down"].includes(towards) ? 1 : -1
         const at = (/** @type {number} */ d) => horizontal ? [d, 0, scale] : [0, d, scale]
         // 100 px / 1 s, for longer panoramas 200 px / 1 s but max 15 s – unless the author says how long
@@ -1549,16 +1552,38 @@ class Frame {
     }
 
     /**
+     * Which photos may pan, by the mode of `sli-panorama`: `wide`, `tall`, `both`, `always` (both) or `none`.
+     * `auto` (the default) means wide photos – and tall ones as well when `up`/`down` is given, so that
+     * `<img sli-panorama="down">` alone pans a tall photo.
+     * @param {Record<string, string>} t Slots from `prop_tokens()`.
+     * @returns {{wide: boolean, tall: boolean}}
+     */
+    static panorama_orientations(t) {
+        switch (t.mode) {
+            case "none": return { wide: false, tall: false }
+            case "wide": return { wide: true, tall: false }
+            case "tall": return { wide: false, tall: true }
+            case "both":
+            case "always": return { wide: true, tall: true }
+            default: return { wide: true, tall: Boolean(t.vertical) } // auto
+        }
+    }
+
+    /**
      * Which slot of `sli-panorama` a token fills, see `prop_tokens()`.
+     * A horizontal and a vertical direction are slots of their own: `both left up` sets both.
      * @param {string} token
      * @returns {?string}
      */
     static panorama_token(token) {
-        if (["auto", "none", "always"].includes(token)) {
+        if (["auto", "wide", "tall", "both", "always", "none"].includes(token)) {
             return "mode"
         }
-        if (["left", "right", "up", "down"].includes(token)) {
-            return "direction"
+        if (["left", "right"].includes(token)) {
+            return "horizontal"
+        }
+        if (["up", "down"].includes(token)) {
+            return "vertical"
         }
         if (/^\d*\.?\d+s$/.test(token)) {
             return "duration"
@@ -1593,6 +1618,31 @@ class Frame {
     }
 
     /**
+     * Replace the automatic panorama with the very same route as `sli-step-points` – to fine-tune it by hand
+     * (Alt+P, the point pills). One undoable step: the points on the photo, `sli-panorama="none"`.
+     * The route was computed for this screen's proportions; on a different screen it is kept as it is.
+     */
+    panorama_to_points() {
+        const plan = this.panorama_plan
+        if (!plan) {
+            return
+        }
+        const pl = this.playback
+        const el = this.$actor[0]
+        const index = this.index
+        const before = { points: el.getAttribute("sli-step-points"), panorama: el.getAttribute("sli-panorama") }
+        const round = (/** @type {number[]} */ p) => p.map(n => Math.round(n * 10) / 10)
+        // the first point is where the frame opens; then along the photo (and stay), then out to the whole of it
+        const points = JSON.stringify([round(plan.start), [...round(plan.end), Math.round(plan.duration * 10) / 10, 0], [0, 0, 1, 1]])
+        const apply = (/** @type {?string} */ points, /** @type {?string} */ panorama) => {
+            prop_write(el, "step-points", points)
+            prop_write(el, "panorama", panorama)
+            pl.goToFrame(index) // prepare the frame anew – the steps, the (no) panorama
+        }
+        pl.changes.undoable("Panorama → step-points", () => apply(points, "none"), () => apply(before.points, before.panorama))
+    }
+
+    /**
      * Cut short whatever automatic movement (the panorama) is running – Space, a click on the photo.
      * @returns {boolean} Whether there was one.
      */
@@ -1621,8 +1671,11 @@ class Frame {
      */
     get_preview(suppress_step_animation = true, keep_step_state = false) {
         const $clone = this.$frame.clone().removeAttr("style")
-        if (this.panorama_plan) { // the preview shows the whole photo, not where the panorama happens to be
-            $clone.find("video, img").first().css({ translate: "", scale: "", transition: "" })
+        // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
+        // happens to have left it (the clone would copy the inline translate/scale). The aux window's
+        // live frame (`suppress_step_animation` off) keeps the user's own zoom.
+        if (this.panorama_plan || suppress_step_animation) {
+            $clone.find("video, img").css({ translate: "", scale: "", transition: "" })
         }
 
         // The media may not have arrived yet (`preload()` only starts the downloads), in which case the

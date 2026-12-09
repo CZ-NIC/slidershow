@@ -1,0 +1,58 @@
+// FrameZoom.moveTo – the one way the media is moved (the user's zoom, step-points, the panorama).
+const { test, expect } = require("@playwright/test")
+const path = require("path")
+
+const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/points.html")
+
+async function start(page) {
+    await page.goto(FIXTURE + "#2?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(1)
+}
+
+/** Resolve the move's promise within `ms`, or report it as hanging. */
+const settles = (page, ms, fn) => page.evaluate(([ms, fn]) => Promise.race([
+    new Function("return " + fn)()().then(() => "settled"),
+    new Promise(r => setTimeout(() => r("hanging"), ms)),
+]), [ms, fn.toString()])
+
+test("a move to where the media already is resolves at once, even with a transition", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [10, 0, 2], { transition: 0 }))
+    expect(await settles(page, 300, () => playback.frame.zoom.moveTo(playback.frame.$actor, [10, 0, 2], { transition: 5 }))).toBe("settled")
+})
+
+test("another transition on the media does not end a move early, the move's own end does", async ({ page }) => {
+    await start(page)
+    const r = await page.evaluate(async () => {
+        const $actor = playback.frame.$actor
+        $actor.css("transition", "filter 0.05s")
+        const t = performance.now()
+        const move = playback.frame.zoom.moveTo($actor, [0, 0, 2], { transition: 0.6 })
+        $actor.css("filter", "blur(2px)") // its transitionend comes long before the move's
+        await move
+        return performance.now() - t
+    })
+    expect(r).toBeGreaterThan(500)
+})
+
+test("a step-point without its own rotation keeps the media's base rotation", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => { $main.attr("sli-rotate", 90); playback.frame.refresh_actor("rotate") })
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.css("rotate"))).toBe("90deg")
+    await page.evaluate(() => playback.frame.zoom.step(playback.frame.$actor, [10, 20, 2], true))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.css("rotate"))).toBe("90deg")
+    // nor does playing a step write anything into the document
+    expect(await page.evaluate(() => playback.frame.$actor.attr("sli-rotate"))).toBeUndefined()
+})
+
+test("a zoomed photo's preview (grid thumbnail after cut/paste) shows the whole photo", async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => playback.frame.zoom.moveTo(playback.frame.$actor, [40, 30, 3], { transition: 0 }))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].style.scale)).not.toBe("")
+    const styles = await page.evaluate(() => {
+        const $c = $("<div>").html(playback.frame.get_preview()).find("img, video")
+        return $c.toArray().map(el => [el.style.scale, el.style.translate])
+    })
+    expect(styles.length).toBeGreaterThan(0)
+    for (const s of styles) expect(s).toEqual(["", ""])
+})

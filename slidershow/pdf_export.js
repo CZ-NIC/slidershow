@@ -6,7 +6,8 @@
  * Why a parallel tree of clones instead of restyling the live one:
  *  - `Playback.positionFrames()` writes inline top/left on every article and navigation is a transform of
  *    `<main>`; restyling articles into a static flow corrupts the position math the next resize reuses.
- *  - textFit, WZoom (`FrameZoom`) and panorama write **px** values computed against the current viewport.
+ *  - textFit and WZoom (`FrameZoom`: the user's zoom, step-points) write **px** values computed against the
+ *    current viewport. (A panorama is skipped: its page shows the whole photo, see `Frame.get_preview()`.)
  *    In paged media `vh`/`vw` re-resolve against the page box, those px do not – every zoom point and
  *    fitted font size would land wrong.
  *  - `#map` is a single Leaflet instance moved into the current frame, so no two live maps can coexist.
@@ -205,6 +206,8 @@ class PdfExport {
         // `Frame.loaded` resolves on "error" too, so a missing file cannot hang the whole run.
         await frame.loaded
         await this.playback.promise // the (suppressed) transition; `enter()` runs off its callback
+        await this._settle() // `enter()` has started the frame's effects by now
+        frame.skip_effects() // a panorama would hold every page up for its whole run – the page shows the whole photo anyway
         await Promise.all(frame.effects)
         await this._settle()
     }

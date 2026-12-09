@@ -66,6 +66,15 @@ An element affected by an attribute searches for it amongst its own or its ances
 </main>
 ```
 
+### The properties panel
+
+<kbd>Alt+P</kbd> (editing mode) opens a panel listing every `sli-*` property of the current frame – its media, the `<article>`, each `<section>` around it and the `<main>`, one tab per level (switch them with <kbd>Alt+PageUp</kbd>/<kbd>Alt+PageDown</kbd>). An empty field shows the inherited value as its placeholder; a value set right on the element is outlined, the × next to it removes it. Every edit is one undoable step (<kbd>Ctrl+Alt+Z</kbd>).
+
+* The filter at the top is focused when the panel opens: type to find a property, <kbd>↓</kbd> or <kbd>Enter</kbd> goes to the first one.
+* <kbd>↑</kbd>/<kbd>↓</kbd> move between the fields (<kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> from a list or a textarea). <kbd>Space</kbd> and <kbd>Enter</kbd> act on the focused button, group heading or list – they never move the presentation on.
+* A property with its own shortcut carries it as a badge – click it to run the shortcut (ex. <kbd>r</kbd> rotates, <kbd>Shift+B</kbd> cycles the backdrop). Changes made by a shortcut show in the panel at once.
+* Properties that only change how *you* view the presentation (`sli-loop-presentation`, `sli-tag-hidden-mode`) are not undo steps; they are kept in the URL hash.
+
 ## Naming the presentation
 
 Give the whole presentation a name with `sli-title` on `<main>` – the same attribute a `<section>`
@@ -245,7 +254,7 @@ On `<main>`: space-separated digit tokens of [tags](organizing.md#hiding-tags) m
 On `<main>`: one of `dim` (default), `hide`, `show` or `lock` – how frames matched by `sli-tag-hidden` are treated, see [Hiding tags](organizing.md#hiding-tags). Written directly (not undoable) by the "Cycle hidden-tag view" command; overridable per-session via the URL hash.
 
 ### `sli-rotate`
-**(number in degrees)** Any content can easily be rotated. Use the buttons in the menu to rotate live.
+**(number in degrees)** Any content can easily be rotated. Use the buttons in the menu to rotate live, or <kbd>r</kbd> / <kbd>Shift+R</kbd> – undoable like any other edit.
 
 ### `<!-- presenter's notes -->`
 You may use HTML comments just before the frame or as the first frame child. Markdown syntax is supported. These will be displayed in the [auxiliary window](organizing.md#auxiliary-window) while presenting.
