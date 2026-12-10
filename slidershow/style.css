@@ -1207,6 +1207,15 @@ frame-preview {
                 bottom: calc(4cqmin + 30px);
             }
 
+            /* …and so does the notes badge on the other side. */
+            &[data-labels="name"] .notes-badge {
+                bottom: 21px;
+            }
+
+            &[data-labels="name-date"] .notes-badge {
+                bottom: 36px;
+            }
+
             /* "Show whole frames" (GridController.toggleTileFit) – nothing is cropped, so the crop bias
                above must go back to centre or a portrait shot would hang off the top of its letterbox. */
             &[data-fit="contain"] {
@@ -1772,6 +1781,27 @@ frame-preview {
                 cursor: pointer;
                 position: absolute;
                 right: 0;
+            }
+
+            /* Presenter's notes badge (Hud._fillNotesBadge) – bottom left, opposite the video's ▶ badge.
+               Empty when the frame has no notes. Takes the pointer for its tooltip, a click still
+               reaches the tile. */
+            .notes-badge {
+                position: absolute;
+                /* clear of the .current tile's corner mark */
+                left: 6px;
+                bottom: 6px;
+                z-index: 1;
+                padding: 2px 3px;
+                border-radius: .4em;
+                background-color: rgb(0 0 0 / .55);
+                font-size: 13px;
+                line-height: 1;
+                cursor: help;
+
+                &:empty {
+                    display: none;
+                }
             }
 
             /* Tag label – built for every tile, shown only in tagging mode (see below at #hud level). A tag
