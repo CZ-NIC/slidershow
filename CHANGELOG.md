@@ -13,7 +13,16 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
-* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show a real shot from 10 % into the video (or into its cut) with a small ▶ badge and its length in the corner, instead of a big camera icon over the whole picture; the icon now only stands in for a video that cannot be loaded
+* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a small ▶ badge; a video without a `sli-thumb` image shows a real shot from 10 % into the video (or into its cut) instead of a camera icon, without loading whole videos and slowing the grid down
+* feat: frames with presenter's notes show a small 📝 on their thumbnail; hover it to read the first line
+* feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts
+* feat: <kbd>F2</kbd> in the grid renames the section of the cursor (on the presentation's header or a frame outside any section, the presentation)
+* feat: on a selected section header, <kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd> cut, copy and paste the whole section, <kbd>Ctrl+Up/Down</kbd> move it
+* feat: <kbd>Alt+Shift+A</kbd> (or *select all* in a section's menu) selects every frame of the section, so a single digit tags them all
+* feat: while frames are cut or copied, a glowing marker shows where <kbd>Ctrl+V</kbd> will put them
+* enh: pasted frames stay selected, with the cursor on the first of them
+* enh: Shift-selections add up – move on with a plain arrow and <kbd>Shift+Arrow</kbd> again to add another range; a plain click starts afresh
+* fix: undoing a paste puts the cut frames back on the clipboard, so <kbd>Ctrl+V</kbd> can paste them somewhere else
 * enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
 * fix: dragging over a section header no longer makes the grid below it jump
 * enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
@@ -37,6 +46,8 @@
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+* enh: <kbd>Alt+S</kbd> adds a point to whatever is shown – a step point on a photo, a video point at the current time on a video
+* fix: the points strip in editing mode no longer covers the command palette or the menu
 * enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
 
 ### Grid
