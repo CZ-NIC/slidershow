@@ -2548,6 +2548,13 @@ article-map {
     opacity: .45;
 }
 
+/* Export dialog (export.js): "Also carry previews and browser-compatible copies", under the Media radios. */
+.export-derivatives {
+    display: block;
+    margin-top: .4em;
+    text-align: left;
+}
+
 .export-handler-row {
     margin-top: .8em;
     text-align: left;

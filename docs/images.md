@@ -214,4 +214,7 @@ slidershow-builder previews photos --preview-dir thumbs --fallback-dir fb
 <main sli-thumb="thumbs/{file}.webp" sli-fallback="fb/{file}.jpg fb/{file}.mp4">
 ```
 
+An export with the media copied or embedded takes these files along – see
+[Exporting](structure.md#exporting) (*Also carry previews and browser-compatible copies*).
+
 If none of the candidates loads (or `sli-fallback` is empty/missing), a toast warns about the unsupported file for the frame currently being viewed (a visible thumbnail, if any, stays on screen).

@@ -47,6 +47,7 @@
 * fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
 
 ### Export and sorting
+* feat: exporting with the media copied into a folder also copies their previews (`sli-thumb`) and browser-compatible copies (`sli-fallback`), and the single-file export embeds the compatible copies, so an offline copy still shows HEIC photos and plays iPhone videos in Chrome; on by default, a checkbox in the export dialog
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save
 * fix: every export of an exported presentation grew the file by blank lines and now and then by another viewport meta tag – re-exporting is byte-stable now and bloated files get cleaned up

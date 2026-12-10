@@ -111,6 +111,14 @@ kind of export it will be.
   file, at the price of its size and a lot of memory while exporting.
 * **Copied into a media/ folder next to the file** (Chrome/Edge) – self-contained like the single
   file, but the media stay real files, so the HTML stays small.
+
+**Also carry previews and browser-compatible copies** (on by default, applies to the two options
+above) – the files [`sli-thumb`](images.md#thumbnail-preview-sli-thumb) and
+[`sli-fallback`](images.md#fallback-source-sli-fallback) point to travel with the media, so an
+offline copy still shows HEIC photos and plays HEVC videos in Chrome and its grid stays fast. In a
+media/ folder the previews go to `media/thumb/`, the compatible copies to `media/fallback/`, and the
+exported templates point there (`sli-thumb="{dir}thumb/{file}.webp"`). In a single file only the
+compatible copies are embedded. Fallback candidates that do not exist are skipped.
 * **Split into folders by tags** (Chrome/Edge) – an album export rather than a presentation one;
   see [Exporting tags to album folders](organizing.md#exporting-tags-to-album-folders).
 

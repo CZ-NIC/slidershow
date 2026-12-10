@@ -44,6 +44,31 @@ class Export {
          * i.e. what used to be the "Another folder" prompt. Empty = the same folder as the export.
          * Persisted on `<main sli-path>`. */
         this.media_path = ""
+
+        /** @type {boolean} "single"/"folder" only: also carry what `sli-thumb` and `sli-fallback` point to
+         * (a fast preview, a browser-compatible copy of a HEIC/HEVC original) – see `_copy_derivatives()`
+         * and `_inline_fallbacks()`. */
+        this.derivatives_wanted = true
+    }
+
+    /**
+     * "single"/"folder" only: whether the media's `sli-thumb` previews and `sli-fallback` copies travel
+     * with the originals (see `this.derivatives_wanted`). Not shown when the presentation sets neither.
+     * @returns {JQuery|string}
+     */
+    derivatives_checkbox() {
+        if (!$main.is("[sli-thumb], [sli-fallback]") && !$main.find("[sli-thumb], [sli-fallback]").length) {
+            return "" // nothing to carry – don't bother the user with an option that does nothing
+        }
+        return $("<label/>", {
+            class: "export-derivatives",
+            text: "Also carry previews and browser-compatible copies (sli-thumb, sli-fallback)",
+            title: "Copied into a media/ folder: the previews go to media/thumb/, the compatible copies (ex: a "
+                + "JPEG of a HEIC photo, an H.264 MP4 of an iPhone video) to media/fallback/, and the exported "
+                + "file points at them. All inside one single file: only the compatible copies are embedded. "
+                + "Candidates that do not exist are skipped.",
+        }).prepend($("<input/>", { type: "checkbox", checked: this.derivatives_wanted })
+            .on("change", e => { this.derivatives_wanted = $(e.target).prop("checked") }))
     }
 
     /**
@@ -431,11 +456,15 @@ class Export {
                     $(el).prop("disabled", !app_code_used || $(el).data("blocked"))
                 })
             $(".app-code-ref", $body).prop("disabled", !app_code_used || this.app_code !== "local")
+            const derivatives_used = this.media_target === "single" || this.media_target === "folder"
+            $(".export-derivatives", $body).toggleClass("inapplicable", !derivatives_used)
+                .find("input").prop("disabled", !derivatives_used)
         }
 
         const $body = $("<div/>").append(
             this.presentation_name_field(),
             this.media_target_radio(refresh),
+            this.derivatives_checkbox(),
             $("<div/>", { class: "app-code-footer" }).append(this.app_code_radio(refresh), this._file_protocol_warning()),
             $("<div/>", { class: "export-handler-row" }).append(this.file_handler_checkbox()),
             this._export_target_row(),
@@ -510,6 +539,9 @@ class Export {
             // "All inside one single file": drag-dropped media already carry their bytes by now, but
             // server-hosted media referenced by a path still don't – fetch and inline those too.
             inlineStats = await this._inline_referenced_media($contents)
+            if (this.derivatives_wanted) {
+                inlineStats.fallbacks = await this._inline_fallbacks($contents)
+            }
         } else {
             this._rewrite_media_paths($contents, this.media_paths)
         }
@@ -586,7 +618,7 @@ class Export {
     }
 
     /**
-     * @typedef {{embedded: number, failed: number, failedNames: string[]}} InlineStats
+     * @typedef {{embedded: number, failed: number, failedNames: string[], fallbacks?: number}} InlineStats
      */
 
     /**
@@ -678,13 +710,82 @@ class Export {
         if (!resp.ok) {
             throw new Error(`${url}: HTTP ${resp.status}`)
         }
-        const blob = await resp.blob()
-        return await new Promise((resolve, reject) => {
+        return await this._blob_to_data_url(await resp.blob())
+    }
+
+    /**
+     * @param {Blob} blob
+     * @returns {Promise<string>}
+     */
+    _blob_to_data_url(blob) {
+        return new Promise((resolve, reject) => {
             const reader = new FileReader()
             reader.onload = () => resolve(String(reader.result))
             reader.onerror = () => reject(reader.error)
             reader.readAsDataURL(blob)
         })
+    }
+
+    /**
+     * "All inside one single file" with `derivatives_wanted`: embed, for every photo/video, the first of
+     * its `sli-fallback` candidates that exists, as a data URI on the element itself – so a HEIC photo or
+     * an HEVC video still shows in a browser that can't decode the embedded original. Previews
+     * (`sli-thumb`) are not embedded: everything is local in one file already, they would only add weight.
+     * A medium with no existing candidate keeps its inherited template untouched.
+     * @param {JQuery} $contents
+     * @returns {Promise<number>} How many compatible copies were embedded.
+     */
+    async _inline_fallbacks($contents) {
+        const $originals = this.playback.$articles.find("img[sli-src], video[sli-src]")
+        const $copies = $contents.find("img[sli-src], video[sli-src]")
+        const jobs = $originals.toArray()
+            .map((el, i) => ({ $copy: $($copies[i]), candidates: Frame.get_fallback_src($(el)) }))
+            .filter(job => job.candidates.length)
+        let embedded = 0
+        const semaphore = new Semaphore(4)
+        const progress = jobs.length ? this.menu.display_progress(jobs.length) : null
+        await Promise.all(jobs.map(async ({ $copy, candidates }) => {
+            const release = await semaphore.acquire()
+            try {
+                for (const src of candidates) {
+                    if (/^data:/i.test(src)) {
+                        $copy.attr("sli-fallback", src) // already inline
+                        return
+                    }
+                    const url = this._inline_url(src)
+                    const blob = url && await this._fetch_derivative(url)
+                    if (blob) {
+                        $copy.attr("sli-fallback", await this._blob_to_data_url(blob))
+                        embedded++
+                        return
+                    }
+                }
+            } finally {
+                release()
+                progress?.()
+            }
+        }))
+        return embedded
+    }
+
+    /**
+     * The bytes of a `sli-thumb`/`sli-fallback` file, or null when it does not exist – candidates are
+     * guesses (ex: a `.jpg` and an `.mp4` fallback template for every medium), so a miss is expected and
+     * silent. An HTML answer counts as a miss too (a server's "not found" page sent with 200).
+     * @param {string} url
+     * @returns {Promise<?Blob>}
+     */
+    async _fetch_derivative(url) {
+        try {
+            const resp = await fetch(url)
+            if (!resp.ok) {
+                return null
+            }
+            const blob = await resp.blob()
+            return blob.type.startsWith("text/html") ? null : blob
+        } catch (e) {
+            return null
+        }
     }
 
     /**
@@ -701,17 +802,20 @@ class Export {
      * @param {?InlineStats} stats
      */
     _report_inline_stats(stats) {
-        if (!stats || (!stats.embedded && !stats.failed)) {
+        if (!stats || (!stats.embedded && !stats.failed && !stats.fallbacks)) {
             return
         }
+        const n = stats.fallbacks || 0
+        const embedded = `Embedded ${stats.embedded} media file(s)`
+            + (n ? ` and ${n} browser-compatible cop${n === 1 ? "y" : "ies"}` : "") + " into the export."
         if (!stats.failed) {
-            this.playback.hud.info(`Embedded ${stats.embedded} media file(s) into the export.`)
+            this.playback.hud.info(embedded)
             return
         }
         const shown = stats.failedNames.slice(0, 10).map(n => this._esc(n)).join("<br>")
         const more = stats.failedNames.length > 10 ? `<br>… and ${stats.failedNames.length - 10} more` : ""
         this.playback.hud.ok("Export – some media kept as links",
-            `Embedded ${stats.embedded} media file(s) into the export.<br>`
+            `${embedded}<br>`
             + `${stats.failed} couldn't be fetched and were left as links `
             + `(a relative path from a file:// presentation, or a cross-origin URL):`
             + `<br><small>${shown}${more}</small>`)
@@ -1087,6 +1191,9 @@ class Export {
 
         const mediaDir = await targetDir.getDirectoryHandle("media", { create: true })
         const nameByFrame = await this._copy_media_folder(mediaFrames, mediaDir, sourceIndex, new Semaphore(4))
+        const derivatives = this.derivatives_wanted
+            ? await this._copy_derivatives(mediaFrames, nameByFrame, mediaDir, sourceIndex, new Semaphore(4))
+            : null
 
         const { $contents, $head } = await this._build_export_contents(false, "")
         const $exportedFrames = $contents.find(FRAME_SELECTOR)
@@ -1096,6 +1203,9 @@ class Export {
                 $($exportedFrames[i]).find("img[sli-src], video[sli-src]").attr("sli-src", `media/${name}`)
             }
         })
+        if (derivatives) {
+            this._rewrite_derivative_templates($contents, allFrames, nameByFrame, derivatives.verbatim)
+        }
 
         const html = this._serialize_contents($contents)
         if (!html.length) {
@@ -1123,7 +1233,10 @@ class Export {
         await this._write_text(targetDir, this.playback.session.export_filename, data)
 
         const missing = mediaFrames.length - nameByFrame.size
-        this.playback.hud.info(missing ? `Media folder written (${missing} file(s) missing).` : "Media folder written.")
+        const extras = derivatives && (derivatives.thumb || derivatives.fallback)
+            ? ` With ${derivatives.thumb} preview(s) and ${derivatives.fallback} browser-compatible cop${derivatives.fallback === 1 ? "y" : "ies"}.`
+            : ""
+        this.playback.hud.info((missing ? `Media folder written (${missing} file(s) missing).` : "Media folder written.") + extras)
         this.playback.changes.unblock_unload()
     }
 
@@ -1592,6 +1705,145 @@ class Export {
             }
         }))
         return nameByFrame
+    }
+
+    /** The placeholders a `sli-thumb`/`sli-fallback` template may hold – see `Frame._resolve_placeholders()`. */
+    static PLACEHOLDERS = /{dir}|{file}|{name}|{ext}/g
+
+    /**
+     * What a template token leaves after its last placeholder, made usable as a file-name suffix:
+     * `/cache/preview/{name}.{ext}.webp?v=2` → `.webp`. The copied preview of `media/IMG.HEIC` is then
+     * `media/thumb/IMG.HEIC.webp` – named after the (already unique) copied original, never clashing.
+     * @param {string} token
+     * @returns {string}
+     */
+    _derivative_suffix(token) {
+        const last = [...token.matchAll(Export.PLACEHOLDERS)].pop()
+        return last ? token.slice(last.index + last[0].length).split(/[?#]/)[0].replaceAll("/", "_") : ""
+    }
+
+    /**
+     * "Copied into a media/ folder" with `derivatives_wanted`: next to each copied original, copy what its
+     * `sli-thumb` resolves to into `media/thumb/` and its `sli-fallback` candidates into `media/fallback/`.
+     * A candidate that does not exist is skipped silently (several are usually guessed per medium, ex: a
+     * `.jpg` and an `.mp4`). The bytes come from the server, else from the picked source folder by name.
+     *
+     * A template with placeholders gives `<copied original name><suffix>` (see `_derivative_suffix()`), so
+     * `_rewrite_derivative_templates()` can turn the template itself into `{dir}thumb/{file}<suffix>` –
+     * one attribute on `<main>` keeps covering every medium. A verbatim one (no placeholders, ex: set on
+     * one `<img>`) is copied under its own basename and returned in `verbatim` for the rewrite.
+     * @param {Frame[]} frames
+     * @param {Map<Frame, string>} nameByFrame frame → the name its original was copied under
+     * @param {FileSystemDirectoryHandle} mediaDir
+     * @param {?Map<string, FileSystemFileHandle>} sourceIndex
+     * @param {Semaphore} semaphore
+     * @returns {Promise<{thumb: number, fallback: number, verbatim: Map<string, string>}>} Counts of copied
+     *  files per kind; `verbatim` maps "<kind> <template>" → its path in the export.
+     */
+    async _copy_derivatives(frames, nameByFrame, mediaDir, sourceIndex, semaphore) {
+        /** @type {Map<string, {kind: "thumb"|"fallback", dest: string, sources: string[], token?: string}>} */
+        const jobs = new Map() // "<kind>/<dest>" → candidates in order; the first that exists wins
+        const verbatim = new Map()
+        /** @type {Record<string, Set<string>>} */
+        const used = { thumb: new Set(), fallback: new Set() }
+        /** @type {Array<{kind: "thumb"|"fallback", token: string}>} */
+        const pending_verbatim = []
+        for (const frame of frames) {
+            const name = nameByFrame.get(frame)
+            if (!name) {
+                continue
+            }
+            for (const kind of /** @type {const} */(["thumb", "fallback"])) {
+                for (const token of String(prop(kind, frame.$actor) || "").split(/\s+/).filter(Boolean)) {
+                    const src = Frame._resolve_placeholders(token, frame.$actor)
+                    if (!src || /^data:/i.test(src)) {
+                        continue // nothing to copy – a data: URI travels inside the attribute
+                    }
+                    if (token.match(Export.PLACEHOLDERS)) {
+                        const dest = name + this._derivative_suffix(token)
+                        const key = `${kind}/${dest}`
+                        used[kind].add(dest)
+                        jobs.has(key) ? jobs.get(key).sources.push(src) : jobs.set(key, { kind, dest, sources: [src] })
+                    } else {
+                        pending_verbatim.push({ kind, token })
+                    }
+                }
+            }
+        }
+        // After the templated names, so a verbatim basename can only ever yield to them, not the other way round.
+        for (const { kind, token } of pending_verbatim) {
+            if (!verbatim.has(`${kind} ${token}`)) {
+                const dest = this._unique_name(used[kind], this._basename(token))
+                verbatim.set(`${kind} ${token}`, `media/${kind}/${dest}`)
+                jobs.set(`${kind}/${dest}`, { kind, dest, sources: [token], token })
+            }
+        }
+
+        /** @type {Record<string, Promise<FileSystemDirectoryHandle>>} created on the first copied file only */
+        const dirs = {}
+        const counts = { thumb: 0, fallback: 0 }
+        const progress = jobs.size ? this.menu.display_progress(jobs.size) : null
+        await Promise.all([...jobs.values()].map(async job => {
+            const release = await semaphore.acquire()
+            try {
+                for (const src of job.sources) {
+                    const url = this._inline_url(src)
+                    const blob = (url && await this._fetch_derivative(url))
+                        || await sourceIndex?.get(this._basename(src))?.getFile().catch(() => null)
+                    if (blob) {
+                        dirs[job.kind] ??= mediaDir.getDirectoryHandle(job.kind, { create: true })
+                        const handle = await (await dirs[job.kind]).getFileHandle(job.dest, { create: true })
+                        await blob.stream().pipeTo(await handle.createWritable())
+                        counts[job.kind]++
+                        return
+                    }
+                }
+                if (job.token) {
+                    verbatim.delete(`${job.kind} ${job.token}`) // not found – keep pointing where it did
+                }
+            } catch (e) {
+                // a write failure leaves this one out, like a missing candidate
+            } finally {
+                release()
+                progress?.()
+            }
+        }))
+        return { ...counts, verbatim }
+    }
+
+    /**
+     * Points the exported `sli-thumb`/`sli-fallback` at what `_copy_derivatives()` wrote: a template with
+     * placeholders becomes `{dir}<kind>/{file}<suffix>` (`{dir}` of a copied medium is `media/`), a verbatim
+     * one its copy (if it was found). Media whose original could not be copied keep their old `sli-src` –
+     * they get their previous previews/copies pinned on themselves, so the rewritten inherited templates
+     * don't send them looking into `media/`.
+     * @param {JQuery} $contents
+     * @param {Frame[]} allFrames in the order of `$contents`' frames
+     * @param {Map<Frame, string>} nameByFrame
+     * @param {Map<string, string>} verbatim see `_copy_derivatives()`
+     */
+    _rewrite_derivative_templates($contents, allFrames, nameByFrame, verbatim) {
+        $contents.find("[sli-thumb], [sli-fallback]").each((_, el) => {
+            for (const kind of ["thumb", "fallback"]) {
+                const value = el.getAttribute(`sli-${kind}`)
+                if (value !== null) {
+                    el.setAttribute(`sli-${kind}`, value.split(/\s+/).filter(Boolean).map(token => token.match(Export.PLACEHOLDERS)
+                        ? `{dir}${kind}/{file}${this._derivative_suffix(token)}`
+                        : verbatim.get(`${kind} ${token}`) ?? token).join(" "))
+                }
+            }
+        })
+        const $exportedFrames = $contents.find(FRAME_SELECTOR)
+        allFrames.forEach((frame, i) => {
+            if (!frame.get_filename() || nameByFrame.has(frame)) {
+                return
+            }
+            const $media = $($exportedFrames[i]).find("img[sli-src], video[sli-src]")
+            const thumb = Frame.get_thumb_src(frame.$actor)
+            const fallbacks = Frame.get_fallback_src(frame.$actor)
+            thumb && $media.attr("sli-thumb", thumb)
+            fallbacks.length && $media.attr("sli-fallback", fallbacks.join(" "))
+        })
     }
 
     /**
