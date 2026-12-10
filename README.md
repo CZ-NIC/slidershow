@@ -31,6 +31,18 @@ Every presentation can have a name, which you set on the splash screen (hover th
 
 To generate a presentation from a sheet and to prepare thumbnails (`sli-thumb`) and browser-compatible conversions (`sli-fallback`), see the partner tool [slidershow-builder](https://github.com/CZ-NIC/slidershow-builder/). An export that copies the media into a folder (or one file) takes those along.
 
+## Save to the web
+
+SlideRshow has no server part, but it can save a presentation back to any server that speaks this small protocol – so an admin can reorder or remove photos online and press <kbd>Ctrl+S</kbd>:
+
+* The page turns it on with `<main sli-save-url="URL">` (relative or absolute).
+* The admin opens the page with `#server-save-token=<token>` in the address. SlideRshow takes the token out of the URL at once and keeps it in memory only. Without the token nothing changes – visitors get the usual export.
+* At start, `GET URL` → `200` with the stored HTML and an `ETag` header, or `404` = nothing saved yet.
+* <kbd>Ctrl+S</kbd> → `PUT URL` with `Authorization: Bearer <token>`, `Content-Type: text/html; charset=utf-8` and `If-Match: <etag>` as received, weak `W/"…"` included (`If-None-Match: *` for the first save). The body is the same HTML as the export *Referenced where they are now*: media paths and the app's `<script src>` unchanged.
+* Answers: `200`/`201` + the new `ETag`; `401`/`403` wrong or missing token; `412` saved by someone else meanwhile (the admin may reload, save a local copy or overwrite); `413` too big; `422` refused, body `{"error": "…", "details": ["…"]}`.
+* The page may run in a CSP sandbox with origin `null`, so the server answers CORS: `Access-Control-Allow-Origin: *`, `Allow-Methods: GET, PUT`, `Allow-Headers: Authorization, Content-Type, If-Match, If-None-Match`, `Expose-Headers: ETag`. No cookies – the token is the only authentication.
+* Frames whose media exist only in the browser (dropped from disk, or `blob:`/`data:` URLs) can't be saved to the web; SlideRshow refuses and lists them.
+
 ## Documentation
 
 Full docs live at **[cz-nic.github.io/slidershow/docs](https://cz-nic.github.io/slidershow/docs/)**:

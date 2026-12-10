@@ -49,6 +49,13 @@ class Export {
          * (a fast preview, a browser-compatible copy of a HEIC/HEVC original) – see `_copy_derivatives()`
          * and `_inline_fallbacks()`. */
         this.derivatives_wanted = true
+
+        /** "Save to the web" (`<main sli-save-url>` + the admin token from the link) – see web_save.js. */
+        this.web = new WebSave(this)
+
+        /** @type {"web"|"file"} Where Ctrl+S and the dialog save: back to the web when that target is
+         * available, otherwise (and always for a visitor without the token) the usual file export. */
+        this.destination = this.web.available ? "web" : "file"
     }
 
     /**
@@ -382,6 +389,9 @@ class Export {
 
     /** Runs the export the way `this.media_target` says. */
     _export_selected() {
+        if (this.destination === "web" && this.web.available) {
+            return this.web.save()
+        }
         switch (this.media_target) {
             case "single":
                 return this._run_export(true, "")
@@ -459,31 +469,51 @@ class Export {
             const derivatives_used = this.media_target === "single" || this.media_target === "folder"
             $(".export-derivatives", $body).toggleClass("inapplicable", !derivatives_used)
                 .find("input").prop("disabled", !derivatives_used)
+
+            // Saving to the web takes none of the file settings – grey them all out.
+            const web = this.destination === "web" && this.web.available
+            if (web) {
+                $file.addClass("inapplicable").find("input").prop("disabled", true)
+            } else if ($file.hasClass("inapplicable")) {
+                $file.removeClass("inapplicable").find("input").each((_, el) => {
+                    $(el).prop("disabled", $(el).data("blocked") || false)
+                })
+                return refresh() // the per-target rules above, again over the re-enabled inputs
+            }
+            dialog?.dialog.find(".ZebraDialog_Buttons a").last().text(web ? "Save to web" : "Export")
         }
 
-        const $body = $("<div/>").append(
-            this.presentation_name_field(),
+        // Everything the file export is set up by – inapplicable when saving to the web.
+        const $file = $("<div/>", { class: "export-file-settings" }).append(
             this.media_target_radio(refresh),
             this.derivatives_checkbox(),
             $("<div/>", { class: "app-code-footer" }).append(this.app_code_radio(refresh), this._file_protocol_warning()),
             $("<div/>", { class: "export-handler-row" }).append(this.file_handler_checkbox()),
             this._export_target_row(),
         )
+        const $body = $("<div/>").append(
+            this.presentation_name_field(),
+            this.web.available ? this.web.destination_radio(refresh) : "",
+            $file,
+        )
         // Remember which radios are unavailable for their own reasons (file://, no Chrome), so refresh()
         // can re-enable only the ones it actually disabled.
         $body.find("input:disabled").data("blocked", true)
+        /** @type {?any} */
+        let dialog = null
         refresh()
         const op = this.playback.operation
         op._confirmOnEnter($body, "Export")
+        op._confirmOnEnter($body, "Save to web") // the same button, when saving to the web
 
-        const dialog = new $.Zebra_Dialog({
+        dialog = new $.Zebra_Dialog({
             type: false, // no icon – it reserves left padding this already-busy dialog can't spare
             width: 720, // wider than the 450px default – this dialog has grown too tall to also be narrow
             source: { inline: $body },
             title: "Export",
             auto_focus_button: 1, // focus "Export" (index 1), not "Cancel" (index 0, Zebra_Dialog's default)
             buttons: ["Cancel", {
-                caption: "Export",
+                caption: this.destination === "web" && this.web.available ? "Save to web" : "Export",
                 default_confirmation: true,
                 callback: () => this._export_selected()
             }]
@@ -500,9 +530,10 @@ class Export {
      * data URI or path reference).
      * @param {boolean} compact_file
      * @param {string} path
+     * @param {"asis"|"absolute"|"relative"} media_paths see `this.media_paths`
      * @returns {Promise<{$contents: JQuery, $head: JQuery, inlineStats: ?InlineStats}>}
      */
-    async _build_export_contents(compact_file, path) {
+    async _build_export_contents(compact_file, path, media_paths = this.media_paths) {
         // The working copy is cloned into an *inert* document (one with no browsing context), never
         // round-tripped through `body.outerHTML` and a re-parse the way this used to be done. Parsing
         // that string in this very document instantiates every `<img>`/`<video>` it carries – including
@@ -543,7 +574,7 @@ class Export {
                 inlineStats.fallbacks = await this._inline_fallbacks($contents)
             }
         } else {
-            this._rewrite_media_paths($contents, this.media_paths)
+            this._rewrite_media_paths($contents, media_paths)
         }
 
         // Prepare the original head.
@@ -2235,8 +2266,13 @@ class Export {
      * `Ctrl+S` on a presentation (no handle yet), Firefox (no `showSaveFilePicker`), a hosted origin (no
      * persisted target – `_target_key()` is null there), or "Split into folders by tags"/"Copied into a
      * media/ folder" (always ask via `showDirectoryPicker`, never through `file_handler`).
+     * With "Save to the web" available (web_save.js), saves there straight away instead.
      */
     async quick_save() {
+        if (this.destination === "web" && this.web.available) {
+            this.web.save()
+            return
+        }
         if (this.media_target !== "folder" && this.media_target !== "tags" && await this._can_quick_save()) {
             this._export_selected()
             return
