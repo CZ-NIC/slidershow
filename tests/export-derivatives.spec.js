@@ -136,3 +136,11 @@ test("the export dialog offers the option for single and folder only", async ({ 
     await page.locator("input[name=media-target][value=tags]").check()
     await expect($box).toBeDisabled()
 })
+
+test("the export dialog leaves the option out when no sli-thumb/sli-fallback is set", async ({ page }) => {
+    await page.goto("file://" + path.resolve(__dirname, "fixtures/basic.html"))
+    await page.locator("#start").click()
+    await page.evaluate(() => menu.export.export_dialog())
+    await expect(page.locator(".ZebraDialog input[name=media-target]").first()).toBeVisible()
+    await expect(page.locator(".export-derivatives")).toHaveCount(0)
+})

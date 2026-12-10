@@ -53,10 +53,13 @@ class Export {
 
     /**
      * "single"/"folder" only: whether the media's `sli-thumb` previews and `sli-fallback` copies travel
-     * with the originals (see `this.derivatives_wanted`).
-     * @returns {JQuery}
+     * with the originals (see `this.derivatives_wanted`). Not shown when the presentation sets neither.
+     * @returns {JQuery|string}
      */
     derivatives_checkbox() {
+        if (!$main.is("[sli-thumb], [sli-fallback]") && !$main.find("[sli-thumb], [sli-fallback]").length) {
+            return "" // nothing to carry – don't bother the user with an option that does nothing
+        }
         return $("<label/>", {
             class: "export-derivatives",
             text: "Also carry previews and browser-compatible copies (sli-thumb, sli-fallback)",
