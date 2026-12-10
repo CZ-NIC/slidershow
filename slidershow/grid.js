@@ -83,6 +83,10 @@ class GridController {
         this.selection = new Set()
         /** @type {?number} Anchor frame index for Shift-range extension (the fixed end of the range). */
         this.anchor = null
+        /** @type {boolean} The selection is just the result of a paste (see paste()) – shown so a wrong paste
+         * can be seen, undone or re-cut, but dropped by the first plain cursor move (see moveCursor). Any
+         * deliberate selecting (Shift+arrow, Space, Ctrl+A, marquee) turns it into an ordinary selection. */
+        this.transientSelection = false
         /** @type {?{html: string[], cut: boolean, frames: Frame[]}} Copy/cut clipboard. `html` are the
          * sanitized frames a copy-paste clones; `frames` the live originals a cut-paste moves (and, for a
          * cut, the ones painted with the `cut` class). */
@@ -1467,6 +1471,7 @@ class GridController {
     clearSelection() {
         this.selection.clear()
         this.anchor = null
+        this.transientSelection = false
         this.pasteTarget = null
         this._syncSelectionClass()
     }
@@ -1496,6 +1501,7 @@ class GridController {
         } else if (this.hasSelection()) {
             this.selection.clear()
             this.anchor = null
+            this.transientSelection = false
         } else if (this.pasteTarget) {
             this.pasteTarget = null
         } else {
@@ -1514,6 +1520,7 @@ class GridController {
             }
         })
         this.anchor = null
+        this.transientSelection = false
         this._syncSelectionClass()
     }
 
@@ -1548,6 +1555,7 @@ class GridController {
             this.selection.add(index)
         }
         this.anchor = index
+        this.transientSelection = false
         this.pasteTarget = null
         this._syncSelectionClass()
     }
@@ -1560,8 +1568,13 @@ class GridController {
      * internally and return undefined), or returns where to go: a frame index, or – when the target row is
      * an empty section with no frame inside it to land on – its section/main element, pinned as the paste
      * target instead (see togglePasteTarget) so Ctrl+V still has somewhere to go without a mouse click.
+     * A selection left by a paste (transientSelection) is dropped here instead of kept.
      */
     moveCursor(navFn) {
+        if (this.transientSelection) {
+            this.selection.clear()
+            this.transientSelection = false
+        }
         const target = navFn()
         if (target instanceof HTMLElement) {
             this.pasteTarget = $(target)
@@ -1609,6 +1622,7 @@ class GridController {
             this.anchor = this.pl.index
         }
         this._selectRange(this.anchor, targetIndex)
+        this.transientSelection = false
         this.pl.goToFrame(targetIndex)
         this.pasteTarget = null
         this._syncSelectionClass()
@@ -1625,16 +1639,21 @@ class GridController {
     _syncSelectionClass() {
         const clip = this.clipboard
         const clipSet = new Set(clip ? clip.frames.map(f => f.index) : [])
+        // insertion marker – exactly where paste() would put the clipboard now (see pasteDestination)
+        const dest = this.pasteDestination()
+        const afterRef = dest?.$after?.data("frame")?.index
         this.$container.children("frame-preview").each((_, el) => {
             const ref = Number(el.dataset.ref)
             $(el).toggleClass("selected", this.selection.has(ref))
                 .toggleClass("cut", !!clip?.cut && clipSet.has(ref))
                 .toggleClass("copied", !!clip && !clip.cut && clipSet.has(ref))
+                .toggleClass("paste-after", afterRef === ref)
         })
         const $currentSection = this._currentSection()
         this.$container.children("section-controller").each((_, el) => {
             const section = $(el).data("section")
             $(el).toggleClass("paste-target", !!this.pasteTarget?.is(section))
+                .toggleClass("paste-into", !!dest?.$section?.is(section))
                 .toggleClass("current-section", $currentSection.length > 0 && $currentSection.is(section))
         })
         this.hud.refresh_selection_info()
@@ -1707,6 +1726,7 @@ class GridController {
      */
     _applyMarquee(base, x1, y1, x2, y2) {
         this.selection = new Set(base)
+        this.transientSelection = false
         this.$container.children("frame-preview").each((_, el) => {
             const r = el.getBoundingClientRect()
             if (r.left < x2 && r.right > x1 && r.top < y2 && r.bottom > y1) {
@@ -1918,35 +1938,94 @@ class GridController {
         this._syncSelectionClass()
     }
 
-    /** Insert the clipboard just after the current cursor frame (or, if a section ribbon is pinned via
-     * togglePasteTarget, as that section's first frames) – cloning on copy, moving on cut. */
+    /**
+     * Where a paste would put the clipboard right now – the one place that decides it, shared by paste()
+     * and the insertion marker painted by _syncSelectionClass: into a pinned section ribbon (see
+     * togglePasteTarget) as its first frames, otherwise right after the cursor frame.
+     * @returns {?{$section?: JQuery, $after?: JQuery}} null when there is nothing to paste or no valid
+     * spot (a cut whose frames are all gone, or the cursor sitting on one of the cut frames itself).
+     */
+    pasteDestination() {
+        const clip = this.clipboard
+        if (!clip?.html?.length) {
+            return null
+        }
+        const live = clip.cut ? clip.frames.filter(f => f.$frame.parent().length) : null // still in the DOM
+        if (live && !live.length) {
+            return null
+        }
+        if (this.pasteTarget) {
+            return { $section: this.pasteTarget }
+        }
+        const $cursor = this.pl.frame?.$frame
+        if (!$cursor?.length || live?.some(f => f.index === this.pl.index)) {
+            return null
+        }
+        return { $after: $cursor }
+    }
+
+    /** Insert the clipboard at pasteDestination() – cloning on copy, moving on cut – as one undoable.
+     * The pasted frames end up selected (transientSelection), the cursor on the last of them. Undo puts
+     * back the state from before the paste, a cut clipboard included, so the frames can be pasted again. */
     paste() {
         const pl = this.pl
         const clip = this.clipboard
-        if (!clip?.html?.length) {
-            pl.shake()
+        const dest = this.pasteDestination()
+        if (!dest) {
+            pl.shake() // nothing to paste, or pasting onto one of the cut frames itself
             return
         }
-        const target = this.pasteTarget
-        const $cursor = pl.frame.$frame
-
-        if (clip.cut) {
-            const frames = clip.frames.filter(f => f.$frame.parent().length) // still in the DOM
-            if (!frames.length || (!target && frames.some(f => f.index === pl.index))) {
-                pl.shake() // nothing to move, or pasting onto one of the cut frames itself
-                return
-            }
-            const $frames = $(frames.map(f => f.$frame[0]))
-            this.clipboard = null // cleared before the move so _relocate's repaint drops the "cut" marks
-            this._relocate(`Move ${frames.length} frames`, $frames,
-                () => target ? target.prepend($frames) : $cursor.after($frames), frames)
-        } else {
-            /** @type {JQuery[]} Fresh clones – matches the array-of-jQuery shape SectionController.importFrames expects. */
-            const $new = clip.html.map(h => $(h))
-            pl.section_controller.importFrames($new, target ?? $cursor, target ? "prepend" : false)
-            this.selection = new Set($new.map($f => $f.data("frame")?.index).filter(i => i != null))
-            this.anchor = null
-            this._syncSelectionClass()
+        const before = {
+            frame: pl.frame, selection: new Set(this.selection), anchor: this.anchor,
+            transient: this.transientSelection, pasteTarget: this.pasteTarget,
         }
+        const insert = $nodes => dest.$section ? dest.$section.prepend($nodes) : dest.$after.after($nodes)
+        let $frames, restore
+        if (clip.cut) {
+            $frames = $(clip.frames.filter(f => f.$frame.parent().length).map(f => f.$frame[0]))
+            // Restores replay in document order (see _relocate)
+            const restores = $frames.toArray().map(el => {
+                const $f = $(el), $prev = $f.prev(), $parent = $f.parent()
+                return $prev.length ? () => $f.insertAfter($prev) : () => $f.prependTo($parent)
+            })
+            restore = () => restores.forEach(r => r())
+        } else {
+            $frames = $(clip.html.map(h => $(h)[0])) // fresh clones
+            restore = () => $frames.detach()
+        }
+        let done = false
+        pl.changes.undoable(`${clip.cut ? "Move" : "Paste"} ${$frames.length} frames`,
+            () => {
+                insert($frames)
+                done = true
+                if (clip.cut && this.clipboard === clip) {
+                    this.clipboard = null // the cut is spent – its frames un-grey
+                }
+            },
+            () => {
+                restore()
+                done = false
+                if (clip.cut && !this.clipboard) {
+                    this.clipboard = clip // the cut is live again – Ctrl+V can put the frames elsewhere
+                }
+            },
+            () => {
+                if (done) {
+                    pl.resetAndGo(this.isDisplayed ? $frames.last() : null)
+                    this.selection = new Set($frames.toArray().map(el => $(el).data("frame")?.index).filter(i => i != null))
+                    this.anchor = $frames.first().data("frame")?.index ?? null // Shift+arrow extends the pasted block
+                    this.transientSelection = true
+                    this.pasteTarget = null
+                } else {
+                    pl.resetAndGo(this.isDisplayed && before.frame?.$frame.parent().length ? before.frame.$frame : null)
+                    this.selection = new Set(before.selection)
+                    this.anchor = before.anchor
+                    this.transientSelection = before.transient
+                    this.pasteTarget = before.pasteTarget
+                }
+                if (this.isDisplayed) {
+                    this._syncSelectionClass()
+                }
+            })
     }
 }
