@@ -1950,6 +1950,19 @@ frame-preview {
         z-index: 1;
     }
 
+    /* Save-to-web warning (Hud.refresh_web_save_warning) – bottom left like the data saver, just above
+       it; stays over the grid too, the grid being where frames get imported. */
+    #hud-web-save-warning {
+        left: 3vw;
+        bottom: calc(3vh + 2.2em);
+        padding: 3px 8px;
+        border-radius: 1em;
+        background-color: var(--color-error);
+        color: white;
+        cursor: pointer;
+        z-index: 5;
+    }
+
     #hud-properties {
         /* display: flex; */
         max-width: var(--prop-panel-width);

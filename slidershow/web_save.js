@@ -129,6 +129,30 @@ class WebSave {
     }
 
     /**
+     * What a save to the web would refuse, as far as the live page can tell without building the export:
+     * media only in this browser, and blob:/data: URLs in the attributes the export keeps verbatim
+     * (`src` is left out – the playback itself points a loaded medium at a blob). Empty without the token.
+     * @returns {{frame: number, name: string}[]}
+     */
+    unsavable() {
+        if (!this.available) {
+            return []
+        }
+        const found = this.local_media()
+        this.playback.$articles.each((i, article) => {
+            $(article).find("[sli-src], [href], [poster]").each((_, el) => {
+                for (const attr of ["sli-src", "href", "poster"]) {
+                    const value = el.getAttribute(attr)
+                    if (value && /^\s*(blob|data):/i.test(value)) {
+                        found.push({ frame: i + 1, name: value.slice(0, 40) + (value.length > 40 ? "…" : "") })
+                    }
+                }
+            })
+        })
+        return found
+    }
+
+    /**
      * blob:/data: URLs left in the exported copy (ex. an authored `<img src="data:…">`) – the server refuses
      * those just the same.
      * @param {JQuery} $contents

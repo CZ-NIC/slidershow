@@ -290,6 +290,7 @@ function get_menu() {
         <div id="hud-properties" data-key-scope></div>
         <div id="hud-points" data-key-scope title="Points of this frame – click (or Alt+P) to edit them"></div>
         <div id="hud-data-saver" title="Data saver – click to see how much it saved"></div>
+        <div id="hud-web-save-warning"></div>
         <div id="hud-grid-status">
             <div id="hud-grid-loading" title="Click to list the files currently loading"><span></span></div>
             <span id="hud-grid-retry" title="Retry loading these files"></span>

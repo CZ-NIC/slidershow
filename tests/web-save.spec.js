@@ -275,3 +275,41 @@ test("an embedded data: URL is refused too", async ({ page }) => {
     await expect(dialog(page)).toContainText("data:text/plain,hi (frame 2)")
     expect(puts(requests)).toEqual([])
 })
+
+test("a file dropped from disk is flagged at once, not only at Ctrl+S", async ({ page }) => {
+    await serve(page)
+    await mock_server(page)
+    await open_admin(page)
+    const warning = page.locator("#hud-web-save-warning")
+    await expect(warning).toBeHidden()
+
+    await page.evaluate(() => playback.hud.toggle_grid())
+    // the grid's "Import…" path: the files are read into this browser only
+    await page.evaluate(async () => {
+        const frames = await menu.loadFiles([new File([new Uint8Array([1, 2, 3])], "IMG_2041.jpg", { type: "image/jpeg" })])
+        playback.section_controller.importFrames(frames, playback.$articles.last(), false)
+    })
+    await expect(warning).toBeVisible() // over the grid too
+    const box = await warning.boundingBox()
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [box.x + box.width / 2, box.y + box.height / 2])).toBe("hud-web-save-warning")
+    await expect(warning).toContainText("1")
+    await expect(warning).toHaveAttribute("title", /IMG_2041\.jpg/)
+
+    await warning.click() // leads to the frame
+    await expect.poll(() => page.evaluate(() => playback.frame.get_filename())).toBe("IMG_2041.jpg")
+
+    await page.evaluate(() => playback.changes.undo())
+    await expect(warning).toBeHidden()
+})
+
+test("without the token, a dropped file is nothing to warn about", async ({ page }) => {
+    await serve(page)
+    await page.goto(PAGE + "#1?start")
+    await ready(page)
+    await page.evaluate(async () => {
+        const frames = await menu.loadFiles([new File([new Uint8Array([1, 2, 3])], "IMG_2041.jpg", { type: "image/jpeg" })])
+        playback.section_controller.importFrames(frames, playback.$articles.last(), false)
+    })
+    await page.waitForTimeout(300)
+    await expect(page.locator("#hud-web-save-warning")).toBeHidden()
+})

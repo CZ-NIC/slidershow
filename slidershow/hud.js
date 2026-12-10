@@ -73,6 +73,9 @@ class Hud {
         /** Data-saver indicator – present only while the mode is on (see data_saver.js). */
         this.$hud_data_saver = $("#hud-data-saver").hide()
             .on("click", () => this.playback.dataSaver.report())
+        /** Save-to-web warning – present while something in the show could not be saved to the web. */
+        this.$hud_web_save_warning = $("#hud-web-save-warning").hide()
+            .on("click", () => this.playback.goToFrame(Number(this.$hud_web_save_warning.data("frame")) - 1))
         this.$control_icons = $("#control-icons")
         this.$mobile_nav = $("#mobile-nav")
         // On mobile the bottom nav bar replaces the top icons entirely (bigger, thumb-reachable) – #control-icons
@@ -1470,6 +1473,29 @@ class Hud {
     }
 
     /**
+     * With "Save to the web" at hand (web_save.js), say right away when the show holds something the save
+     * would refuse (a photo dropped from disk…) – not only at Ctrl+S, after the work is done. Re-checked on
+     * every reset(), which every import, deletion and undo of them goes through. Clicking leads to the
+     * first such frame.
+     */
+    refresh_web_save_warning() {
+        const items = this.playback.menu?.export?.web?.unsavable() ?? []
+        const $el = this.$hud_web_save_warning
+        if (!items.length) {
+            return $el.hide()
+        }
+        const frames = [...new Set(items.map(i => i.frame))]
+        const listed = items.slice(0, 10).map(i => `${i.name} (frame ${i.frame})`).join("\n")
+            + (items.length > 10 ? `\n… and ${items.length - 10} more` : "")
+        $el.show()
+            .text(`⚠ ${frames.length} frame${frames.length > 1 ? "s" : ""} won't save to the web`)
+            .attr("title", "These media exist only on this computer (or are embedded in the page), so the "
+                + "server would never get them – Ctrl+S to the web will refuse until they are removed. "
+                + "Click to go to the first one.\n\n" + listed)
+            .data("frame", frames[0])
+    }
+
+    /**
      * Points (`sli-step-points` / `sli-video-points`) used to be visible only inside the properties
      * panel, so with the panel closed nothing said a frame carried any – not even right after Alt+s
      * added one. Mirror them as pills in the corner the panel would otherwise occupy, so they can be
@@ -1644,6 +1670,7 @@ class Hud {
     }
 
     reset() {
+        this.refresh_web_save_warning()
         this.previewCache.clear() // media/structure may have changed – drop memoized previews
         this._grid_failed.clear()
         this._updateGridRetryBadge()

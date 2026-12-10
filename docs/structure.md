@@ -143,7 +143,8 @@ A presentation served with `<main sli-save-url="…">` and opened from its admin
 without asking, and the export dialog (<kbd>Alt+Shift+S</kbd>) offers **Save to: On the web** above
 the file settings. If someone else saved in the meantime, you choose between reloading their
 version, saving yours to a local file to merge by hand, or overwriting theirs. Frames with photos
-dropped in from disk can't go to the web – they are listed. The server side is up to you; see the
+dropped in from disk can't go to the web – a red badge in the corner warns as soon as one is
+added (click it to go there), and the save lists them. The server side is up to you; see the
 [protocol](https://github.com/CZ-NIC/slidershow/#save-to-the-web).
 
 ### Exporting to PDF
