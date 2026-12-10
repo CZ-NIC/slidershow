@@ -1231,7 +1231,7 @@ frame-preview {
                    collapse to zero height, see .section-menus) so stacking many of them costs little space. */
                 position: sticky;
                 top: 0;
-                background: var(--bg-dark);
+                background: var(--ribbon-bg, var(--bg-dark));
                 z-index: 10;
 
                 /* dragging a section ribbon: a bar in the gap above the section it would sit next to, or an
@@ -1313,6 +1313,18 @@ frame-preview {
                    repeats the same cue right next to the name, where the eye is already looking). */
                 &.current-section .collapse-toggle {
                     color: var(--highlight);
+                }
+
+                /* …and tints the whole ribbon faintly – a colour change only, so nothing moves; the hover
+                   menus below share the tint (--ribbon-bg) so they do not show as a black patch on it. */
+                &.current-section {
+                    --ribbon-bg: color-mix(in srgb, var(--highlight) 12%, var(--bg-dark));
+                }
+
+                /* A whole section on the cut-clipboard (GridController.cutSection), greyed like its frames.
+                   The title only: an opaque sticky ribbon must not let the scrolled tiles through. */
+                &.cut .section-title {
+                    opacity: .4;
                 }
 
                 /* Collapse/expand this section (GridController.toggleSectionCollapse) – ▶ points into the
@@ -1417,9 +1429,9 @@ frame-preview {
                     max-width: var(--menus-max-width, 100%);
                     box-sizing: border-box;
                     padding: 2px 8px 4px;
-                    background: var(--bg-dark);
+                    background: var(--ribbon-bg, var(--bg-dark));
                     border-radius: 0 0 0 4px;
-                    box-shadow: -24px 0 16px -8px var(--bg-dark);
+                    box-shadow: -24px 0 16px -8px var(--ribbon-bg, var(--bg-dark));
                 }
 
                 &:hover .section-menus {
@@ -1531,6 +1543,16 @@ frame-preview {
 
                             &:hover {
                                 background: color-mix(in srgb, var(--surface-white) 10%, transparent);
+                            }
+
+                            /* the item's hotkey, faint on the right (a pseudo-element: a click still
+                               targets the button itself, see Hud.init_grid) */
+                            &[data-key]::after {
+                                content: attr(data-key);
+                                float: right;
+                                margin-left: 1.5em;
+                                opacity: .5;
+                                font-size: 85%;
                             }
                         }
                     }

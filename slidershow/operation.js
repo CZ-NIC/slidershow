@@ -862,10 +862,21 @@ class Operation {
 
             ["PageUp", "Page up", () => g().moveCursor(() => g().getFrameIndexInNextPage(-1))],
             ["PageDown", "Page down", () => g().moveCursor(() => g().getFrameIndexInNextPage(1))],
+
+            // The section the cursor is at (the pinned ribbon's, else the cursor frame's), see
+            // GridController.currentSectionAction. Alt+ is the section's modifier next to Alt+O (collapse):
+            // Alt+Up/Down move it the way Ctrl+Arrow moves frames; Shift+F2 renames it as F2 does the
+            // presentation; Ctrl+Shift+X cuts it whole (Ctrl+V pastes, as for frames); Alt+Shift+A selects
+            // its frames the way Ctrl+A does all (Ctrl+Shift+A is the browser's tab search).
+            ["Shift+F2", "Rename section…", () => g().currentSectionAction("rename")],
+            ["Alt+ArrowUp", "Move section up, before the previous one", () => g().currentSectionAction("move-up")],
+            ["Alt+ArrowDown", "Move section down, after the next one", () => g().currentSectionAction("move-down")],
+            ["Ctrl+Shift+x", "Cut section", () => g().currentSectionAction("cut")],
+            ["Alt+Shift+a", "Select all frames of this section", () => g().currentSectionAction("select-frames")],
         ],
             [
                 ["Alt+?", "✥", "Navigation help", () =>
-                    new $.Zebra_Dialog("Arrows move the cursor.<br>Shift+Arrow selects a range (Shift+Up grabs the row above), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>PageUp/Down, Home/End.<br>Enter to access the frame (on a section: collapse / expand it).<br>Escape drops the clipboard, the selection, the pinned section, one per press; then it closes the grid back on the frame you came from.<br>F10 (or Alt+h) toggles the menu.", {
+                    new $.Zebra_Dialog("Arrows move the cursor.<br>Shift+Arrow selects a range (Shift+Up grabs the row above), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>PageUp/Down, Home/End.<br>Enter to access the frame (on a section: collapse / expand it).<br>The section of the cursor: Alt+O collapses / expands it, Alt+Up/Down moves it, Shift+F2 renames it, Ctrl+Shift+X cuts it (Ctrl+V pastes), Alt+Shift+A selects its frames (a digit then tags them all).<br>Escape drops the clipboard, the selection, the pinned section, one per press; then it closes the grid back on the frame you came from.<br>F10 (or Alt+h) toggles the menu.", {
                         title: "Grid navigation help",
                         buttons: false
                     })],

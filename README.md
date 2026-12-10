@@ -36,7 +36,7 @@ To generate a presentation from a sheet and to prepare thumbnails (`sli-thumb`) 
 Full docs live at **[cz-nic.github.io/slidershow/docs](https://cz-nic.github.io/slidershow/docs/)**:
 
 * [Playback – controls & start](https://cz-nic.github.io/slidershow/docs/playback/) – shortcuts, splash quick-play modes, URL-hash presets.
-* [Organizing & tagging](https://cz-nic.github.io/slidershow/docs/organizing/) – thumbnails, grid multi-selection, tagging, tag export to albums.
+* [Organizing & tagging](https://cz-nic.github.io/slidershow/docs/organizing/) – thumbnails, grid multi-selection, section shortcuts (<kbd>Alt+↑/↓</kbd> move, <kbd>Shift+F2</kbd> rename, <kbd>Ctrl+Shift+X</kbd> cut, <kbd>Alt+Shift+A</kbd> select its frames), tagging, tag export to albums.
 * [Structure](https://cz-nic.github.io/slidershow/docs/structure/) – the `<main>`/`<section>`/`<article>` model and how `sli-*` attributes resolve.
 * [Steps](https://cz-nic.github.io/slidershow/docs/steps/), [Images](https://cz-nic.github.io/slidershow/docs/images/), [Video](https://cz-nic.github.io/slidershow/docs/video/), [Text & maps](https://cz-nic.github.io/slidershow/docs/text-maps/) – per-content reference.
 * [Embedding](https://cz-nic.github.io/slidershow/docs/embedding/) *(experimental)* – running SlideRshow inside an `<iframe>`, driven by `postMessage`.
