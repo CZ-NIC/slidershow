@@ -235,3 +235,47 @@ test("Delete in the grid removes the selection even after editing mode was switc
     await page.keyboard.press("Delete")
     await expect.poll(() => filenames(page)).toEqual(["0.jpg", "3.jpg", "4.jpg", "5.jpg"])
 })
+
+// Shift-selection is additive (GridController.selectionBase): a plain arrow keeps the selection and re-anchors,
+// so a Shift-range made from there joins the earlier pick instead of replacing it.
+const waitKeys = page => expect.poll(() => page.evaluate(() =>
+    playback.operation?.grid?.some(h => h.enabled))).toBe(true)
+
+test("Shift ranges from different anchors add up", async ({ page }) => {
+    await waitKeys(page)
+    await page.keyboard.press("Shift+ArrowRight")
+    await page.keyboard.press("Shift+ArrowRight") // 0 1 2
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight") // cursor on 4, selection kept
+    expect(await selection(page)).toEqual([0, 1, 2])
+    await page.keyboard.press("Shift+ArrowRight") // + 4 5
+    expect(await selection(page)).toEqual([0, 1, 2, 4, 5])
+})
+
+test("shrinking a Shift range does not touch the earlier pick", async ({ page }) => {
+    await waitKeys(page)
+    await page.keyboard.press("Shift+ArrowRight") // 0 1
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight") // cursor on 3
+    await page.keyboard.press("Shift+ArrowLeft")
+    await page.keyboard.press("Shift+ArrowLeft") // range 1..3 – overlaps the base
+    expect(await selection(page)).toEqual([0, 1, 2, 3])
+    await page.keyboard.press("Shift+ArrowRight")
+    await page.keyboard.press("Shift+ArrowRight") // range shrinks back to 3 alone, the base 0 1 stays
+    expect(await selection(page)).toEqual([0, 1, 3])
+})
+
+test("after a plain click, Shift+click selects just the range; after a Ctrl+click it adds to it", async ({ page }) => {
+    await waitKeys(page)
+    const tile = i => page.locator(`#hud-grid frame-preview[data-ref='${i}']`)
+    await page.keyboard.press("Shift+ArrowRight") // 0 1
+    await tile(3).click()
+    expect(await selection(page)).toEqual([])
+    await tile(5).click({ modifiers: ["Shift"] })
+    expect(await selection(page)).toEqual([3, 4, 5])
+
+    await tile(0).click({ modifiers: ["Control"] }) // toggle 0 in, anchor there
+    expect(await selection(page)).toEqual([0, 3, 4, 5])
+    await tile(1).click({ modifiers: ["Shift"] })
+    expect(await selection(page)).toEqual([0, 1, 3, 4, 5])
+})
