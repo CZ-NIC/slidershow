@@ -8,6 +8,28 @@
 // needs network regardless), but the library itself loads by default (MAP_ENABLE) and a failed network
 // load of it would reject the boot Promise.all below and blank the whole app – so it's embedded/copied
 // like every other vendor lib, and offline the map simply has no tiles.
+// A page under a CSP sandbox without allow-same-origin (origin `null`, ex. a presentation saved to
+// upload.edvard.cz) throws on merely *reading* window.localStorage/sessionStorage. Everything the app keeps
+// there is a convenience (tags cache, recent list, preferences), so such a page gets a per-tab in-memory
+// stand-in instead of a try/catch around every access – vendors included.
+for (const name of ["localStorage", "sessionStorage"]) {
+    try {
+        window[name]
+    } catch (e) {
+        const data = new Map()
+        Object.defineProperty(window, name, {
+            configurable: true, value: {
+                getItem: key => data.has(String(key)) ? data.get(String(key)) : null,
+                setItem: (key, value) => { data.set(String(key), String(value)) },
+                removeItem: key => { data.delete(String(key)) },
+                clear: () => data.clear(),
+                key: i => [...data.keys()][i] ?? null,
+                get length() { return data.size },
+            }
+        })
+    }
+}
+
 const OFFLINE = document.documentElement.hasAttribute("sli-offline")
 const OFFLINE_ASSETS = OFFLINE ? JSON.parse(document.getElementById("sli-offline-assets").textContent) : null
 const JQUERY_SRC = "https://code.jquery.com/jquery-3.7.1.min.js"
