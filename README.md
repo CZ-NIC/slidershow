@@ -36,7 +36,7 @@ To generate a presentation from a sheet and to prepare thumbnails (`sli-thumb`) 
 SlideRshow has no server part, but it can save a presentation back to any server that speaks this small protocol – so an admin can reorder or remove photos online and press <kbd>Ctrl+S</kbd>:
 
 * The page turns it on with `<main sli-save-url="URL">` (relative or absolute).
-* The admin opens the page with `#server-save-token=<token>` in the address. SlideRshow takes the token out of the URL at once and keeps it in memory only. Without the token nothing changes – visitors get the usual export.
+* The admin opens the page with `#server-save-token=<token>` in the address. The token stays in the address (SlideRshow keeps it there as the hash changes), so a reload can still save – treat the address as a password. Nothing else stores it: the page may run in a sandbox with no storage. Without the token nothing changes – visitors get the usual export.
 * At start, `GET URL` → `200` with the stored HTML and an `ETag` header, or `404` = nothing saved yet.
 * <kbd>Ctrl+S</kbd> → `PUT URL` with `Authorization: Bearer <token>`, `Content-Type: text/html; charset=utf-8` and `If-Match: <etag>` as received, weak `W/"…"` included (`If-None-Match: *` for the first save). The body is the same HTML as the export *Referenced where they are now*: media paths and the app's `<script src>` unchanged.
 * Answers: `200`/`201` + the new `ETag`; `401`/`403` wrong or missing token; `412` saved by someone else meanwhile (the admin may reload, save a local copy or overwrite); `413` too big; `422` refused, body `{"error": "…", "details": ["…"]}`.

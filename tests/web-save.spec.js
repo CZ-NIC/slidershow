@@ -98,11 +98,10 @@ async function open_admin(page, hash = `#1?start&server-save-token=${TOKEN}`) {
     await page.evaluate(() => menu.export.web.ready)
 }
 
-test("the token is taken out of the URL and kept for saving", async ({ page }) => {
+test("the token is read from the URL and kept for saving", async ({ page }) => {
     await serve(page)
     const requests = await mock_server(page)
     await open_admin(page)
-    expect(page.url()).not.toContain(TOKEN)
     expect(await page.evaluate(() => menu.export.web.available)).toBe(true)
     // the session keys around it survive
     expect(await page.evaluate(() => playback.frame.index)).toBe(0)
@@ -227,7 +226,7 @@ test("412: reload keeps the admin signed in, save a local copy opens the file ex
     await page.waitForEvent("load")
     // a plain reload of the same address (the session hash `#2`, so the splash screen like any reload)
     await expect.poll(() => page.evaluate(() => typeof menu !== "undefined" && menu.export.web.available)).toBe(true)
-    expect(page.url()).toMatch(/#2$/)
+    expect(page.url()).toMatch(new RegExp(`#2\\?server-save-token=${TOKEN}$`)) // not doubled
     expect(requests.filter(r => r.method === "GET").length).toBe(2)
 })
 
@@ -312,4 +311,27 @@ test("without the token, a dropped file is nothing to warn about", async ({ page
     })
     await page.waitForTimeout(300)
     await expect(page.locator("#hud-web-save-warning")).toBeHidden()
+})
+
+test("the token survives the session's hash updates and a reload (F5)", async ({ page }) => {
+    await serve(page)
+    const requests = await mock_server(page)
+    await page.goto(PAGE + `#server-save-token=${TOKEN}`) // alone, as /stats links it – the splash screen
+    await expect.poll(() => page.evaluate(() => typeof menu !== "undefined")).toBe(true)
+    await page.evaluate(() => menu.start_playback())
+    await ready(page)
+    expect(await page.evaluate(() => playback.frame.index)).toBe(0) // not taken for an element id
+    await page.evaluate(() => playback.goToFrame(1))
+    await page.evaluate(() => playback.hud.toggle_grid())
+    await expect.poll(() => page.url()).toContain("grid")
+    expect(page.url()).toContain(`server-save-token=${TOKEN}`)
+
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => typeof menu !== "undefined" && menu.export.web.available)).toBe(true)
+    await page.evaluate(() => menu.start_playback())
+    await ready(page)
+    await page.evaluate(() => playback.changes.change("x", v => $main.attr("sli-test", v), "1", ""))
+    await page.keyboard.press("Control+s")
+    await expect.poll(() => puts(requests).length).toBe(1)
+    expect(puts(requests)[0].headers["authorization"]).toBe(`Bearer ${TOKEN}`)
 })

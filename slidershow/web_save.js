@@ -4,8 +4,9 @@
  * server. SlideRshow ships no server of its own; any endpoint speaking the small protocol below works
  * (see README "Save to the web"):
  * - the admin token comes in the URL hash `#server-save-token=<token>`, read before anything else touches
- *   the hash, removed from the URL and held in memory only (the page may run in a CSP sandbox where no
- *   storage is usable – and a token in storage would outlive the admin's intent anyway);
+ *   the hash, and stays there – Session.store() keeps writing it back – so that a reload (F5) can still
+ *   save. The hash is the only storage there is: the page may run in a CSP sandbox with no storage usable
+ *   (and a token in storage would outlive the admin's intent anyway);
  * - GET the URL → 200 + ETag (or 404 = nothing saved yet), done at start so that a later 412 really means
  *   "somebody saved after this page was loaded";
  * - PUT the URL with `Authorization: Bearer`, `If-Match: <etag>` (`If-None-Match: *` for the first save),
@@ -16,25 +17,39 @@ class WebSave {
     /** The hash key carrying the admin token. */
     static TOKEN_KEY = "server-save-token"
 
-    /** @type {?string} The admin token, taken out of the URL as soon as this script runs. */
+    /** @type {?string} The admin token, read from the URL as soon as this script runs. */
     static token = WebSave._take_token()
 
     /**
-     * Reads the token from the hash (alone – `#server-save-token=…` – or among the session keys –
-     * `#3?start&server-save-token=…`) and removes it from the URL, so that it is neither shown, nor
-     * bookmarked, nor copied along with the address.
+     * Reads the token from the hash – alone (`#server-save-token=…`, as the admin link has it) or among the
+     * session keys (`#3?start&server-save-token=…`) – and settles it among the session keys, where
+     * Session.restore() does not mistake it for a frame number or an element id. It stays in the URL (see
+     * the class comment) and Session.store() keeps it there.
      * @returns {?string}
      */
     static _take_token() {
         const hash = location.hash.slice(1)
         const re = new RegExp(`(^|[?&])${WebSave.TOKEN_KEY}=([^&]*)&?`)
         const match = hash.match(re)
-        if (!match) {
-            return null
+        const token = match ? decodeURIComponent(match[2]) || null : null
+        if (token) {
+            const rest = hash.replace(re, "$1").replace(/[?&]$/, "")
+            history.replaceState(history.state, "", location.pathname + location.search + "#" + WebSave.hash_with_token(rest, token))
         }
-        const rest = hash.replace(re, "$1").replace(/[?&]$/, "")
-        history.replaceState(history.state, "", location.pathname + location.search + (rest ? "#" + rest : ""))
-        return decodeURIComponent(match[2]) || null
+        return token
+    }
+
+    /**
+     * @param {string} hash Without the leading `#` and without the token.
+     * @param {?string} token
+     * @returns {string} `hash` with the token appended as the last session key (unchanged without a token).
+     */
+    static hash_with_token(hash, token = WebSave.token) {
+        if (!token) {
+            return hash
+        }
+        const key = `${WebSave.TOKEN_KEY}=${encodeURIComponent(token)}`
+        return hash + (hash.includes("?") ? "&" : "?") + key
     }
 
     /** @param {Export} exporter */
@@ -302,14 +317,10 @@ class WebSave {
         return this.save()
     }
 
-    /** Reloads the page and keeps the admin signed in (the token goes back into the hash for the new load). */
+    /** Reloads the page; the admin stays signed in through the token in the hash. */
     reload() {
         this.playback.changes.unblock_unload()
-        const hash = location.hash.slice(1)
-        const token = `${WebSave.TOKEN_KEY}=${encodeURIComponent(WebSave.token)}`
-        const next = !hash ? token : hash + (hash.includes("?") ? "&" : "?") + token
-        history.replaceState(history.state, "", location.pathname + location.search + "#" + next)
-        location.reload()
+        location.reload() // the token is in the hash already (Session.store keeps it there)
     }
 
     /**

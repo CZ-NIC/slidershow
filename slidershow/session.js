@@ -151,6 +151,8 @@ class Session {
                 case "start":
                     // Hash-triggered autostart flag (actual start happens in Menu constructor to skip splash)
                     break;
+                case WebSave.TOKEN_KEY: // read by web_save.js already
+                    break;
                 default:
                     console.warn("[slidershow] Unknown hash key:" + key)
                     break;
@@ -253,8 +255,10 @@ class Session {
         }
 
         const paramString = params.toString()
+        // The save-to-web admin token (web_save.js) rides along last, so that a reload can still save.
+        const hash = WebSave.hash_with_token(index + (paramString ? `?${paramString}` : ""))
         // update the hash without triggering hashchange event
-        history.replaceState(null, null, document.location.pathname + document.location.search + '#' + index + (paramString ? `?${paramString}` : ""))
+        history.replaceState(null, null, document.location.pathname + document.location.search + '#' + hash)
     }
 
     get docname() {
