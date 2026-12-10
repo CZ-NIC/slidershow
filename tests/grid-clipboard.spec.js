@@ -4,7 +4,7 @@ const path = require("path")
 const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/tags.html")
 
 // Grid cut/copy/paste driven by the keyboard: undoing a paste brings the cut back, the pasted frames stay
-// selected until the first plain move, and an insertion marker shows where Ctrl+V would land.
+// selected (cursor and anchor on the first of them), and an insertion marker shows where Ctrl+V would land.
 
 test.beforeEach(async ({ page }) => {
     await page.goto(FIXTURE)
@@ -89,36 +89,38 @@ test("undoing a paste does not overwrite a newer clipboard", async ({ page }) =>
     expect(await page.evaluate(() => playback.hud.grid.clipboard?.cut)).toBe(false) // the copy of 5.jpg stays
 })
 
-test("pasted frames stay selected until the first plain move", async ({ page }) => {
+test("pasted frames stay selected like any selection – a plain arrow keeps them", async ({ page }) => {
     await page.keyboard.press("Shift+ArrowRight") // 0.jpg, 1.jpg
     await page.keyboard.press("Control+x")
     await go(page, 4)
     await page.keyboard.press("Control+v")
-    // 2 3 4 [0 1] 5 – the pasted block is selected, the cursor on its last frame
+    // 2 3 4 [0 1] 5 – the pasted block is selected, the cursor on its first frame
     expect(await selection(page)).toEqual([3, 4])
-    expect(await cursor(page)).toBe(4)
+    expect(await cursor(page)).toBe(3)
     await expect(badge(page)).toHaveText("2 frames selected")
 
     await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight")
     expect(await cursor(page)).toBe(5)
+    expect(await selection(page)).toEqual([3, 4]) // no exception for a paste
+    await page.keyboard.press("Escape")
     expect(await selection(page)).toEqual([])
-
-    // an ordinary selection still survives plain arrows (unchanged behaviour)
-    await page.keyboard.press("Space")
-    await page.keyboard.press("ArrowLeft")
-    expect(await selection(page)).toEqual([5])
 })
 
-test("Shift+arrow right after a paste extends the pasted block", async ({ page }) => {
+test("Shift+arrow right after a paste extends the pasted block from its first frame", async ({ page }) => {
     await page.keyboard.press("Shift+ArrowRight") // 0.jpg, 1.jpg
     await page.keyboard.press("Control+c")
     await go(page, 4)
     await page.keyboard.press("Control+v")
     // 0 1 2 3 4 [0 1] 5
     expect(await selection(page)).toEqual([5, 6])
+    expect(await page.evaluate(() => playback.hud.grid.anchor)).toBe(5)
+    await page.keyboard.press("Shift+ArrowLeft") // the base is the pasted set: 4 joins, nothing drops
+    expect(await selection(page)).toEqual([4, 5, 6])
     await page.keyboard.press("Shift+ArrowRight")
+    await page.keyboard.press("Shift+ArrowRight")
+    await page.keyboard.press("Shift+ArrowRight") // range 5..7 on top of the base
     expect(await selection(page)).toEqual([5, 6, 7])
-    // now an ordinary selection – a plain move keeps it
     await page.keyboard.press("ArrowLeft")
     expect(await selection(page)).toEqual([5, 6, 7])
 })
