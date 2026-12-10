@@ -122,6 +122,13 @@ var TILE_SCALE_CACHE_BYTES = 128 * 1024 * 1024
     the presenter browsing the grid by arrow keys presses one every few hundred milliseconds. */
 var TILE_SCALE_KEY_PAUSE = 600
 
+/** Grid/ribbon tiles of videos (video_still.js): how many throwaway <video> elements may read a length or seek
+    for a still at once, how long (ms) one may take, the long edge (px) of a still and the memory the stills hold. */
+var VIDEO_STILL_CONCURRENCY = 2
+var VIDEO_STILL_TIMEOUT = 15000
+var VIDEO_STILL_SIZE = 640
+var VIDEO_STILL_CACHE_BYTES = 64 * 1024 * 1024
+
 /** Max concurrent EXIF header reads. Importing a whole folder would otherwise fire thousands of
     FileReaders at once, each holding an EXIF_HEADER_BYTES buffer. */
 var EXIF_CONCURRENCY = 8

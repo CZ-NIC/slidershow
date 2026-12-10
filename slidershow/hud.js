@@ -91,6 +91,8 @@ class Hud {
         /** Small copies of photos without a `sli-thumb` for the grid tiles. Kept across reset() – each copy
          * remembers which file it was made from. */
         this.tileScaler = new TileScaler(this)
+        /** Stills and lengths of videos for their tiles (the grid's and the ribbon's). Kept across reset() too. */
+        this.videoStill = new VideoStill(playback)
 
         /** @type {Map<number, Set<HTMLElement>>} O(1) lookup of the `<frame-preview>` elements by the
          * `frame.index` they refer to (their `data-ref`) – see getThumbnail(). The same index may hold
@@ -751,10 +753,24 @@ class Hud {
                         // A big grid can queue far more tiles than THUMB_CONCURRENCY runs at once (see
                         // get_preview_thumb's jsdoc) – `started` runs once this one actually gets a slot.
                         html = await frame.get_preview_thumb(percent => $percent.text(percent + "%"), started)
-                        if (html === null && isGrid && this.tileScaler.cached(frame) && this.tileScaler.eligible(frame)) {
+                        const thumbed = html !== null
+                        if (html === null && this.videoStill.usable(frame)) {
+                            // A video without a (working) sli-thumb: a still captured by a throwaway <video>,
+                            // released at once – rather than buffering the whole file into the frame (below).
+                            $percent.text("")
+                            if (await this.videoStill.capture(frame, () => $thumbnail[0].isConnected, started)) {
+                                html = frame.get_preview(true, false, { videoStill: true })
+                            }
+                            if (!$thumbnail[0].isConnected) return
+                        }
+                        if (html !== null) {
+                            if (thumbed) { // not a still: that one lives in VideoStill's own cache
+                                this.previewCache.set(frame, html)
+                            }
+                        } else if (isGrid && this.tileScaler.cached(frame) && this.tileScaler.eligible(frame)) {
                             // A small copy made earlier is all the tile needs – no need to load the original again.
                             html = frame.get_preview(true, false, { forTile: true })
-                        } else if (html === null) {
+                        } else {
                             $percent.text("") // sli-thumb probe (if any) may have left a stale percent behind
                             // The full-quality original queues for its own, much scarcer slot (ORIGINAL_CONCURRENCY):
                             // Frame._load_media signals it with "mediaslot". A download already under way (the
@@ -793,13 +809,12 @@ class Hud {
                                 this._grid_failed.add(frame)
                                 this._updateGridRetryBadge()
                             }
-                        } else {
-                            this.previewCache.set(frame, html)
                         }
                         if (!$thumbnail[0].isConnected) return // could have been removed while awaiting
                     }
 
                     $thumbnail.removeClass("loading fetching").html(html)
+                    this.videoStill.paint($thumbnail[0], frame)
                     $thumbnail.data("sig", this._tileSignature(frame))
                     if (isGrid) {
                         this.tileScaler.attach($thumbnail[0], frame)

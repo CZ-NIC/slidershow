@@ -1713,11 +1713,13 @@ class Frame {
      * @param {boolean} suppress_step_animation
      * @param {boolean} keep_step_state Keep the frame's *current* step state instead of flattening it
      *  (every step shown). Used by PdfExport, where one page is one step.
-     * @param {{forTile?: boolean}} options `forTile`: the preview is a grid tile – a lone photo is replaced by
-     *  an empty placeholder <canvas> the grid then draws a small copy into (see TileScaler), when it can.
+     * @param {{forTile?: boolean, videoStill?: boolean}} options `forTile`: the preview is a grid tile – a lone photo
+     *  is replaced by an empty placeholder <canvas> the grid then draws a small copy into (see TileScaler), when it can.
+     *  `videoStill`: the preview is a tile (grid or ribbon) – the video is replaced by a placeholder <canvas> for its
+     *  cached still (see VideoStill.paint), when there is one.
      * @returns {string} HTML
      */
-    get_preview(suppress_step_animation = true, keep_step_state = false, { forTile = false } = {}) {
+    get_preview(suppress_step_animation = true, keep_step_state = false, { forTile = false, videoStill = false } = {}) {
         const $clone = this.$frame.clone().removeAttr("style")
         // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
         // happens to have left it. The aux window's live frame (`suppress_step_animation` off) keeps the
@@ -1793,6 +1795,18 @@ class Frame {
             canvas.classList.add(TileScaler.CLASS)
             img.replaceWith(canvas)
         }
+        if (videoStill && this.playback.hud?.videoStill.cached(this)) {
+            const video = $clone.find("video")[0] // the actor – the first media of the frame
+            const canvas = document.createElement("canvas")
+            for (const { name, value } of video.attributes) { // keeps class and the inline style (ex: `rotate`)
+                if (!["src", "poster", "preload", "sli-src", "sli-thumb-shown"].includes(name)) {
+                    canvas.setAttribute(name, value)
+                }
+            }
+            canvas.classList.add(TileScaler.CLASS, VideoStill.CLASS) // laid out like a photo's copy
+            video.replaceWith(canvas)
+            $clone.removeClass("video-thumbnail-empty")
+        }
 
         // Remove sli-preloaded attribute for the case it is there
         return $clone.removeAttr("sli-preloaded").prop("outerHTML")
@@ -1801,12 +1815,14 @@ class Frame {
     /**
      * The shown part of a video in seconds: the `#t=` trim, else its whole length.
      * @param {JQuery} $video
-     * @returns {?number} Null while the length is unknown (metadata not loaded).
+     * @returns {?number} Null while the length is unknown (metadata not loaded, nor probed by VideoStill).
      */
     video_span($video) {
         const video = /** @type {HTMLVideoElement} */ ($video[0])
         const { start = 0, stop } = this.getVideoCut($video)
-        const duration = video?.readyState && isFinite(video.duration) ? video.duration : undefined
+        // not loaded: a tile's throwaway probe may have read the length meanwhile (VideoStill)
+        const duration = video?.readyState && isFinite(video.duration) ? video.duration
+            : this.playback.hud?.videoStill?.known_duration($video)
         const end = stop ?? duration
         return end === undefined ? null : Math.max(0, Math.min(end, duration ?? end) - (start || 0))
     }
@@ -1878,6 +1894,10 @@ class Frame {
         const release = this.index !== this.playback.index ? await this.playback.thumb_loader.acquire(distance) : () => { }
         onStart?.()
         let ok
+        // A video tile shows the image, but the badge wants the video's length too – the metadata alone, read in
+        // parallel on VideoStill's own limiter (not holding up the photos' thumbnails).
+        const video_still = this.$actor.is("video") ? this.playback.hud?.videoStill : null
+        const duration = video_still?.usable(this) ? video_still.duration(this) : null
         try {
             // A detached, throwaway $el – probe_image_with_progress only needs it to stash its
             // AbortController on; unlike the frame's own full-quality fetch this thumbnail probe isn't
@@ -1892,6 +1912,7 @@ class Frame {
         if (!ok) {
             return null
         }
+        await duration
 
         const $clone = this.$frame.clone().removeAttr("style")
         Frame._reset_view($clone) // the grid tile of a zoomed-in frame would show just a piece of it
