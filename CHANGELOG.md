@@ -13,6 +13,7 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a small ▶ badge; a video without a `sli-thumb` image shows a real shot from 10 % into the video (or into its cut) instead of a camera icon, without loading whole videos and slowing the grid down
 * feat: frames with presenter's notes show a small 📝 on their thumbnail; hover it to read the first line
 * feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts
 * enh: <kbd>Up</kbd> / <kbd>Down</kbd> stop on every section header like on a row, so the section keys work there; <kbd>Left</kbd> / <kbd>Right</kbd> and <kbd>PageUp</kbd> / <kbd>PageDown</kbd> pass over it, and <kbd>Shift+Up</kbd> / <kbd>Shift+Down</kbd> carry the selection on into the next section

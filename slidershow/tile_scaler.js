@@ -108,7 +108,8 @@ class TileScaler {
      * @param {Frame} frame
      */
     attach(tile, frame) {
-        tile.querySelectorAll(`canvas.${TileScaler.CLASS}`).forEach((/** @type {HTMLCanvasElement} */ canvas) => {
+        // a video's still shares the class for its layout, but is painted by VideoStill
+        tile.querySelectorAll(`canvas.${TileScaler.CLASS}:not(.${VideoStill.CLASS})`).forEach((/** @type {HTMLCanvasElement} */ canvas) => {
             this.frameOf.set(canvas, frame)
             const entry = this.cached(frame)
             if (entry) {
