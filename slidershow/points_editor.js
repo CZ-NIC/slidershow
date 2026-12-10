@@ -114,7 +114,7 @@ class PointsEditor {
             }
         })
         // Stop the propagation: a click anywhere on a pill activates it – this button is not a pill.
-        $("<div/>", { "class": "hud-point hud-point-add", title: this.videoStep ? "Add video point (Alt+V)" : "Add step point (Alt+S)" })
+        $("<div/>", { "class": "hud-point hud-point-add", title: this.videoStep ? "Add video point… (Alt+V; Alt+S skips the dialog)" : "Add step point (Alt+S)" })
             .append($("<span/>", { text: "+" }))
             .on("click", e => {
                 e.stopPropagation()
@@ -197,7 +197,7 @@ class PointsEditor {
     }
 
     /**
-     * Add a new point at the actor's current position/time. The "+" button and Alt+s / Shift+Alt+v.
+     * Add a new point at the actor's current position/time. The "+" button and Alt+s (on a video too) / Shift+Alt+v.
      */
     addPoint() {
         this.insert(PointStep.fromActor(this, this.$actor, this.videoStep))

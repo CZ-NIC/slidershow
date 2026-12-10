@@ -759,7 +759,7 @@ class Operation {
 
     /**
      * Adds a point to the current media, with or without the properties panel open (the corner badge
-     * shows the result). The Alt+s / Alt+v shortcuts.
+     * shows the result). The Alt+v / Shift+Alt+v shortcuts, Alt+s through addPointHere().
      * @param {"step-points"|"video-points"} p
      * @param {boolean} dialog Ask for a video point's rules first.
      */
@@ -778,6 +778,21 @@ class Operation {
         pl.hud.refresh_points_badge()
     }
 
+    /**
+     * Alt+s: a point at wherever the current media stands – a step point on an image, a video point at
+     * the current time on a video (no dialog, like Shift+Alt+v). One key for "mark this", whatever is shown.
+     */
+    addPointHere() {
+        const $actor = this.playback.frame?.$actor
+        if ($actor?.is("video")) {
+            return this.addPoint("video-points")
+        }
+        if (!$actor?.is("img")) {
+            return this.playback.hud.info("Points can only be added to an image or a video")
+        }
+        this.addPoint("step-points")
+    }
+
     propertiesInit() {
         const pl = this.playback
         // Unlike the other groups below, this one is NOT gated to "panel open" (or any other mode) –
@@ -785,7 +800,7 @@ class Operation {
         // however that panel currently sits. Only the splash screen turns it off (Playback.start/stop).
         const group = this._group("Properties", null,
             [
-                ["Alt+s", "📸", "Add step point", () => this.addPoint("step-points")],
+                ["Alt+s", "📸", "Add point – step point on an image, video point on a video", () => this.addPointHere()],
                 ["Alt+v", "🎬", "Add video point…", () => this.addPoint("video-points", true)],
                 ["Shift+Alt+v", "🎬", "Add video point (no dialog)", () => this.addPoint("video-points")],
                 ["Alt+,", "⏱", "Mark video trim start", () => setTrim("start")],

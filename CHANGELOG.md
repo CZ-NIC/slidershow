@@ -43,6 +43,8 @@
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+* enh: <kbd>Alt+S</kbd> adds a point to whatever is shown – a step point on a photo, a video point at the current time on a video
+* fix: the points strip in editing mode no longer covers the command palette or the menu
 * enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
 
 ### Grid

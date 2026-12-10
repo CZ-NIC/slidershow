@@ -747,6 +747,20 @@ frame-preview {
         }
     }
 
+    /* The menu / command palette is open (Hud.#mark_menu_open): it is what the user works with now, so it
+       goes over the selection pill and the rest, and the editing-mode points strip – in the very same
+       corner, it covered the palette's input – steps away until it closes. */
+    &.menu-open {
+        #hud-righttop-wrapper {
+            z-index: 4;
+        }
+
+        #hud-points {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+
     #hud-menu {
         display: none; /* hidden by default */
         max-width: min(90vw, 480px); /* wide groups (Switches/Playthrough) still wrap internally on narrow viewports */
@@ -1839,6 +1853,7 @@ frame-preview {
         color: var(--bg-dark);
         cursor: pointer;
         z-index: 1;
+        transition: opacity .3s; /* steps away while the menu / palette is open, see .menu-open */
 
         .points-row {
             display: flex;

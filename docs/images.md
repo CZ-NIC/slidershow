@@ -37,7 +37,7 @@ In this example, the image starts at `[100, 10, 2]`, then zooms out `[]` (instan
 </article>
 ```
 
-Position `0,0` is at the image centre. Its real dimension is taken into account so the value remains stable while changing the browser size (different displays). We recommend using the property panel (<kbd>Alt+P</kbd>) to determine the coordinates – <kbd>Alt+S</kbd> adds a point at the image's current position without even opening the panel first. Drag a point onto another one in the panel to reorder them.
+Position `0,0` is at the image centre. Its real dimension is taken into account so the value remains stable while changing the browser size (different displays). We recommend using the property panel (<kbd>Alt+P</kbd>) to determine the coordinates – <kbd>Alt+S</kbd> adds a point at the image's current position without even opening the panel first (on a video, the same key marks a [video point](video.md#marking-points-while-watching) at the current time). Drag a point onto another one in the panel to reorder them.
 
 !!! tip "Seeing the points without the panel"
     In [editing mode](playback.md) (<kbd>Alt+E</kbd>), a frame that carries points shows them as

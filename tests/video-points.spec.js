@@ -108,6 +108,32 @@ test("Shift+Alt+v keeps the old no-dialog snapshot", async ({ page }) => {
     expect(JSON.parse(await points(page))).toEqual([[5]])
 })
 
+test("Alt+s on a video marks a video point at the current time, no dialog – the step point's key", async ({ page }) => {
+    const errors = []
+    page.on("pageerror", e => errors.push(e.message))
+    await start(page, "#2?start&editing")
+    await seek(page, 5)
+
+    await page.keyboard.press("Alt+s")
+    await expect(page.locator(".video-point-dialog")).toHaveCount(0)
+    expect(JSON.parse(await points(page))).toEqual([[5]])
+    // no step point slipped onto the video
+    expect(await page.evaluate(() => playback.frame.$actor.attr("sli-step-points"))).toBeUndefined()
+    await expect(page.locator("#hud-points .points-icon")).toHaveText("🎬")
+
+    await page.evaluate(() => playback.changes.undo())
+    expect(await points(page)).toBeFalsy()
+    expect(errors).toEqual([])
+})
+
+test("Alt+s on a frame with no image or video says so instead of adding anything", async ({ page }) => {
+    await page.goto("file://" + path.resolve(__dirname, "fixtures/basic.html") + "#1?start&editing")
+    await expect.poll(() => page.evaluate(() =>
+        typeof playback !== "undefined" && playback.operation?.switches?.some(h => h.enabled))).toBe(true)
+    await page.keyboard.press("Alt+s")
+    await expect(page.locator(".hud-info-toast", { hasText: "image or a video" })).toBeVisible()
+})
+
 test("clicking a video pill edits its rules in place, with the video paused at that very moment", async ({ page }) => {
     await start(page)
     await seek(page, 12, true)
