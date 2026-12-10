@@ -311,6 +311,7 @@ class Hud {
             $hud.show(0)
             this.$hud_menu.show(0)
             this.palette.$wrapper.show(0)
+            this.#mark_menu_open()
             return
         }
         this.show_menu(!(this.menu_visible || this.palette_visible))
@@ -333,6 +334,19 @@ class Hud {
      */
     fade($el, on) {
         $el.stop(true, true).data("fading-out", !on)[on ? "fadeIn" : "fadeOut"](500, () => $el.data("fading-out", false))
+        if ($el.is(this.$hud_menu) || $el.is(this.palette?.$wrapper ?? [])) {
+            this.#mark_menu_open()
+        }
+    }
+
+    /**
+     * The menu ☰ / command palette and the editing-mode points strip (#hud-points) share the top-right
+     * corner, the strip used to cover the palette's input. While either of the two is up, `#hud.menu-open`
+     * lifts their column above everything and fades the strip out (see style.css) – the same "never both
+     * at once" the strip already keeps with the properties panel.
+     */
+    #mark_menu_open() {
+        $hud.toggleClass("menu-open", this.menu_visible || this.palette_visible)
     }
 
     /**
