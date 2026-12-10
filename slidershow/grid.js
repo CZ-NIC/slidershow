@@ -87,9 +87,10 @@ class GridController {
          * can be seen, undone or re-cut, but dropped by the first plain cursor move (see moveCursor). Any
          * deliberate selecting (Shift+arrow, Space, Ctrl+A, marquee) turns it into an ordinary selection. */
         this.transientSelection = false
-        /** @type {?{html: string[], cut: boolean, frames: Frame[]}} Copy/cut clipboard. `html` are the
-         * sanitized frames a copy-paste clones; `frames` the live originals a cut-paste moves (and, for a
-         * cut, the ones painted with the `cut` class). */
+        /** @type {?{html: string[], cut: boolean, frames: Frame[], section?: JQuery}} Copy/cut clipboard. `html`
+         * are the sanitized frames a copy-paste clones; `frames` the live originals a cut-paste moves (and, for a
+         * cut, the ones painted with the `cut` class). `section` is set by a whole-section cut (cutSection):
+         * the paste then moves that <section> (`frames` are just its frames, greyed meanwhile). */
         this.clipboard = null
         /** @type {?JQuery} A section/main ribbon clicked (or arrow-key-navigated onto) to pin the paste
          * destination – lets Ctrl+V target an empty section, which has no frame of its own to act as the
@@ -559,6 +560,15 @@ class GridController {
             case "untag-all":
                 pl.section_controller.untagAll($section)
                 break
+            case "select-frames":
+                this.selectSectionFrames($section)
+                break
+            case "cut":
+                this.cutSection($section)
+                break
+            case "rename":
+                this.renameSection($section)
+                break
             case "sort-sections":
                 pl.section_controller.sortSections(param, $section)
                 break
@@ -627,6 +637,51 @@ class GridController {
      *
      * @returns {MenuCommand[]}
      */
+    /** Ribbon menu roles of a section that Operation.gridInit binds to a hotkey of their own (acting on the
+     * current section, see currentSectionAction) – getHotkeys() leaves them out so the palette lists each once. */
+    static SECTION_KEYED_ROLES = ["move-up", "move-down", "cut", "select-frames"]
+
+    /**
+     * Run a section ribbon action (see sectionMenuAction) on the section the keyboard cursor is at: the pinned
+     * ribbon's section if there is one (that is what Ctrl+Arrow moves too), else the one the cursor frame is
+     * in. The section hotkeys and the palette's "this section" commands go through here.
+     * @param {string} role
+     * @param {string} [param]
+     */
+    currentSectionAction(role, param) {
+        const $section = this.pasteTarget?.is("section") ? this.pasteTarget : this.pl.frame.$frame.closest("section")
+        if (!$section.length) { // we do not support ex. ordering frames directly in main
+            this.hud.info("The frame is not in any section")
+            return
+        }
+        this.sectionMenuAction($section, role, param)
+    }
+
+    /**
+     * Rename `$section` inline on its ribbon (as a click on its name does), or in a dialog when the ribbon
+     * is not on screen (ex. inside a collapsed parent).
+     * @param {JQuery} $section
+     */
+    renameSection($section) {
+        const sc = this.pl.section_controller
+        const $ribbon = this.$container.children("section-controller").filter((_, el) => $(el).data("section") === $section[0])
+        if ($ribbon.is(":visible")) {
+            this._scrollToSection($section)
+            $ribbon.find(".section-title-name").trigger("click.rename")
+            return
+        }
+        new $.Zebra_Dialog("Section name:", {
+            title: "Rename section",
+            type: "prompt",
+            default_value: sc.getSectionTitle($section),
+            buttons: ["Cancel", {
+                caption: "Ok",
+                default_confirmation: true,
+                callback: (_, name) => sc.renameSection($section, name)
+            }]
+        })
+    }
+
     getHotkeys() {
         /** @type {MenuCommand[]} */
         const commands = []
@@ -639,16 +694,7 @@ class GridController {
                 /**
                  * @param {HTMLElement} button
                  */
-                (button) => () => {
-                    // the pinned ribbon's section if there is one (that is what Ctrl+Arrow moves too),
-                    // else the one the cursor frame is in
-                    const section = this.pasteTarget?.is("section") ? this.pasteTarget : this.hud.playback.frame.$frame.closest("section")
-                    if (!section.length) { // we do not support ex. ordering frames directly in main
-                        this.hud.info("The frame is not in any section")
-                        return
-                    }
-                    this.sectionMenuAction(section, button.dataset.role, button.dataset.param)
-                },
+                (button) => () => this.currentSectionAction(button.dataset.role, button.dataset.param),
                 "section"
             ], [
                 this._menuOfMainTemplate,
@@ -692,7 +738,12 @@ class GridController {
                     default: return btn.dataset.role.match(/^(name|date)-/) ? `Order frames of ${scope} ${text}` : text
                 }
             }
-            $sc.find("button[data-role]").each((_, btn) => { addCmd(name(btn), btn) })
+            $sc.find("button[data-role]").each((_, btn) => {
+                // a section action with a hotkey of its own (Operation.gridInit) is in the palette through it
+                if (navtext !== "section" || !GridController.SECTION_KEYED_ROLES.includes(btn.dataset.role)) {
+                    addCmd(name(btn), btn)
+                }
+            })
         }
         return commands
     }
@@ -782,17 +833,19 @@ class GridController {
     _sectionMenuTemplate = `<div class="section-menus">
                         <div class="section-menu-row">
                             ${this._subsectionMenuRow}
+                            <button data-role='select-frames' title="Select every frame inside, recursively – a digit then tags them all (Alt+Shift+A)">select all</button>
                             <button data-role='untag-all' title="Clear every tag from all frames inside, recursively">untag all</button>
                             <div class="section-menu">
                                 <span title="Move this whole section among its siblings, or change its nesting">move ▾</span>
                                 <div class="dropdown">
-                                    <button data-role='move-up' title="Move one section up, past the previous sibling section as a whole (Ctrl+Up on the pinned ribbon)">up</button>
-                                    <button data-role='move-down' title="Move one section down, past the next sibling section as a whole (Ctrl+Down on the pinned ribbon)">down</button>
+                                    <button data-role='move-up' data-key="Alt+↑" title="Move one section up, past the previous sibling section as a whole (Alt+Up; Ctrl+Up on the pinned ribbon)">up</button>
+                                    <button data-role='move-down' data-key="Alt+↓" title="Move one section down, past the next sibling section as a whole (Alt+Down; Ctrl+Down on the pinned ribbon)">down</button>
                                     <button data-role='indent' title="Nest it as the last subsection of the section above">indent</button>
                                     <button data-role='outdent' title="Lift it out of its parent section, right after it">outdent</button>
+                                    <button data-role='cut' data-key="Ctrl+Shift+X" title="Cut the whole section – Ctrl+V then puts it after the section of the cursor, or into a pinned one (Ctrl+Shift+X; Ctrl+X on the pinned ribbon)">cut</button>
                                 </div>
                             </div>
-                            <button data-role='delete' title="Delete this section AND everything inside it – all its frames and subsections">delete</button>
+                            <button data-role='delete' title="Delete this section AND everything inside it – all its frames and subsections (Delete on the pinned ribbon)">delete</button>
                         </div>
                         ${this._frameMenuRow}
                     </div>`
@@ -1158,8 +1211,8 @@ class GridController {
         const expanded = !this.collapsedSections.has(currentSection)
         const $sc = $(`<section-controller style="--depth: ${depth}" data-expanded="${expanded}">
                         <span class="section-title">
-                            <span class="collapse-toggle" title="Collapse/expand this section"></span>
-                            <span class="section-title-name">${rawTitle || "Section"}</span>
+                            <span class="collapse-toggle" title="Collapse/expand this section (Alt+O)"></span>
+                            <span class="section-title-name" title="Rename (click, or Shift+F2)">${rawTitle || "Section"}</span>
                             <span class="section-title-counts">(${sc.getSectionCounts($section)})</span>
                             ${this._tagCountsLabel($section)}
                         </span>
@@ -1525,6 +1578,25 @@ class GridController {
     }
 
     /**
+     * Select every filter-visible frame inside `$section`, its subsections included – a digit then tags
+     * them all (Playback.tag_current), Delete / Ctrl+X act on them as on any selection.
+     * @param {JQuery} $section
+     */
+    selectSectionFrames($section) {
+        const pl = this.pl
+        const frames = $section.find(FRAME_TAGS).toArray().map(el => $(el).data("frame"))
+            .filter(frame => frame && pl.frame_matches_filter(frame))
+        if (!frames.length) {
+            this.hud.info("No frames in this section")
+            return
+        }
+        this.selection = new Set(frames.map(frame => frame.index))
+        this.anchor = null
+        this._syncSelectionClass()
+        this.hud.info(`Selected ${frames.length} frames – ${pl.tagging_mode ? "a digit" : "tagging mode (Alt+T), then a digit"} tags them all`)
+    }
+
+    /**
      * Frames the bulk operations act on: the selection in document order, or just the cursor frame when
      * nothing is selected.
      * @returns {Frame[]}
@@ -1655,6 +1727,7 @@ class GridController {
             $(el).toggleClass("paste-target", !!this.pasteTarget?.is(section))
                 .toggleClass("paste-into", !!dest?.$section?.is(section))
                 .toggleClass("current-section", $currentSection.length > 0 && $currentSection.is(section))
+                .toggleClass("cut", !!clip?.section && (clip.section.is(section) || $.contains(clip.section[0], section)))
         })
         this.hud.refresh_selection_info()
         if (typeof embed_bridge !== "undefined" && embed_bridge) {
@@ -1927,8 +2000,13 @@ class GridController {
         this._syncSelectionClass()
     }
 
-    /** Remember the selection for a move-on-paste cut. */
+    /** Remember the selection for a move-on-paste cut – or, on a pinned section ribbon with nothing selected,
+     * the whole section (as Delete and Ctrl+Arrow act on it there). */
     cutSelection() {
+        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+            this.cutSection(this.pasteTarget)
+            return
+        }
         const frames = this.selectedFrames()
         if (!frames.length) {
             return
@@ -1970,6 +2048,10 @@ class GridController {
     paste() {
         const pl = this.pl
         const clip = this.clipboard
+        if (clip?.section) {
+            this._pasteSection()
+            return
+        }
         const dest = this.pasteDestination()
         if (!dest) {
             pl.shake() // nothing to paste, or pasting onto one of the cut frames itself
@@ -2027,5 +2109,50 @@ class GridController {
                     this._syncSelectionClass()
                 }
             })
+    }
+
+    /**
+     * Put the whole `$section` on the clipboard for a move-on-paste (Ctrl+Shift+X, or Ctrl+X on its pinned
+     * ribbon): its ribbon and frames grey out until Ctrl+V (see _pasteSection); Escape drops it.
+     * @param {JQuery} $section
+     */
+    cutSection($section) {
+        if (!$section.is("section")) {
+            this.pl.shake()
+            return
+        }
+        const frames = $section.find(FRAME_TAGS).toArray().map(el => $(el).data("frame")).filter(Boolean)
+        this.clipboard = { html: [], cut: true, frames, section: $section }
+        this.hud.info(`Cut section ${this.pl.section_controller.getSectionName($section)} – Ctrl+V puts it after the section of the cursor`)
+        this._syncSelectionClass()
+    }
+
+    /** Move the cut section (see cutSection), one undoable: into a pinned ribbon's section/<main> as its last
+     * subsection, else right after the section of the cursor frame (after the frame itself when that sits
+     * loose in <main>). Pinned afterwards, so the moved section is where the cursor is. Pasting it into
+     * itself does nothing. */
+    _pasteSection() {
+        const pl = this.pl
+        const clip = this.clipboard
+        const $section = clip.section
+        if (!$section.parent().length) { // deleted meanwhile
+            this.clipboard = null
+            this._syncSelectionClass()
+            pl.shake()
+            return
+        }
+        const $current = this._currentSection()
+        const [$ref, where] = this.pasteTarget ? [this.pasteTarget, "into"]
+            : $current.length ? [$current, "after"] : [pl.frame.$frame, "after"]
+        this.clipboard = null // cleared before the move so the rebuilt grid drops the "cut" marks
+        if (!pl.section_controller.moveSectionTo($section, $ref, /** @type {"into"|"after"} */(where))) {
+            this.clipboard = clip // into itself, or already right there
+            this._syncSelectionClass()
+            pl.shake()
+            return
+        }
+        this.pasteTarget = $section
+        this._syncSelectionClass()
+        this._scrollToSection($section)
     }
 }
