@@ -35,24 +35,24 @@ const select = (page, ...ts) => page.evaluate(ts => {
     grid._syncSelectionClass()
 }, ts)
 
-test("the selection moves into a new section right after its own, an emptied section goes, one undo", async ({ page }) => {
+test("the selection moves into a new section right after its own, an emptied section stays, one undo", async ({ page }) => {
     await openGrid(page)
     await select(page, "s1c", "s2a")
     await page.locator("#hud-selection [data-sel=new-section]").click()
-    // S2 lost its only frame – no empty ribbon stays behind
-    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S3:s3a")
+    // S2 lost its only frame – it stays, empty, to be refilled or deleted by hand
+    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S2:|S3:s3a")
     // the new section's name is open for editing at once
     const input = page.locator("#hud-grid .section-title-input")
     await expect(input).toBeFocused()
     await input.fill("Day two")
     await input.press("Enter")
-    expect(await outline(page)).toBe("S1:s1a s1b|Day two:s1c s2a|S3:s3a")
+    expect(await outline(page)).toBe("S1:s1a s1b|Day two:s1c s2a|S2:|S3:s3a")
 
     await page.evaluate(() => playback.changes.undo()) // the rename
     await page.evaluate(() => playback.changes.undo()) // the move
     expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
     await page.evaluate(() => playback.changes.redo())
-    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S3:s3a")
+    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S2:|S3:s3a")
 })
 
 test("Alt+Shift+x splits the section at the cursor frame", async ({ page }) => {
@@ -84,4 +84,23 @@ test("dragging a frame shows the new-section bar; dropping on it makes the secti
     await page.mouse.up()
     await expect(drop).toBeHidden()
     expect(await outline(page)).toBe("S1:s1b s1c|?:s1a|S2:s2a|S3:s3a")
+})
+
+test("a section emptied by a drop on the new-section bar stays in the grid with its name", async ({ page }) => {
+    await openGrid(page)
+    const drop = page.locator("#hud-new-section-drop")
+    const tile = await page.locator("#hud-grid frame-preview").nth(3).boundingBox() // s2a, S2's only frame
+    await page.mouse.move(tile.x + 20, tile.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(tile.x + 30, tile.y + 40, { steps: 3 })
+    await expect(drop).toBeVisible()
+    const bar = await drop.boundingBox()
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 10 })
+    await page.mouse.up()
+    await expect(drop).toBeHidden()
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:|?:s2a|S3:s3a")
+    await expect(page.locator("#hud-grid section-controller .section-title-name", { hasText: "S2" })).toBeVisible()
+
+    await page.evaluate(() => playback.changes.undo())
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
 })

@@ -185,8 +185,7 @@ class SectionController {
     /**
      * Move `$moved` (frames and/or subsections, in document order) into a new section placed right after
      * the section the first of them lives in, as its sibling – or at the end of <main> when it lives in no
-     * section. Every section the move leaves without a frame is removed, so no empty ribbon stays behind.
-     * One undoable.
+     * section. A section the move leaves without a frame stays, empty. One undoable.
      * @param {JQuery} $moved
      * @param {string} label Undo label.
      * @param {(section: HTMLElement) => void} onDone Run after the do, every undo and redo (it must reset).
@@ -202,27 +201,12 @@ class SectionController {
         }
         // Replayed in document order, so an earlier element that was a later one's prev-sibling is back first.
         const restores = $moved.toArray().map(el => position($(el)))
-        /** @type {Set<HTMLElement>} The sections the elements came from – candidates to be left empty. */
-        const origins = new Set($moved.toArray().map(el => $(el).parent().closest("section")[0]).filter(Boolean))
-        /** @type {function[]} Puts the removed empty sections back, in the order they were removed. */
-        let removed = []
+        // A section left without frames stays, empty – it keeps its name and its place, to be refilled or
+        // deleted by hand.
         pl.changes.undoable(label, () => {
             $source.length ? $section.insertAfter($source) : $section.appendTo($main)
             $section.append($moved)
-            removed = []
-            for (let s of origins) {
-                // climb as well: a parent section that held nothing but this one is empty now too
-                while (s && $main[0].contains(s) && !$(s).find(FRAME_TAGS).length) {
-                    const parent = s.parentElement?.closest("section")
-                    removed.push(position($(s)))
-                    $(s).detach()
-                    s = parent
-                }
-            }
         }, () => {
-            // sections first (a frame's old prev-sibling may live in one), the new section last (a removed
-            // section's prev-sibling may be the new one)
-            ;[...removed].reverse().forEach(r => r())
             restores.forEach(r => r())
             $section.detach()
         }, () => onDone($section[0]))
