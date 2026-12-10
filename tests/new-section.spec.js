@@ -130,3 +130,18 @@ test("Enter in the new section's name stays in the grid, Space then selects the 
     await input.press("Escape")
     expect(await page.evaluate(() => playback.hud.grid_visible)).toBe(true)
 })
+
+test("a whole section selected moves into a NEW section after it; the old one keeps its name, empty", async ({ page }) => {
+    await openGrid(page)
+    await select(page, "s2a") // S2's only frame
+    const button = page.locator("#hud-selection [data-sel=new-section]")
+    // an icon alone, the words are in the tooltip
+    await expect(button).not.toContainText(/section|\+|➕/)
+    await expect(button).toHaveAttribute("title", /new section.*Alt\+X/i)
+    await button.click()
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:|?:s2a|S3:s3a")
+    const input = page.locator("#hud-grid .section-title-input")
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue("") // the new section's name, not S2's
+    await expect(page.locator("#hud-grid section-controller .section-title-name", { hasText: "S2" })).toBeVisible()
+})
