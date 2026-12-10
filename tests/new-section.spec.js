@@ -1,0 +1,87 @@
+const { test, expect } = require("./base")
+const path = require("path")
+
+const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/tags.html")
+
+test.beforeEach(async ({ page }) => {
+    await page.goto(FIXTURE)
+    await page.locator("#start").click()
+    await expect.poll(() => page.url()).toContain("#1")
+})
+
+/** <main> = S1 (s1a, s1b, s1c), S2 (s2a), S3 (s3a), and the grid open. */
+async function openGrid(page) {
+    await page.evaluate(() => {
+        const frame = t => $("<article/>").attr("data-t", t).append($("<img/>", { src: "exif.jpeg" }))
+        const sec = (name, ...kids) => $("<section/>", { "sli-name": name }).append(kids)
+        $main.empty().append(
+            sec("S1", frame("s1a"), frame("s1b"), frame("s1c")),
+            sec("S2", frame("s2a")),
+            sec("S3", frame("s3a")))
+        playback.reset()
+        playback.hud.toggle_grid()
+    })
+    await page.locator("#hud-grid frame-preview").nth(4).waitFor()
+}
+
+/** Every top-level section with its frames, e.g. "S1:s1a s1b|?:s1c" ("?" = a section with no name). */
+const outline = page => page.evaluate(() => $main.children("section").map((_, s) =>
+    (s.getAttribute("sli-name") || s.getAttribute("sli-title") || "?") + ":" +
+    $(s).find("article").map((_, a) => a.dataset.t).get().join(" ")).get().join("|"))
+
+const select = (page, ...ts) => page.evaluate(ts => {
+    const grid = playback.hud.grid
+    grid.selection = new Set(ts.map(t => $(`article[data-t='${t}']`).data("frame").index))
+    grid._syncSelectionClass()
+}, ts)
+
+test("the selection moves into a new section right after its own, an emptied section goes, one undo", async ({ page }) => {
+    await openGrid(page)
+    await select(page, "s1c", "s2a")
+    await page.locator("#hud-selection [data-sel=new-section]").click()
+    // S2 lost its only frame – no empty ribbon stays behind
+    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S3:s3a")
+    // the new section's name is open for editing at once
+    const input = page.locator("#hud-grid .section-title-input")
+    await expect(input).toBeFocused()
+    await input.fill("Day two")
+    await input.press("Enter")
+    expect(await outline(page)).toBe("S1:s1a s1b|Day two:s1c s2a|S3:s3a")
+
+    await page.evaluate(() => playback.changes.undo()) // the rename
+    await page.evaluate(() => playback.changes.undo()) // the move
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
+    await page.evaluate(() => playback.changes.redo())
+    expect(await outline(page)).toBe("S1:s1a s1b|?:s1c s2a|S3:s3a")
+})
+
+test("Alt+Shift+x splits the section at the cursor frame", async ({ page }) => {
+    await openGrid(page)
+    await page.evaluate(() => playback.goToArticle($("article[data-t='s1b']")))
+    await page.keyboard.press("Alt+Shift+X")
+    expect(await outline(page)).toBe("S1:s1a|?:s1b s1c|S2:s2a|S3:s3a")
+    await page.keyboard.press("Escape") // leave the name input
+    await page.evaluate(() => playback.changes.undo())
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
+    // nothing to split at a section's first frame
+    await page.evaluate(() => playback.goToArticle($("article[data-t='s1a']")))
+    await page.evaluate(() => playback.hud.grid.splitSectionHere())
+    expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
+})
+
+test("dragging a frame shows the new-section bar; dropping on it makes the section", async ({ page }) => {
+    await openGrid(page)
+    const drop = page.locator("#hud-new-section-drop")
+    await expect(drop).toBeHidden()
+    const tile = await page.locator("#hud-grid frame-preview").nth(0).boundingBox() // s1a
+    await page.mouse.move(tile.x + 20, tile.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(tile.x + 30, tile.y + 40, { steps: 3 })
+    await expect(drop).toBeVisible()
+    const bar = await drop.boundingBox()
+    await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 10 })
+    await expect(drop).toHaveClass(/active/)
+    await page.mouse.up()
+    await expect(drop).toBeHidden()
+    expect(await outline(page)).toBe("S1:s1b s1c|?:s1a|S2:s2a|S3:s3a")
+})

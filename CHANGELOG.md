@@ -13,6 +13,7 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* feat: new sections without the menus – drag a photo onto the *Drop here to put it into a new section* bar at the bottom of the grid, or press *➕ section* in the selection bar (<kbd>Alt+X</kbd>); <kbd>Alt+Shift+X</kbd> splits a section at the current photo. The new section lands right after the original one with its name ready to type, and a section left empty disappears
 * enh: video thumbnails (grid, ribbon, presenter's window, PDF) show a real shot from 10 % into the video (or into its cut) with a small ▶ badge and its length in the corner, instead of a big camera icon over the whole picture; the icon now only stands in for a video that cannot be loaded
 * enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
 * fix: dragging over a section header no longer makes the grid below it jump
