@@ -849,6 +849,8 @@ class Hud {
                     // Tag label. Built for every tile and shown by CSS only in tagging mode (`#hud.tagging-mode`),
                     // so toggling the mode is live without a re-render; an untagged frame's label stays empty.
                     this._fillTagLabel($("<span/>", { class: "tag" }).appendTo($thumbnail), frame)
+                    // Notes badge – empty (hidden by CSS) unless the frame carries presenter's notes.
+                    this._fillNotesBadge($("<span/>", { class: "notes-badge" }).appendTo($thumbnail), frame)
 
                     // A frame that is nothing but its photo/video lets that media own the whole tile instead
                     // (".media-only", see style.css) – scaling it down like any other frame turns the tile into
@@ -934,7 +936,30 @@ class Hud {
         const $name = $tile.find(".tile-label b")
         if (/^#\d+$/.test($name.text())) $name.text(`#${frame.index + 1}`)
         this._fillTagLabel($tile.find(".tag"), frame) // tag names live on <main>, outside the tile signature
+        this._fillNotesBadge($tile.find(".notes-badge"), frame) // notes before the <article> are outside it too
         return $tile
+    }
+
+    /**
+     * Tile notes badge: a 📝 when the frame has presenter's notes, their first line in the tooltip.
+     * Empty (hidden by CSS) otherwise.
+     * @param {JQuery} $badge the tile's `.notes-badge` span
+     * @param {Frame} frame
+     */
+    _fillNotesBadge($badge, frame) {
+        const notes = frame.get_notes_raw()
+        const line = notes.split("\n").map(l => l.trim()).find(Boolean) ?? ""
+        $badge.text(notes ? "📝" : "")
+            .attr("title", notes ? `Presenter's notes: ${line.length > 80 ? line.slice(0, 79) + "…" : line}` : null)
+    }
+
+    /**
+     * The frame's presenter's notes changed (Frame.set_notes – an edit, its undo or redo): refresh the
+     * notes badge on its grid/ribbon tiles.
+     * @param {Frame} frame
+     */
+    refresh_notes_badge(frame) {
+        this._fillNotesBadge(this.getThumbnail(frame).find(".notes-badge"), frame)
     }
 
     /**
