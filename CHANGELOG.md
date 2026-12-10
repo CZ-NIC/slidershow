@@ -13,6 +13,7 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* feat: new sections without the menus – drag a photo onto the *Drop here to put it into a new section* bar at the bottom of the grid, or press the 🗂 button in the selection bar (<kbd>Alt+X</kbd>); <kbd>Alt+Shift+X</kbd> splits a section at the current photo. The new section lands right after the original one with its name ready to type; a section left empty stays, with its name, to be refilled or deleted by hand
 * enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a small ▶ badge; a video without a `sli-thumb` image shows a real shot from 10 % into the video (or into its cut) instead of a camera icon, without loading whole videos and slowing the grid down
 * feat: frames with presenter's notes show a small 📝 on their thumbnail; hover it to read the first line
 * feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts

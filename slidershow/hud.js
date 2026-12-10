@@ -63,6 +63,7 @@ class Hud {
                 case "paste": g.paste(); break
                 case "delete": g.deleteSelection(); break
                 case "clear": g.clearClipboardOrSelection(); break
+                case "new-section": g.selectionToNewSection(); break
             }
         })
         this.$hud_properties = $("#hud-properties").hide() // by default off
@@ -1233,13 +1234,26 @@ class Hud {
         /** @type {?HTMLElement} The thumbnail currently highlighted as the drop point (and which side of it). */
         let lastTarget = null, lastBefore = null
         let autoscrollRaf = 0, pointerX = 0, pointerY = 0, lastHitTest = 0
+        /** The "drop here to put it into a new section" bar – shown at the grid's bottom while a frame is dragged. */
+        const $newSectionDrop = $("#hud-new-section-drop")
+        /** Whether the pointer is over that bar (see overNewSectionDrop). */
+        let overDrop = false
+        const overNewSectionDrop = () => {
+            if (!$newSectionDrop.is(":visible")) {
+                return false
+            }
+            const r = $newSectionDrop[0].getBoundingClientRect()
+            return pointerX >= r.left && pointerX <= r.right && pointerY >= r.top && pointerY <= r.bottom
+        }
         /** Scroll the container while the dragged thumbnail is held near its top/bottom edge – smoothly, once
          * per frame, however still the mouse is. The synthetic mousemove makes jQuery UI re-place the helper
          * and refresh the drop-point highlight against the new scroll position. */
         const autoscroll = () => {
             autoscrollRaf = requestAnimationFrame(autoscroll)
             const el = $container[0], rect = el.getBoundingClientRect(), zone = 90
-            const depth = pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > rect.bottom - zone ? pointerY - (rect.bottom - zone) : 0
+            // the new-section bar covers the grid's bottom: scroll down only above it, never while over it
+            const bottom = $newSectionDrop.is(":visible") ? Math.min(rect.bottom, $newSectionDrop[0].getBoundingClientRect().top) : rect.bottom
+            const depth = overDrop ? 0 : pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > bottom - zone ? pointerY - (bottom - zone) : 0
             const before = el.scrollTop
             el.scrollTop += Math.max(-30, Math.min(30, depth / 3))
             if (el.scrollTop !== before) {
@@ -1278,12 +1292,24 @@ class Hud {
                         return false
                     }
                     draggedSection = $el.data("section") ?? null // the helper is a clone, without jQuery data
+                    if (!draggedSection && $container[0] === this.$hud_grid[0]) {
+                        $newSectionDrop.removeClass("active").show()
+                    }
                 },
                 drag: (event, ui) => {
                     pointerX = event.clientX
                     pointerY = event.clientY
                     if (isSectionDrag(ui)) {
                         showSectionDrop(event)
+                        return
+                    }
+                    const over = overNewSectionDrop()
+                    if (over !== overDrop) {
+                        overDrop = over
+                        $newSectionDrop.toggleClass("active", over)
+                        clean()
+                    }
+                    if (over) {
                         return
                     }
                     // hit-testing forces a layout (a scroll page just added tiles…), so it runs at most every 50 ms
@@ -1316,13 +1342,20 @@ class Hud {
                         return
                     }
                     clean()
+                    const dropped = overDrop
+                    overDrop = false
+                    $newSectionDrop.hide()
+                    const index = ui.helper.data("ref")
+                    // when the dragged thumbnail is part of a multi-selection, the whole selection travels
+                    const multi = this.grid_visible && this.grid.selection.has(Number(index)) && this.grid.selection.size > 1
+                    if (dropped) {
+                        this.grid.framesToNewSection(multi ? this.grid.selectedFrames() : [$(pl.$articles[index]).data("frame")])
+                        return
+                    }
                     const [target, before] = underlyingEl(ui)
                     if (!target) {
                         return
                     }
-                    const index = ui.helper.data("ref")
-                    // when the dragged thumbnail is part of a multi-selection, the whole selection travels
-                    const multi = this.grid_visible && this.grid.selection.has(Number(index)) && this.grid.selection.size > 1
                     if (target.tagName === "SECTION-CONTROLLER") {
                         const section = $(target).data("section")
                         multi ? this.grid.putSelectionIntoSection(section) : pl.section_controller.putFrameIntoSection(index, section)

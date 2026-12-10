@@ -304,9 +304,11 @@ function get_menu() {
             <button data-sel="cut" title="Cut (Ctrl+X / Shift+Delete)">&#9986;</button>
             <button data-sel="paste" title="Paste after the current frame (Ctrl+V / Shift+Insert)">&#128229;</button>
             <button data-sel="delete" title="Delete (Delete)">&#128465;</button>
+            <button data-sel="new-section" title="New section – move the selection into a new section right after this one (Alt+X)">&#128450;</button>
         </div>
         <div id="hud-thumbnails"></div>
         <div id="hud-grid"></div>
+        <div id="hud-new-section-drop" style="display:none">&#10133; Drop here to put it into a new section</div>
         <div id="control-icons"></div>
         <div id="hud-progress"><div id="hud-progress-bar"></div></div>
         <div id="mobile-nav">

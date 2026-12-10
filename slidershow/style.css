@@ -982,6 +982,30 @@ frame-preview {
 
 
     #hud-thumbnails,
+    /* "Drop here to put it into a new section" – the grid's bottom while a frame tile is dragged. */
+    #hud-new-section-drop {
+        left: 50%;
+        bottom: 2vh;
+        transform: translateX(-50%);
+        z-index: 3;
+        width: min(40em, 80vw);
+        padding: 1em;
+        text-align: center;
+        border: 2px dashed var(--base);
+        border-radius: 1em;
+        background-color: color-mix(in srgb, var(--control) 85%, transparent);
+        color: var(--base);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--bg-dark) 40%, transparent);
+        user-select: none;
+
+        &.active {
+            border-style: solid;
+            border-color: var(--highlight);
+            background-color: var(--control);
+            font-weight: bold;
+        }
+    }
+
     #hud-grid {
         display: flex;
 

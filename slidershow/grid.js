@@ -1050,6 +1050,16 @@ class GridController {
      * @param {?number} fsIndex
      */
     _insertOrdered($el, fsIndex) {
+        // Already in place – leave it be. Detaching would blur whatever has the focus inside it: a section's
+        // name input, just opened by a new section and then re-added by the scroll paging, went away under
+        // the presenter's fingers – the name typed into the hotkeys and its Enter closed the grid.
+        const el = $el[0]
+        const prev = el.previousElementSibling, next = el.nextElementSibling
+        if (el.parentElement === this.$container[0]
+            && (!prev || $(prev).data("fsIndex") <= fsIndex)
+            && (!next || $(next).data("fsIndex") > fsIndex)) {
+            return
+        }
         $el.detach()
         const children = this.$container.children().toArray()
         let lo = 0, hi = children.length
@@ -2015,6 +2025,61 @@ class GridController {
         const $frames = $(frames.map(f => f.$frame[0]))
         this._relocate(`Move ${frames.length} frames to section`, $frames,
             () => $(section).prepend($frames), frames)
+    }
+
+    /** Move the selection (or the cursor frame alone) into a new section right after their own section, and
+     * let the user name it at once. */
+    selectionToNewSection() {
+        this.framesToNewSection(this.selectedFrames())
+    }
+
+    /** Move `frames` into a new section (see SectionController.moveIntoNewSection), keep them selected and
+     * open the new section's name for editing. @param {Frame[]} frames */
+    framesToNewSection(frames) {
+        this._toNewSection(`Move ${frames.length} frame${frames.length > 1 ? "s" : ""} to a new section`,
+            $(frames.map(f => f.$frame[0])), frames, true)
+    }
+
+    /** "Start a new section here": the cursor frame and everything after it in its section move into a new
+     * section right after that one – the section is split in two. */
+    splitSectionHere() {
+        const pl = this.pl
+        const $frame = pl.frame.$frame
+        const $container = $frame.parent().closest("section, main")
+        const $top = $frame.parentsUntil($container).last() // a <div> wrapper the frame sits in, if any
+        const $start = $top.length ? $top : $frame
+        if (!$start.prevAll().length) {
+            this.hud.info("The section already starts here")
+            return
+        }
+        this._toNewSection(`Split section ${pl.section_controller.getSectionName($container)}`,
+            $start.add($start.nextAll()), [pl.frame], false)
+    }
+
+    /**
+     * @param {string} label
+     * @param {JQuery} $moved
+     * @param {Frame[]} frames The frames to focus (the cursor one if among them, else the first) and maybe select.
+     * @param {boolean} select Whether `frames` end up selected.
+     */
+    _toNewSection(label, $moved, frames, select) {
+        const pl = this.pl
+        let first = true
+        pl.section_controller.moveIntoNewSection($moved, label, section => {
+            pl.resetAndGo(this.isDisplayed ? (frames.find(f => f === pl.frame) ?? frames[0])?.$frame : null)
+            if (select) {
+                this.selection = new Set(frames.map(f => f.index))
+                this.anchor = null
+            }
+            if (this.isDisplayed) {
+                this._syncSelectionClass()
+                if (first) { // only right after the move – not on undo/redo
+                    this.$container.children("section-controller").filter((_, el) => $(el).data("section") === section)
+                        .find(".section-title-name").first().trigger("click")
+                }
+            }
+            first = false
+        })
     }
 
     /**

@@ -158,20 +158,55 @@ class SectionController {
      */
     insertNewSection($supersection, prepend = false, $after = null) {
         const pl = this.playback
-        const formData = new FormData(/** @type {HTMLFormElement} */ ($("#defaults")[0]))
-        formData.delete('path') // path does not belong to <section>
-        // The import "Group by" select shares the #defaults form for layout only – it is a personal
-        // preference of this browser (see Menu.GROUP_BY_KEY), not a property of the new section.
-        formData.delete('group-by')
-        const $section = $("<section/>", Object.fromEntries(Array.from(formData)
-            .map(([key, value]) => [`sli-${key}`, value])
-            .filter(([key, value]) => value !== '')))
-            .appendTo($main)
+        const $section = this._blankSection().appendTo($main)
         pl.changes.undoable("Insert new section",
             () => $after ? $section.insertAfter($after) : prepend ? $section.prependTo($supersection) : $section.appendTo($supersection),
             () => $section.detach(),
             () => pl.resetAndGo()
         )
+        return $section
+    }
+
+    /** @returns {JQuery} A detached, empty <section> carrying the #defaults form values as `sli-*` attributes. */
+    _blankSection() {
+        const formData = new FormData(/** @type {HTMLFormElement} */ ($("#defaults")[0]))
+        formData.delete('path') // path does not belong to <section>
+        // The import "Group by" select shares the #defaults form for layout only – it is a personal
+        // preference of this browser (see Menu.GROUP_BY_KEY), not a property of the new section.
+        formData.delete('group-by')
+        return $("<section/>", Object.fromEntries(Array.from(formData)
+            .map(([key, value]) => [`sli-${key}`, value])
+            .filter(([key, value]) => value !== '')))
+    }
+
+    /**
+     * Move `$moved` (frames and/or subsections, in document order) into a new section placed right after
+     * the section the first of them lives in, as its sibling – or at the end of <main> when it lives in no
+     * section. A section the move leaves without a frame stays, empty. One undoable.
+     * @param {JQuery} $moved
+     * @param {string} label Undo label.
+     * @param {(section: HTMLElement) => void} onDone Run after the do, every undo and redo (it must reset).
+     * @returns {JQuery} The new section.
+     */
+    moveIntoNewSection($moved, label, onDone) {
+        const pl = this.playback
+        const $source = $moved.first().parent().closest("section")
+        const $section = this._blankSection()
+        const position = (/** @type {JQuery} */ $el) => {
+            const $prev = $el.prev(), $parent = $el.parent()
+            return $prev.length ? () => $el.insertAfter($prev) : () => $el.prependTo($parent)
+        }
+        // Replayed in document order, so an earlier element that was a later one's prev-sibling is back first.
+        const restores = $moved.toArray().map(el => position($(el)))
+        // A section left without frames stays, empty – it keeps its name and its place, to be refilled or
+        // deleted by hand.
+        pl.changes.undoable(label, () => {
+            $source.length ? $section.insertAfter($source) : $section.appendTo($main)
+            $section.append($moved)
+        }, () => {
+            restores.forEach(r => r())
+            $section.detach()
+        }, () => onDone($section[0]))
         return $section
     }
 
