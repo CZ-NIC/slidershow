@@ -56,6 +56,8 @@ The selection is a grid-only convenience; it is never saved into the presentatio
 
 While presenting, you may appraise an auxiliary window on the second monitor that shows you the next frame and presenting notes. Start it with <kbd>Alt+W</kbd>.
 
+The current slide is labelled with the name of its [section](structure.md#frame-group-section) (`sli-title`, else `sli-name`; the innermost named one), and the next slide with the name of the section it starts, if it is a different one – so you know where you are and who or what comes next.
+
 ### Choosing what it shows where
 
 The window is a two-by-two grid of sectors – a top and a bottom one in each column – and each of them may display any of:
