@@ -2502,6 +2502,22 @@ article-map {
     margin-left: 1.6em;
 }
 
+/* Export dialog (web_save.js): "Save to: On the web / A file" – boxed apart from the file settings it
+   switches off, the server state under the web option. */
+.save-destination {
+    text-align: left;
+    margin: .5em 0 1em;
+    padding: .5em .8em;
+    border: 1px solid #8884;
+    border-radius: 6px;
+
+    .web-save-status {
+        margin: 0 0 .3em 1.6em;
+        font-size: 90%;
+        opacity: .85;
+    }
+}
+
 /* Export dialog (export.js): the folder an already-made offline copy of the app lives in – belongs to
    the "Point at a copy I already have" radio above it. */
 .app-code-ref-row {
