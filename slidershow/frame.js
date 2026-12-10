@@ -2060,6 +2060,7 @@ class Frame {
         } else if (text) {
             this.$frame.prepend(document.createComment(Frame._wrap_notes(text)))
         }
+        this.playback.hud?.refresh_notes_badge(this)
     }
 
     /** Pad the comment so that the exported HTML stays readable. */

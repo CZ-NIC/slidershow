@@ -218,3 +218,27 @@ test("Space or Enter on a control of the badge acts on the control, not on the p
     expect(await page.evaluate(() => calls)).toEqual([])
     expect(errors).toEqual([])
 })
+
+test("the badge steps away while the command palette or the menu is open – it covered the palette's input", async ({ page }) => {
+    await start(page)
+    await expect.poll(() => page.evaluate(() => playback.operation?.switches?.some(h => h.enabled))).toBe(true)
+    const badge = page.locator("#hud-points")
+    await expect(badge).toHaveCSS("opacity", "1")
+
+    await page.keyboard.press("/")
+    await expect(page.locator("#command-palette input")).toBeFocused()
+    await expect(badge).toHaveCSS("opacity", "0")
+    await expect(badge).toHaveCSS("pointer-events", "none")
+    // the palette is what is being worked with – nothing of the HUD goes over it
+    expect(Number(await page.locator("#hud-righttop-wrapper").evaluate(el => getComputedStyle(el).zIndex)))
+        .toBeGreaterThan(Number(await page.locator("#hud-selection").evaluate(el => getComputedStyle(el).zIndex)))
+
+    await page.keyboard.press("Escape")
+    await expect(badge).toHaveCSS("opacity", "1")
+
+    await page.keyboard.press("F10")
+    await expect(page.locator("#hud-menu")).toBeVisible()
+    await expect(badge).toHaveCSS("opacity", "0")
+    await page.keyboard.press("F10")
+    await expect(badge).toHaveCSS("opacity", "1")
+})

@@ -100,8 +100,10 @@ does not interrupt the watching.
 
 The dialog also offers **Zoom live**, which hands the new point straight over to the editing below.
 
-<kbd>Shift+Alt+V</kbd> skips the dialog and marks a bare point, snapshotting whatever the video is
-doing at that moment (the pre-1.3.0 behaviour of <kbd>Alt+V</kbd>).
+<kbd>Alt+S</kbd> (or <kbd>Shift+Alt+V</kbd>) skips the dialog and marks a bare point, snapshotting
+whatever the video is doing at that moment (the pre-1.3.0 behaviour of <kbd>Alt+V</kbd>). It is the
+same key that adds a [step point](images.md#sli-step-points) on a photo – one key marks "here" on
+whatever is shown.
 
 ### Editing a point afterwards
 
