@@ -978,6 +978,16 @@ class GridController {
      * @param {?number} fsIndex
      */
     _insertOrdered($el, fsIndex) {
+        // Already in place – leave it be. Detaching would blur whatever has the focus inside it: a section's
+        // name input, just opened by a new section and then re-added by the scroll paging, went away under
+        // the presenter's fingers – the name typed into the hotkeys and its Enter closed the grid.
+        const el = $el[0]
+        const prev = el.previousElementSibling, next = el.nextElementSibling
+        if (el.parentElement === this.$container[0]
+            && (!prev || $(prev).data("fsIndex") <= fsIndex)
+            && (!next || $(next).data("fsIndex") > fsIndex)) {
+            return
+        }
         $el.detach()
         const children = this.$container.children().toArray()
         let lo = 0, hi = children.length

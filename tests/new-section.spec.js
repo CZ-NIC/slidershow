@@ -104,3 +104,29 @@ test("a section emptied by a drop on the new-section bar stays in the grid with 
     await page.evaluate(() => playback.changes.undo())
     expect(await outline(page)).toBe("S1:s1a s1b s1c|S2:s2a|S3:s3a")
 })
+
+test("Enter in the new section's name stays in the grid, Space then selects the cursor frame", async ({ page }) => {
+    await openGrid(page)
+    // the cursor on s1a: the new section's ribbon gets re-added by the grid's paging right after it opened
+    // its name input, which used to blur it away – the name then went to the hotkeys
+    await page.keyboard.press("Alt+X")
+    const input = page.locator("#hud-grid .section-title-input")
+    await expect(input).toBeFocused()
+    await page.waitForTimeout(300) // let the paging run
+    await expect(input).toBeFocused()
+    await page.keyboard.type("Day two")
+    await page.keyboard.press("Enter")
+    expect(await outline(page)).toBe("S1:s1b s1c|Day two:s1a|S2:s2a|S3:s3a")
+    // the Enter was the input's – it must not also reach the grid and enter the frame
+    expect(await page.evaluate(() => playback.hud.grid_visible)).toBe(true)
+
+    await page.evaluate(() => playback.hud.grid.selection = new Set()) // the moved frame is selected; start afresh
+    await page.keyboard.press("Space")
+    expect(await page.evaluate(() => [...playback.hud.grid.selection])).toEqual([await page.evaluate(() => playback.index)])
+
+    // Escape leaves the name input alone too, the grid stays open
+    await page.locator("#hud-grid .section-title-name", { hasText: "Day two" }).click()
+    await expect(input).toBeFocused()
+    await input.press("Escape")
+    expect(await page.evaluate(() => playback.hud.grid_visible)).toBe(true)
+})
