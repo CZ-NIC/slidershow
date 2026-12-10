@@ -6,6 +6,9 @@
 
 // Group the frames to sections, ex. by tags
 class SectionController {
+    /** What an unnamed section goes by – the grid's header and the aux window's section label. */
+    static PLACEHOLDER = "Section"
+
     /**
      * @param {Playback} playback
      */
@@ -48,7 +51,7 @@ class SectionController {
      * @param {string} fallbackLabel Shown instead of a title when the section has none (ex. "Presentation" for <main>).
      * @returns {string} "‹title or fallback› (‹counts›)".
      */
-    getSectionName($section, fallbackLabel = "Section") {
+    getSectionName($section, fallbackLabel = SectionController.PLACEHOLDER) {
         return `${this.getSectionTitle($section) || fallbackLabel} (${this.getSectionCounts($section)})`
     }
 

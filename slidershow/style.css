@@ -325,6 +325,23 @@ menu {
             scale: var(--aux-scale, .5);
         }
 
+        /* The section the frame lies in (or, above the next frame, the one about to start) – floats
+           over the preview so that it does not disturb its scaling. */
+        .aux-section {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            padding: 2px 8px;
+            font-weight: bold;
+            background-color: var(--bg-menu);
+            pointer-events: none;
+
+            &:empty {
+                display: none;
+            }
+        }
+
         &[data-pane="notes"],
         &[data-pane="next-notes"] {
             text-align: left;
