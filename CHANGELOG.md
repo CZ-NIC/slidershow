@@ -25,7 +25,7 @@
 * fix: holding an arrow key in the grid scrolls along with the cursor instead of letting it run off the screen
 
 ### Playback
-* feat: the auxiliary (presenter's) window names the section of the current frame above it, and above the next frame the section that is about to start
+* feat: the auxiliary (presenter's) window names the section of the current frame above it, and above the next frame the section that is about to start; an unnamed subsection shows as its path, e.g. *Petr / Section*
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`auto` = wide ones, `wide`, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); `down`/`up` alone pans a tall photo too; Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)

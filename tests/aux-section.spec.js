@@ -32,10 +32,11 @@ test("the aux window names the current section and the next one when it changes"
 
     await go(2, "Petr one")
     await expect(current).toHaveText("Petr")
-    await expect(next).toBeHidden() // an unnamed subsection lies within Petr
+    // an unnamed subsection goes by the grid's placeholder, under the named section it lies in
+    await expect(next).toHaveText("→ Petr / Section")
 
     await go(3, "unnamed subsection")
-    await expect(current).toHaveText("Petr")
+    await expect(current).toHaveText("Petr / Section")
     await expect(next).toHaveText("→ Encore") // a named subsection is the innermost name
 
     await go(4, "encore")

@@ -1155,14 +1155,14 @@ class GridController {
         const $sc = $(`<section-controller style="--depth: ${depth}" data-expanded="${expanded}">
                         <span class="section-title">
                             <span class="collapse-toggle" title="Collapse/expand this section"></span>
-                            <span class="section-title-name">${rawTitle || "Section"}</span>
+                            <span class="section-title-name">${rawTitle || SectionController.PLACEHOLDER}</span>
                             <span class="section-title-counts">(${sc.getSectionCounts($section)})</span>
                             ${this._tagCountsLabel($section)}
                         </span>
                         ${this._sectionMenuTemplate}
                     </section-controller>`)
             .data("section", currentSection)
-        this._makeTitleEditable($sc.find(".section-title-name"), rawTitle, "Section",
+        this._makeTitleEditable($sc.find(".section-title-name"), rawTitle, SectionController.PLACEHOLDER,
             name => sc.renameSection($section, name))
         $sc.on("click", ".collapse-toggle", e => {
             e.stopPropagation()

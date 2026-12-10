@@ -142,15 +142,27 @@ class AuxWindow {
     }
 
     /**
-     * The section a frame belongs to, as the presenter knows it: the innermost one that has a display
-     * title (the grid's header label) – an unnamed subsection lies within its named parent.
+     * The section a frame belongs to, as the presenter knows it: the innermost section's display title
+     * (the grid's header label). An unnamed one is shown as the path from the nearest named section
+     * down, the unnamed levels by the grid's placeholder – "Petr / Section".
      * @param {Frame} frame
-     * @returns {?{el: HTMLElement, title: string}} null when no section around the frame has a title.
+     * @returns {?{el: HTMLElement, title: string}} The innermost section and its label; null when no
+     *  section around the frame has a title.
      */
     section_of(frame) {
         const sc = this.playback?.section_controller
-        const el = sc && frame.$frame.parents("section").toArray().find(el => sc.getSectionTitle($(el)))
-        return el ? { el, title: sc.getSectionTitle($(el)) } : null
+        if (!sc) {
+            return null
+        }
+        const sections = frame.$frame.parents("section").toArray() // innermost first
+        const named = sections.findIndex(el => sc.getSectionTitle($(el)))
+        if (named < 0) {
+            return null
+        }
+        const title = sections.slice(0, named + 1).reverse()
+            .map(el => sc.getSectionTitle($(el)) || SectionController.PLACEHOLDER)
+            .join(" / ")
+        return { el: sections[0], title }
     }
 
     /**
