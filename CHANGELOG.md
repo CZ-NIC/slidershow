@@ -60,6 +60,8 @@
 * fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
 
 ### Export and sorting
+* feat: save to the web – a presentation with `sli-save-url` opened from its admin link (`#server-save-token=…`, kept in the address so a reload can still save) saves back to its server with <kbd>Ctrl+S</kbd>; a conflicting save offers reload, a local copy or overwrite, and photos only on this computer are flagged by a red badge as soon as they are added, and listed instead of being lost
+* fix: a presentation served in a sandbox (no access to the browser's storage) no longer stays black
 * feat: exporting with the media copied into a folder also copies their previews (`sli-thumb`) and browser-compatible copies (`sli-fallback`), and the single-file export embeds the compatible copies, so an offline copy still shows HEIC photos and plays iPhone videos in Chrome; on by default, a checkbox in the export dialog
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save

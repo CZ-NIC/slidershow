@@ -1994,6 +1994,19 @@ frame-preview {
         z-index: 1;
     }
 
+    /* Save-to-web warning (Hud.refresh_web_save_warning) – bottom left like the data saver, just above
+       it; stays over the grid too, the grid being where frames get imported. */
+    #hud-web-save-warning {
+        left: 3vw;
+        bottom: calc(3vh + 2.2em);
+        padding: 3px 8px;
+        border-radius: 1em;
+        background-color: var(--color-error);
+        color: white;
+        cursor: pointer;
+        z-index: 5;
+    }
+
     #hud-properties {
         /* display: flex; */
         max-width: var(--prop-panel-width);
@@ -2585,6 +2598,22 @@ article-map {
    indented, so it is clear which choice they qualify (and not the last radio in the group). */
 .media-target-detail {
     margin-left: 1.6em;
+}
+
+/* Export dialog (web_save.js): "Save to: On the web / A file" – boxed apart from the file settings it
+   switches off, the server state under the web option. */
+.save-destination {
+    text-align: left;
+    margin: .5em 0 1em;
+    padding: .5em .8em;
+    border: 1px solid #8884;
+    border-radius: 6px;
+
+    .web-save-status {
+        margin: 0 0 .3em 1.6em;
+        font-size: 90%;
+        opacity: .85;
+    }
 }
 
 /* Export dialog (export.js): the folder an already-made offline copy of the app lives in – belongs to
