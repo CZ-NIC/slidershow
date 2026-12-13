@@ -1329,9 +1329,15 @@ class Playback {
     }
 
     shake() {
-        const left_init = $main.position().left
-        const f = left => $main.animate({ left: left_init + left }, 100).promise()
-        f(-100).then(() => f(100).then(() => f(0)))
+        // Rest on the current frame's position, not on wherever <main> happens to be: hitting the edge
+        // again mid-transition or mid-shake used to capture a half-moved `left` as the "home" and leave
+        // the camera stuck off the frame (black screen at a valid index).
+        const { top, left } = this.frame.get_position()
+        const home = parseFloat(left)
+        $main.stop(true) // drop a pending transition/shake: they all head to this.frame anyway
+        $main.animate({ top, left: home - 100 }, 100)
+            .animate({ left: home + 100 }, 100)
+            .animate({ top, left }, 100)
     }
 
     /**
