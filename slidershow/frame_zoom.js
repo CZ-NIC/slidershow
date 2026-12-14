@@ -15,6 +15,12 @@ class FrameZoom {
     /** Scale the wheel/click zoom may reach at least – a panorama or a step-point may go further. */
     static MAX_SCALE = 5
 
+    /** One Shift+Z / Shift+X step of a picture that zooms to MAX_SCALE (smaller pictures step proportionally less). */
+    static KEY_STEP = 1.5
+
+    /** The Z key cycles through these multiples of `keyTarget()`, then zooms out (a photo: 5× → 8× → 11×). */
+    static KEY_CYCLE = [1, 1.6, 2.2]
+
     /** Extra time after a move's nominal duration before its promise resolves anyway (s) – see `moveTo()`. */
     static SETTLE_GRACE = 0.2
 
@@ -208,6 +214,57 @@ class FrameZoom {
             && !(e.altKey || e.metaKey || e.shiftKey || e.ctrlKey)
             && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
             && !this.playback.hud.grid_visible
+    }
+
+    /**
+     * How far the Z key zooms in: twice the media's real resolution, between 2× and MAX_SCALE. A phone photo
+     * has pixels to spare and gets the full MAX_SCALE; a screenshot already shown about 1:1 gets only 2×,
+     * more would just blow its letters up past the screen.
+     * @param {HTMLElement} el
+     * @returns {number}
+     */
+    keyTarget(el) {
+        const ratio = this._zoomed.get(el)?.ratio // screen px per natural px
+        return Math.min(FrameZoom.MAX_SCALE, Math.max(2, 2 / ratio)) || FrameZoom.MAX_SCALE
+    }
+
+    /**
+     * The zoom keys, all into the centre of the media.
+     * @param {JQuery} $el
+     * @param {"in"|"out"|"reset"|"cycle"} how Shift+Z, Shift+X, Shift+Alt+Z, Z (zoom in a few times, then out)
+     */
+    keyZoom($el, how) {
+        const wzoom = this.init($el)
+        if (!wzoom) {
+            return
+        }
+        const target = this.keyTarget($el[0])
+        const center = FrameZoom.center(wzoom)
+        if (how === "in" || how === "out") {
+            // the same number of steps to the target for every picture; set each time – the wheel overwrites it
+            wzoom.options.speed = FrameZoom.KEY_STEP ** (Math.log(target) / Math.log(FrameZoom.MAX_SCALE))
+            how === "in" ? wzoom.zoomUpToPoint(center) : wzoom.zoomDownToPoint(center)
+            return
+        }
+        const next = how === "cycle" && FrameZoom.KEY_CYCLE.map(k => k * target).find(s => s > wzoom.content.currentScale + 0.01)
+        if (next) {
+            wzoom.content.maxScale = next // `rescale` (see `_init()`) widens it again afterwards for the wheel
+            wzoom.maxZoomUpToPoint(center)
+        } else {
+            wzoom.maxZoomDown()
+        }
+    }
+
+    /**
+     * The centre of the media, for WZoom's `…ToPoint()` calls. Its own default centre (`zoomUp()`, `maxZoomUp()`)
+     * ignores the media's offset within the frame that `_init()` puts into `viewport.originalLeft/Top`,
+     * so a screenshot below a title flew off by (scale − 1) × that offset.
+     * @param {WZoom} wzoom
+     * @returns {{x: number, y: number}}
+     */
+    static center(wzoom) {
+        const v = wzoom.viewport
+        return { x: v.originalLeft + v.originalWidth / 2 - window.scrollX, y: v.originalTop + v.originalHeight / 2 - window.scrollY }
     }
 
     /**

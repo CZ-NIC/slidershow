@@ -130,3 +130,43 @@ test("a PDF page (current step state kept) keeps the zoom", async ({ page }) => 
     const scale = await page.evaluate(() => $("<div>").html(playback.frame.get_preview(true, true)).find("img, video")[0].style.scale)
     expect(scale).toBe("3")
 })
+
+test("the zoom key zooms into the centre of media offset in the frame (a screenshot below a title)", async ({ page }) => {
+    await page.goto("file://" + path.resolve(__dirname, "fixtures/zoom-offset.html") + "#1?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(0)
+    await expect.poll(() => page.evaluate(() => playback.operation?.switches?.some(h => h.enabled))).toBe(true)
+    const centre = () => page.evaluate(() => {
+        const r = playback.frame.$actor[0].getBoundingClientRect()
+        return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width)]
+    })
+    const [x, y, width] = await centre()
+    await page.keyboard.press("z")
+    await expect.poll(async () => (await centre())[2]).toBe(width * 2)
+    await expect.poll(centre).toEqual([x, y, expect.any(Number)])
+})
+
+test("the zoom keys zoom a big photo up to 5× (Z: 5×, 8×, 11×, out), a low-resolution screenshot proportionally less", async ({ page }) => {
+    await page.goto("file://" + path.resolve(__dirname, "fixtures/zoom-offset.html") + "#1?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index)).toBe(0)
+    await expect.poll(() => page.evaluate(() => playback.operation?.switches?.some(h => h.enabled))).toBe(true)
+    const scale = () => page.evaluate(() => Math.round(playback.frame.zoom.init(playback.frame.$actor).content.currentScale * 100) / 100)
+
+    // the screenshot: Z goes to 2×, Shift+Z steps by 1.5^(log 2 / log 5) ≈ 1.19 instead of 1.5
+    await page.keyboard.press("z")
+    await expect.poll(scale).toBe(2)
+    await page.keyboard.press("Shift+Alt+z")
+    await expect.poll(scale).toBe(1)
+    await page.keyboard.press("Shift+z")
+    await expect.poll(scale).toBe(1.19)
+
+    // the photo, 4000 px tall: as before, Z cycles 5×, 8×, 11×, then zooms out; Shift+Z steps by 1.5
+    await page.evaluate(() => playback.goToFrame(1))
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor.attr("src"))).toBe("tall.png")
+    await expect.poll(() => page.evaluate(() => playback.frame.$actor[0].complete)).toBe(true)
+    for (const s of [5, 8, 11, 1]) {
+        await page.keyboard.press("z")
+        await expect.poll(scale).toBe(s)
+    }
+    await page.keyboard.press("Shift+z")
+    await expect.poll(scale).toBe(1.5)
+})
