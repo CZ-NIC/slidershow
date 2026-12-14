@@ -575,7 +575,10 @@ class Menu {
     }
 
     display_progress(max, $placement = null) {
-        const $progress = $("<div/>", { id: "progress" }).insertAfter($placement || "h1").circleProgress({
+        // Without a placement (export), float it over the page – `insertAfter("h1")` used to put a copy
+        // under the title of every single slide.
+        const $progress = $("<div/>", { id: "progress", class: $placement ? "" : "floating" })
+        ;($placement ? $progress.insertAfter($placement) : $progress.appendTo(document.body)).circleProgress({
             value: 0,
             max: max,
             textFormat: "percent" // "value/max" overflows the circle once max reaches the thousands
