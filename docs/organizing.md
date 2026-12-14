@@ -44,6 +44,7 @@ The grid supports a file-manager style multi-selection – the current (highligh
 - <kbd>Alt+PageUp</kbd>/<kbd>Alt+PageDown</kbd> jump to the previous / next section ribbon (the Presentation first, subsections in order, skipping those inside a collapsed section) and pin it; <kbd>Down</kbd>/<kbd>Right</kbd> then enter that section on its first frame. Plain arrows keep walking the frames – a ribbon is an arrow stop only when its section is collapsed or empty.
 - **The section of the cursor** – the one whose ribbon is pinned, else the one the cursor frame is in – is tinted in the grid and has keys of its own: <kbd>F2</kbd> renames it (on the Presentation ribbon or a frame outside any section, the presentation), <kbd>Alt+O</kbd> collapses / expands it and <kbd>Alt+Shift+A</kbd> selects all its frames, subsections included, so a digit then tags them all. On its pinned ribbon, <kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> cut / copy the whole section and <kbd>Ctrl+V</kbd> puts it (or a fresh copy) right after the section of the cursor, <kbd>Delete</kbd> removes it and <kbd>Enter</kbd> collapses / expands it. The ribbon's menus show the same keys, the command palette lists them too, and all of it is undoable.
 - With the selection in place: a digit tags every selected frame at once (bulk-consistent: if they all already carry the tag, it is removed from all), <kbd>0</kbd> untags them, <kbd>Delete</kbd> removes them, and <kbd>Ctrl+C</kbd>/<kbd>Ctrl+X</kbd>/<kbd>Ctrl+V</kbd> (or the classic <kbd>Ctrl+Insert</kbd> / <kbd>Shift+Delete</kbd> / <kbd>Shift+Insert</kbd>) copy / cut / paste them after the cursor – each as one undoable step.
+- New sections without the menus: <kbd>Alt+X</kbd> (or the 🗂 button in the selection bar) moves the selection into a new section right after its own one, and while you drag a thumbnail, a *Drop here to put it into a new section* bar appears at the bottom of the grid. <kbd>Alt+Shift+X</kbd> splits the current section at the cursor frame. The new section's name opens for typing right away; a section left with no frame stays, empty, so you can refill or delete it. Each is one undoable step.
 
 <video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/multiselect-scatter.webm" title="Space+arrows building a scattered multi-selection"></video>
 
@@ -56,6 +57,8 @@ The selection is a grid-only convenience; it is never saved into the presentatio
 ## Auxiliary window
 
 While presenting, you may appraise an auxiliary window on the second monitor that shows you the next frame and presenting notes. Start it with <kbd>Alt+W</kbd>.
+
+The current slide is labelled with the name of its [section](structure.md#frame-group-section) (`sli-title`, else `sli-name`; an unnamed subsection by its path, as in *Petr / Section*), and the next slide with the name of the section it starts, if it is a different one – so you know where you are and who or what comes next.
 
 ### Choosing what it shows where
 

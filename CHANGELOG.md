@@ -13,6 +13,7 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* feat: new sections without the menus – drag a photo onto the *Drop here to put it into a new section* bar at the bottom of the grid, or press the 🗂 button in the selection bar (<kbd>Alt+X</kbd>); <kbd>Alt+Shift+X</kbd> splits a section at the current photo. The new section lands right after the original one with its name ready to type; a section left empty stays, with its name, to be refilled or deleted by hand
 * enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a small ▶ badge; a video without a `sli-thumb` image shows a real shot from 10 % into the video (or into its cut) instead of a camera icon, without loading whole videos and slowing the grid down
 * feat: frames with presenter's notes show a small 📝 on their thumbnail; hover it to read the first line
 * feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts
@@ -33,6 +34,7 @@
 * fix: holding an arrow key in the grid scrolls along with the cursor instead of letting it run off the screen
 
 ### Playback
+* feat: the auxiliary (presenter's) window names the section of the current frame above it, and above the next frame the section that is about to start; an unnamed subsection shows as its path, e.g. *Petr / Section*
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`auto` = wide ones, `wide`, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); `down`/`up` alone pans a tall photo too; Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
@@ -61,6 +63,8 @@
 * fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
 
 ### Export and sorting
+* feat: save to the web – a presentation with `sli-save-url` opened from its admin link (`#server-save-token=…`, kept in the address so a reload can still save) saves back to its server with <kbd>Ctrl+S</kbd>; a conflicting save offers reload, a local copy or overwrite, and photos only on this computer are flagged by a red badge as soon as they are added, and listed instead of being lost
+* fix: a presentation served in a sandbox (no access to the browser's storage) no longer stays black
 * feat: exporting with the media copied into a folder also copies their previews (`sli-thumb`) and browser-compatible copies (`sli-fallback`), and the single-file export embeds the compatible copies, so an offline copy still shows HEIC photos and plays iPhone videos in Chrome; on by default, a checkbox in the export dialog
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
 * fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save

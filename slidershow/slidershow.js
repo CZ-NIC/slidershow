@@ -8,6 +8,28 @@
 // needs network regardless), but the library itself loads by default (MAP_ENABLE) and a failed network
 // load of it would reject the boot Promise.all below and blank the whole app – so it's embedded/copied
 // like every other vendor lib, and offline the map simply has no tiles.
+// A page under a CSP sandbox without allow-same-origin (origin `null`, ex. a presentation saved to
+// upload.edvard.cz) throws on merely *reading* window.localStorage/sessionStorage. Everything the app keeps
+// there is a convenience (tags cache, recent list, preferences), so such a page gets a per-tab in-memory
+// stand-in instead of a try/catch around every access – vendors included.
+for (const name of ["localStorage", "sessionStorage"]) {
+    try {
+        window[name]
+    } catch (e) {
+        const data = new Map()
+        Object.defineProperty(window, name, {
+            configurable: true, value: {
+                getItem: key => data.has(String(key)) ? data.get(String(key)) : null,
+                setItem: (key, value) => { data.set(String(key), String(value)) },
+                removeItem: key => { data.delete(String(key)) },
+                clear: () => data.clear(),
+                key: i => [...data.keys()][i] ?? null,
+                get length() { return data.size },
+            }
+        })
+    }
+}
+
 const OFFLINE = document.documentElement.hasAttribute("sli-offline")
 const OFFLINE_ASSETS = OFFLINE ? JSON.parse(document.getElementById("sli-offline-assets").textContent) : null
 const JQUERY_SRC = "https://code.jquery.com/jquery-3.7.1.min.js"
@@ -75,7 +97,7 @@ loadjQuery(() => {
         loadStyle("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css")
     }
 
-    const local = ["static.js", "data_saver.js", "frame_factory.js", "frame.js", "frame_zoom.js", "place.js", "map.js", "hud.js", "tile_scaler.js", "video_still.js", "grid.js", "palette.js", "export.js", "pdf_export.js", "properties.js", "property_panel.js", "points_editor.js", "operation.js", "section.js", "changes.js", "start.js", "playback.js", "session.js", "aux_window.js", "embed_bridge.js"].filter(Boolean).map(f => loadScript({ src: DIR + f }))
+    const local = ["static.js", "data_saver.js", "frame_factory.js", "frame.js", "frame_zoom.js", "place.js", "map.js", "hud.js", "tile_scaler.js", "video_still.js", "grid.js", "palette.js", "export.js", "web_save.js", "pdf_export.js", "properties.js", "property_panel.js", "points_editor.js", "operation.js", "section.js", "changes.js", "start.js", "playback.js", "session.js", "aux_window.js", "embed_bridge.js"].filter(Boolean).map(f => loadScript({ src: DIR + f }))
 
     /**
      When there were 60 photos and 10 videos in a 230 MB presentation file, these were started before we could
@@ -268,6 +290,7 @@ function get_menu() {
         <div id="hud-properties" data-key-scope></div>
         <div id="hud-points" data-key-scope title="Points of this frame – click (or Alt+P) to edit them"></div>
         <div id="hud-data-saver" title="Data saver – click to see how much it saved"></div>
+        <div id="hud-web-save-warning"></div>
         <div id="hud-grid-status">
             <div id="hud-grid-loading" title="Click to list the files currently loading"><span></span></div>
             <span id="hud-grid-retry" title="Retry loading these files"></span>
@@ -281,9 +304,11 @@ function get_menu() {
             <button data-sel="cut" title="Cut (Ctrl+X / Shift+Delete)">&#9986;</button>
             <button data-sel="paste" title="Paste after the current frame (Ctrl+V / Shift+Insert)">&#128229;</button>
             <button data-sel="delete" title="Delete (Delete)">&#128465;</button>
+            <button data-sel="new-section" title="New section – move the selection into a new section right after this one (Alt+X)">&#128450;</button>
         </div>
         <div id="hud-thumbnails"></div>
         <div id="hud-grid"></div>
+        <div id="hud-new-section-drop" style="display:none">&#10133; Drop here to put it into a new section</div>
         <div id="control-icons"></div>
         <div id="hud-progress"><div id="hud-progress-bar"></div></div>
         <div id="mobile-nav">

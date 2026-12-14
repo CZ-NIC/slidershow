@@ -63,6 +63,7 @@ class Hud {
                 case "paste": g.paste(); break
                 case "delete": g.deleteSelection(); break
                 case "clear": g.clearClipboardOrSelection(); break
+                case "new-section": g.selectionToNewSection(); break
             }
         })
         this.$hud_properties = $("#hud-properties").hide() // by default off
@@ -72,6 +73,9 @@ class Hud {
         /** Data-saver indicator – present only while the mode is on (see data_saver.js). */
         this.$hud_data_saver = $("#hud-data-saver").hide()
             .on("click", () => this.playback.dataSaver.report())
+        /** Save-to-web warning – present while something in the show could not be saved to the web. */
+        this.$hud_web_save_warning = $("#hud-web-save-warning").hide()
+            .on("click", () => this.playback.goToFrame(Number(this.$hud_web_save_warning.data("frame")) - 1))
         this.$control_icons = $("#control-icons")
         this.$mobile_nav = $("#mobile-nav")
         // On mobile the bottom nav bar replaces the top icons entirely (bigger, thumb-reachable) – #control-icons
@@ -1230,13 +1234,26 @@ class Hud {
         /** @type {?HTMLElement} The thumbnail currently highlighted as the drop point (and which side of it). */
         let lastTarget = null, lastBefore = null
         let autoscrollRaf = 0, pointerX = 0, pointerY = 0, lastHitTest = 0
+        /** The "drop here to put it into a new section" bar – shown at the grid's bottom while a frame is dragged. */
+        const $newSectionDrop = $("#hud-new-section-drop")
+        /** Whether the pointer is over that bar (see overNewSectionDrop). */
+        let overDrop = false
+        const overNewSectionDrop = () => {
+            if (!$newSectionDrop.is(":visible")) {
+                return false
+            }
+            const r = $newSectionDrop[0].getBoundingClientRect()
+            return pointerX >= r.left && pointerX <= r.right && pointerY >= r.top && pointerY <= r.bottom
+        }
         /** Scroll the container while the dragged thumbnail is held near its top/bottom edge – smoothly, once
          * per frame, however still the mouse is. The synthetic mousemove makes jQuery UI re-place the helper
          * and refresh the drop-point highlight against the new scroll position. */
         const autoscroll = () => {
             autoscrollRaf = requestAnimationFrame(autoscroll)
             const el = $container[0], rect = el.getBoundingClientRect(), zone = 90
-            const depth = pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > rect.bottom - zone ? pointerY - (rect.bottom - zone) : 0
+            // the new-section bar covers the grid's bottom: scroll down only above it, never while over it
+            const bottom = $newSectionDrop.is(":visible") ? Math.min(rect.bottom, $newSectionDrop[0].getBoundingClientRect().top) : rect.bottom
+            const depth = overDrop ? 0 : pointerY < rect.top + zone ? pointerY - (rect.top + zone) : pointerY > bottom - zone ? pointerY - (bottom - zone) : 0
             const before = el.scrollTop
             el.scrollTop += Math.max(-30, Math.min(30, depth / 3))
             if (el.scrollTop !== before) {
@@ -1275,12 +1292,24 @@ class Hud {
                         return false
                     }
                     draggedSection = $el.data("section") ?? null // the helper is a clone, without jQuery data
+                    if (!draggedSection && $container[0] === this.$hud_grid[0]) {
+                        $newSectionDrop.removeClass("active").show()
+                    }
                 },
                 drag: (event, ui) => {
                     pointerX = event.clientX
                     pointerY = event.clientY
                     if (isSectionDrag(ui)) {
                         showSectionDrop(event)
+                        return
+                    }
+                    const over = overNewSectionDrop()
+                    if (over !== overDrop) {
+                        overDrop = over
+                        $newSectionDrop.toggleClass("active", over)
+                        clean()
+                    }
+                    if (over) {
                         return
                     }
                     // hit-testing forces a layout (a scroll page just added tiles…), so it runs at most every 50 ms
@@ -1313,13 +1342,20 @@ class Hud {
                         return
                     }
                     clean()
+                    const dropped = overDrop
+                    overDrop = false
+                    $newSectionDrop.hide()
+                    const index = ui.helper.data("ref")
+                    // when the dragged thumbnail is part of a multi-selection, the whole selection travels
+                    const multi = this.grid_visible && this.grid.selection.has(Number(index)) && this.grid.selection.size > 1
+                    if (dropped) {
+                        this.grid.framesToNewSection(multi ? this.grid.selectedFrames() : [$(pl.$articles[index]).data("frame")])
+                        return
+                    }
                     const [target, before] = underlyingEl(ui)
                     if (!target) {
                         return
                     }
-                    const index = ui.helper.data("ref")
-                    // when the dragged thumbnail is part of a multi-selection, the whole selection travels
-                    const multi = this.grid_visible && this.grid.selection.has(Number(index)) && this.grid.selection.size > 1
                     if (target.tagName === "SECTION-CONTROLLER") {
                         const section = $(target).data("section")
                         multi ? this.grid.putSelectionIntoSection(section) : pl.section_controller.putFrameIntoSection(index, section)
@@ -1488,6 +1524,29 @@ class Hud {
                 : held === "thumb"
                     ? "Data saver: showing the thumbnail instead of the full-size file. Alt+L loads it. Click for the total saved."
                     : "Data saver is on. Click to see how much it saved.")
+    }
+
+    /**
+     * With "Save to the web" at hand (web_save.js), say right away when the show holds something the save
+     * would refuse (a photo dropped from disk…) – not only at Ctrl+S, after the work is done. Re-checked on
+     * every reset(), which every import, deletion and undo of them goes through. Clicking leads to the
+     * first such frame.
+     */
+    refresh_web_save_warning() {
+        const items = this.playback.menu?.export?.web?.unsavable() ?? []
+        const $el = this.$hud_web_save_warning
+        if (!items.length) {
+            return $el.hide()
+        }
+        const frames = [...new Set(items.map(i => i.frame))]
+        const listed = items.slice(0, 10).map(i => `${i.name} (frame ${i.frame})`).join("\n")
+            + (items.length > 10 ? `\n… and ${items.length - 10} more` : "")
+        $el.show()
+            .text(`⚠ ${frames.length} frame${frames.length > 1 ? "s" : ""} won't save to the web`)
+            .attr("title", "These media exist only on this computer (or are embedded in the page), so the "
+                + "server would never get them – Ctrl+S to the web will refuse until they are removed. "
+                + "Click to go to the first one.\n\n" + listed)
+            .data("frame", frames[0])
     }
 
     /**
@@ -1665,6 +1724,7 @@ class Hud {
     }
 
     reset() {
+        this.refresh_web_save_warning()
         this.previewCache.clear() // media/structure may have changed – drop memoized previews
         this._grid_failed.clear()
         this._updateGridRetryBadge()

@@ -120,6 +120,8 @@ class AuxWindow {
      * @param {Frame?} following
      */
     info(frame, following) {
+        const section = this.section_of(frame)
+        const next_section = following ? this.section_of(following) : null
         this.last_info = {
             action: "info",
             frame: frame.get_preview(false),
@@ -128,12 +130,39 @@ class AuxWindow {
             next_frame: following?.get_preview(),
             next_notes: following?.get_notes(),
             next_points: following?.get_points_summary(),
+            section: section?.title || "",
+            // Only when the next frame leaves the current section – otherwise it would merely repeat it.
+            next_section: next_section && next_section.el !== section?.el ? next_section.title : "",
             step: frame.get_step(),
             video_point_index: -1, // a freshly entered frame has not reached any of its cues yet
             layout: this.layout,
             sizes: this.sizes
         }
         this.channel.postMessage(this.last_info)
+    }
+
+    /**
+     * The section a frame belongs to, as the presenter knows it: the innermost section's display title
+     * (the grid's header label). An unnamed one is shown as the path from the nearest named section
+     * down, the unnamed levels by the grid's placeholder – "Petr / Section".
+     * @param {Frame} frame
+     * @returns {?{el: HTMLElement, title: string}} The innermost section and its label; null when no
+     *  section around the frame has a title.
+     */
+    section_of(frame) {
+        const sc = this.playback?.section_controller
+        if (!sc) {
+            return null
+        }
+        const sections = frame.$frame.parents("section").toArray() // innermost first
+        const named = sections.findIndex(el => sc.getSectionTitle($(el)))
+        if (named < 0) {
+            return null
+        }
+        const title = sections.slice(0, named + 1).reverse()
+            .map(el => sc.getSectionTitle($(el)) || SectionController.PLACEHOLDER)
+            .join(" / ")
+        return { el: sections[0], title }
     }
 
     /**
@@ -216,6 +245,8 @@ class AuxWindow {
     render() {
         const d = this.data
         const started = d.action === "info"
+        /** Pane id → the section name shown above it; the frame panes only. */
+        const section = { "current": d.section, "next": d.next_section && `→ ${d.next_section}` }
         /** Pane id → [HTML to display, placeholder before the playback starts] */
         const content = {
             "current": [d.frame, "Start presenting to see the current frame here."],
@@ -252,7 +283,8 @@ class AuxWindow {
                     // A frame preview is a full-blown article, so it has to be shrunk by whichever
                     // of the two shares of the window this sector got is the smaller one.
                     .css({ "flex-grow": height, "--aux-scale": Math.min(width_share, height_share) })
-                    .find("frame-preview").html(started ? (html || "") : placeholder)
+                    .find(".aux-section").text(started ? (section[pane] || "") : "")
+                    .end().find("frame-preview").html(started ? (html || "") : placeholder)
             })
         })
 
@@ -351,7 +383,7 @@ class AuxWindow {
         // The sectors are filled and sized by render().
         const slot = name => $("<div/>", { class: "aux-slot" })
             .attr("data-slot", name)
-            .append($("<frame-preview/>"))
+            .append($("<div/>", { class: "aux-section" }), $("<frame-preview/>"))
 
         const column = (slots, c) => $("<div/>", { class: "aux-column" })
             .attr("data-column", c)

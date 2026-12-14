@@ -857,6 +857,8 @@ class Operation {
             ["Ctrl+Space", "Toggle frame in selection", () => g().toggleSelect()],
             ["Ctrl+a", "Select all", () => g().selectAll()],
             ["Delete", "Delete selection", () => g().deleteSelection()],
+            ["Alt+x", "Move selection to a new section", () => g().selectionToNewSection()],
+            ["Alt+Shift+x", "Start a new section here", () => g().splitSectionHere()],
 
             // Clipboard – both the Ctrl+letter and the classic Insert/Delete styles
             ["Ctrl+c", "Copy selection", () => g().copySelection()],
