@@ -8,6 +8,8 @@
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
 * fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
 * fix: arrow keys in a text field, number, drop-down or other form control (e.g. in the properties panel) no longer move a zoomed-in photo
+* fix: <kbd>Z</kbd>, <kbd>Shift+Z</kbd> and <kbd>Shift+X</kbd> zoom into the middle of a picture that does not fill the frame (a screenshot below a title) instead of flying off to its corner
+* enh: <kbd>Z</kbd> zooms a picture by as much as its resolution is worth – a photo still 5×, a screenshot only 2–5×; <kbd>Shift+Z</kbd> and <kbd>Shift+X</kbd> step proportionally less too, and no longer slow down to a crawl after scrolling on a touchpad
 * fix: a letter key or <kbd>Enter</kbd> on a button, checkbox or drop-down of the properties panel or the points badge belongs to that control – it no longer triggers a presentation shortcut (<kbd>m</kbd> toggling the map, …)
 * fix: <kbd>Delete</kbd> in the grid removes the whole selection even when editing mode was switched on with the grid open
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again

@@ -690,20 +690,7 @@ class Operation {
             if (!$actor?.length) {
                 return
             }
-            const wzoom = pl.frame.zoom.init($actor)
-            if (little === true) {
-                wzoom.zoomUp()
-            } else if (little === -1) {
-                wzoom.zoomDown()
-            } else if (little === false) {
-                wzoom.maxZoomDown()
-            } else if (wzoom) { // zoom several times, then unzoom
-                if (wzoom.content.currentScale <= 8) {
-                    wzoom.maxZoomUp()
-                } else {
-                    wzoom.maxZoomDown()
-                }
-            }
+            pl.frame.zoom.keyZoom($actor, little === true ? "in" : little === -1 ? "out" : little === false ? "reset" : "cycle")
         }
     }
 
