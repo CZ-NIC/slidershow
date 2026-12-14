@@ -263,25 +263,41 @@ menu {
             font: inherit; /* a form control keeps the browser font otherwise – oversized next to the labels */
         }
     }
+}
 
-    #progress {
-        margin-top: 10px;
+/* Circle progress (Menu.display_progress): under the drop area while importing, floating in the middle
+   of the screen while exporting. */
+#progress {
+    margin-top: 10px;
 
-        .circle-progress-value {
-            stroke-width: 6px;
-            stroke: var(--progress-fill);
-            stroke-dasharray: 4 1;
-        }
+    &.floating {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        margin: 0;
+        z-index: 1000;
+        pointer-events: none;
+        padding: 8px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--bg-dark) 75%, transparent); /* readable over any slide */
+        line-height: 0; /* no gap below the inline svg */
+    }
 
-        .circle-progress-circle {
-            stroke-width: 6px;
-            stroke: var(--border-lighter);
-        }
+    .circle-progress-value {
+        stroke-width: 6px;
+        stroke: var(--progress-fill);
+        stroke-dasharray: 4 1;
+    }
 
-        .circle-progress-text {
-            font-weight: bold;
-            fill: var(--progress-text);
-        }
+    .circle-progress-circle {
+        stroke-width: 6px;
+        stroke: var(--border-lighter);
+    }
+
+    .circle-progress-text {
+        font-weight: bold;
+        fill: var(--progress-text);
     }
 }
 
