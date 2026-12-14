@@ -549,7 +549,7 @@ class Export {
         // reduce parameters
         // The HUD & co. go first – stripping `style` off a subtree that is about to be deleted is pure
         // work, and on a big grid that subtree dwarfs the presentation itself.
-        $contents.find("> #map, > #map-hud, > #map-wrapper, > #hud, > #preblink-prevention, > menu, > .ZebraDialog, > .ZebraDialogBackdrop, > print-root, > print-progress").remove()
+        $contents.find("> #map, > #map-hud, > #map-wrapper, > #hud, > #preblink-prevention, > menu, > .ZebraDialog, > .ZebraDialogBackdrop, > print-root, > print-progress, > #progress").remove()
         // The Leaflet map is not always a <body> child: MapWidget.adapt() moves it into the current
         // <article-map>. Left there, it got saved with its tiles and routes and on the next load sat
         // frozen above the live map.

@@ -521,3 +521,20 @@ test("the export copy is built in an inert document, so the HUD's thumbnails are
     expect(copy.hud).toBe(0) // the HUD never travels into the export either way
     expect(copy.frames).toBe(3)
 })
+
+test("the export progress circle floats over the page, not under every slide title, and is never saved", async ({ page }) => {
+    // display_progress() used to put it `insertAfter("h1")` – a copy below the title of each slide.
+    await page.goto(TAGS_FIXTURE + "#1?start")
+    await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
+    await page.evaluate(() => $("main article").first().prepend("<h1>One</h1>").end().last().prepend("<h1>Two</h1>"))
+
+    const result = await page.evaluate(async () => {
+        await menu.export._build_export_contents(false, "")
+        const first = $("#progress").toArray().map(el => ({ parent: el.parentElement.tagName, position: getComputedStyle(el).position }))
+        const { $contents } = await menu.export._build_export_contents(false, "") // the first circle is still fading out
+        return { first, saved: $contents.find("#progress").length }
+    })
+
+    expect(result.first).toEqual([{ parent: "BODY", position: "fixed" }])
+    expect(result.saved).toBe(0)
+})
