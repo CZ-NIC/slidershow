@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 // `embed-host.html` iframes empty.html?embed – `?embed` starts EmbedBridge instead of the splash screen
@@ -82,7 +82,7 @@ test("embed: view mode close() reports \"closed\", not \"confirmed\"", async ({ 
     expect(errors).toEqual([])
 })
 
-test("embed: Escape reports close instead of toggling the (hidden) menu", async ({ page }) => {
+test("embed: Escape in the playback closes at once (the grid not used yet)", async ({ page }) => {
     await gotoHost(page)
     const frame = page.frame({ url: IFRAME })
     await waitForEvent(page, "ready")
@@ -120,6 +120,65 @@ test("embed: Escape closes from within the grid overview too", async ({ page }) 
 
     await frame.locator("body").press("Escape")
     await waitForEvent(page, "closed")
+})
+
+test("embed: once the visitor used the grid, Escape goes frame → grid → close", async ({ page }) => {
+    await gotoHost(page)
+    const frame = page.frame({ url: IFRAME })
+    await waitForEvent(page, "ready")
+
+    await post(page, "_load", { photos: [{ id: "a", src: PIXEL }, { id: "b", src: PIXEL }] })
+    await post(page, "_open", {})
+    await waitForEvent(page, "opened")
+    await expect.poll(() => frame.evaluate(() => playback.frame?.index)).toBe(0)
+
+    await frame.locator("body").press("Enter") // the grid…
+    await expect.poll(() => frame.evaluate(() => playback.hud.grid_visible)).toBe(true)
+    await frame.locator("body").press("Enter") // …and back into the frame
+    await expect.poll(() => frame.evaluate(() => playback.hud.grid_visible)).toBe(false)
+
+    await frame.locator("body").press("Escape") // no longer closes at once
+    await expect.poll(() => frame.evaluate(() => playback.hud.grid_visible)).toBe(true)
+    expect(await eventsOf(page, "closed")).toEqual([])
+    await frame.locator("body").press("Escape")
+    await waitForEvent(page, "closed")
+
+    // a new _open starts afresh: Escape closes at once again
+    await post(page, "_open", {})
+    await expect.poll(() => eventsOf(page, "opened").then(l => l.length)).toBe(2)
+    await expect.poll(() => frame.evaluate(() => playback.hud.grid_visible)).toBe(false)
+    await frame.locator("body").press("Escape")
+    await expect.poll(() => eventsOf(page, "closed").then(l => l.length)).toBe(2)
+})
+
+test("embed picker: Escape (and the ✕ icon) cancels, Enter confirms", async ({ page }) => {
+    await gotoHost(page)
+    const frame = page.frame({ url: IFRAME })
+    await waitForEvent(page, "ready")
+
+    await post(page, "_load", { photos: [{ id: "a", src: PIXEL }, { id: "b", src: PIXEL }] })
+    await post(page, "_open", { mode: "picker" })
+    await waitForEvent(page, "opened")
+    await expect.poll(() => frame.evaluate(() => playback.frame?.index)).toBe(0)
+    await frame.evaluate(() => playback.frame.set_tag(1))
+
+    await frame.locator("body").press("Escape")
+    await waitForEvent(page, "cancelled")
+    expect(await eventsOf(page, "confirmed")).toEqual([])
+    await expect(frame.locator("menu")).toBeVisible()
+
+    await post(page, "_open", { mode: "picker" })
+    await expect.poll(() => eventsOf(page, "opened").then(l => l.length)).toBe(2)
+    await frame.evaluate(() => document.dispatchEvent(new Event("mousemove")))
+    await frame.locator("#hud-embed-close").click()
+    await expect.poll(() => eventsOf(page, "cancelled").then(l => l.length)).toBe(2)
+
+    await post(page, "_open", { mode: "picker", grid: true })
+    await expect.poll(() => eventsOf(page, "opened").then(l => l.length)).toBe(3)
+    await expect.poll(() => frame.evaluate(() => playback.hud.grid_visible)).toBe(true)
+    await frame.locator("body").press("Enter")
+    const confirmed = await waitForEvent(page, "confirmed")
+    expect(confirmed).toEqual({ selected: [{ id: "a", tags: [1] }] })
 })
 
 test("embed: _load starts a fresh gallery on frame 0, not wherever the previous one left off", async ({ page }) => {
@@ -172,7 +231,7 @@ test("embed: a close icon is wired into the control-icons row", async ({ page })
 
     // The whole icon row (prev/next/grid/close) is hidden until an interaction reveals it, then fades
     // again after a second of inactivity – same as every other control-icons entry.
-    const closeIcon = frame.locator("#control-icons [title=Close]")
+    const closeIcon = frame.locator("#control-icons #hud-embed-close")
     await frame.evaluate(() => document.dispatchEvent(new Event("mousemove")))
     await expect(closeIcon).toBeVisible()
     await closeIcon.click()
@@ -263,7 +322,7 @@ test("embed: photo with no caption shows nothing", async ({ page }) => {
     await expect(frame.locator("article > figcaption")).toHaveCount(0)
 })
 
-test("embed: Alt+m (show splashscreen) is a no-op", async ({ page }) => {
+test("embed: Alt+Shift+m (show splashscreen) is a no-op", async ({ page }) => {
     await gotoHost(page)
     const frame = page.frame({ url: IFRAME })
     await waitForEvent(page, "ready")
@@ -272,7 +331,7 @@ test("embed: Alt+m (show splashscreen) is a no-op", async ({ page }) => {
     await post(page, "_open", {})
     await waitForEvent(page, "opened")
 
-    await frame.locator("body").press("Alt+m")
+    await frame.locator("body").press("Alt+Shift+m")
     await expect(frame.locator("menu")).toBeHidden()
     await expect.poll(() => frame.evaluate(() => playback.frame?.index)).toBe(0)
 })

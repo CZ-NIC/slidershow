@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const fixture = layout => "file://" + path.resolve(__dirname, `fixtures/layout-${layout}.html`)

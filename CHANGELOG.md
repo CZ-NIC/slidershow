@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Keys
+* feat: <kbd>Escape</kbd> closes the innermost open thing, one per press (edited text, palette, menu, properties panel, zoomed photo, grid clipboard/selection/pinned section); with nothing left it opens the grid, and in the grid it returns to the frame it was opened from. <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor
+* enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
+* enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
+* fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
+* fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
+
 ### Playback
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
 * feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`wide` by default, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans

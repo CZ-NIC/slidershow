@@ -84,7 +84,6 @@ class PdfExport {
             source: { inline: $body },
             title: "Export to PDF",
             auto_focus_button: 1,
-            onClose: op.suspendHotkeys(),
             buttons: ["Cancel", {
                 caption: "Lay out",
                 default_confirmation: true,

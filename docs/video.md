@@ -19,7 +19,7 @@ File modification time, if available. Like [`sli-thumb`](images.md#thumbnail-pre
 The speed of the video.
 
 !!! tip
-    Can be adjusted by <kbd>Numpad +/-</kbd> while presenting (see the menu – <kbd>Esc</kbd>).
+    Can be adjusted by <kbd>Numpad +/-</kbd> while presenting (see the menu – <kbd>F10</kbd>).
 
 ```html
 <article> <!-- fast video -->

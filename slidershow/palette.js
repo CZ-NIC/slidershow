@@ -47,8 +47,16 @@ class CommandPalette {
     }
 
     focus() {
-        this.$wrapper.fadeIn(500)
+        if (!this.hud.palette_visible) {
+            this.hud.fade(this.$wrapper, true)
+        }
         this.$input.trigger("focus")
+    }
+
+    /** Hide the palette shown alone, without the HUD menu (opened by "/", then left by a click). */
+    hide() {
+        this.$input.trigger("blur")
+        this.hud.fade(this.$wrapper, false)
     }
 
     #bindEvents() {
@@ -81,7 +89,10 @@ class CommandPalette {
                         this.#executeActive()
                         break
                     case "Escape":
-                        this.$input.trigger("blur")
+                        // ours, not the hotkeys' (WebHotkeys gives Escape to the field first): the
+                        // palette closes, a second Escape reaches the page (ex: the grid's selection)
+                        e.preventDefault()
+                        this.#close()
                         break
                 }
             })
@@ -203,12 +214,17 @@ class CommandPalette {
             // Clear input after executing a command. However, the results will stay.
             // So that activating "Go right" will hide command palette but when focusing again,
             // the user gets "Go right" option pre-selected.
-            this.$input.val('').trigger("blur")
-            // Palette can be opened standalone (hotkey) without the hud menu.
-            // In that case, hide its wrapper too, otherwise it stays hanging on screen.
-            if (!this.hud.$hud_menu.is(":visible")) {
-                this.$wrapper.fadeOut(500)
-            }
+            this.$input.val('')
+            this.#close()
+        }
+    }
+
+    #close() {
+        this.$input.trigger("blur")
+        // Palette can be opened standalone (hotkey) without the hud menu.
+        // In that case, hide its wrapper too, otherwise it stays hanging on screen.
+        if (!this.hud.menu_visible) {
+            this.hud.fade(this.$wrapper, false)
         }
     }
 }

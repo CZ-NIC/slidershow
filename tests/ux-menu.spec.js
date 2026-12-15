@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test")
+const { test, expect } = require("./base")
 const path = require("path")
 
 const FIXTURE = "file://" + path.resolve(__dirname, "fixtures/basic.html")
@@ -50,7 +50,7 @@ test("content summary reports the loaded frame count", async ({ page }) => {
     await expect(page.locator("#content-summary")).toContainText("3 frames")
 })
 
-test("the Escape menu steps aside for the properties panel instead of hiding under it", async ({ page }) => {
+test("the menu steps aside for the properties panel instead of hiding under it", async ({ page }) => {
     await page.goto(FIXTURE + "#1?start")
     await expect.poll(() => page.evaluate(() => typeof playback !== "undefined" && playback.frame?.index !== undefined)).toBe(true)
     await page.evaluate(() => playback.hud._help = [{ page: "structure", text: "#" }])
@@ -58,7 +58,7 @@ test("the Escape menu steps aside for the properties panel instead of hiding und
     const menu = page.locator("#hud-righttop-wrapper")
     const panel = page.locator("#hud-properties")
 
-    await page.keyboard.press("Escape") // open the menu
+    await page.keyboard.press("F10") // open the menu
     await expect(page.locator("#hud-menu")).toBeVisible()
     const alone = await menu.boundingBox()
 
