@@ -2823,6 +2823,10 @@ print-page {
         height: var(--slide-h);
         transform: scale(var(--print-scale));
         transform-origin: 0 0;
+        /* Chrome fragments the page by the slide's *unscaled* box: a 1080px-high slide on a 720px sheet
+           got clipped at 720px (two thirds after scaling, the rest left black) and an image crossing that
+           line was pushed onto a phantom next page – it vanished. Containment makes the slide one block. */
+        contain: size layout paint;
     }
 
     /* The clone is a still picture – whatever was mid-flight must render at its result, not its start. */

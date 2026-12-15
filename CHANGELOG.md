@@ -73,6 +73,7 @@
 * fix: every export of an exported presentation grew the file by blank lines and now and then by another viewport meta tag – re-exporting is byte-stable now and bloated files get cleaned up
 * enh: regrouping, sorting and flattening sections is much faster on thousands of frames
 * fix: the progress circle while saving shows once in the middle of the screen instead of below the title of every slide
+* fix: export to PDF from a window bigger than the page – slides were cut off at two thirds of their height with a black strip below, and pictures in them were often missing
 
 ## 1.4.0 (2026-09-20)
 
