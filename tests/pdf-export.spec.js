@@ -5,6 +5,7 @@ const os = require("os")
 
 const BASIC = "file://" + path.resolve(__dirname, "fixtures/basic.html")
 const STEPS = "file://" + path.resolve(__dirname, "fixtures/steps.html")
+const TEMPLATE = "file://" + path.resolve(__dirname, "fixtures/template.html")
 
 /** Starts the presentation and lays the print pages out. @returns {Promise<number>} page count */
 async function layout(page, url, options = {}) {
@@ -99,4 +100,12 @@ test("a panorama does not hold up the export, its page shows the whole photo", a
     expect(await page.evaluate(() => menu.pdf.build({ include_steps: false }))).toBe(1)
     expect(Date.now() - t).toBeLessThan(4000)
     expect(await page.evaluate(() => document.querySelector("print-page img").style.scale)).toBe("")
+})
+
+test("the template's footer is printed on every page, unless switched off", async ({ page }) => {
+    await layout(page, TEMPLATE, { include_steps: false })
+    await expect(page.locator("print-page footer.templated-footer")).toHaveCount(2)
+    await page.evaluate(() => menu.pdf.build({ include_steps: false, keep_template: false }))
+    await expect(page.locator("print-page")).toHaveCount(2)
+    await expect(page.locator("print-page footer.templated-footer")).toHaveCount(0)
 })

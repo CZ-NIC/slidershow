@@ -1713,13 +1713,15 @@ class Frame {
      * @param {boolean} suppress_step_animation
      * @param {boolean} keep_step_state Keep the frame's *current* step state instead of flattening it
      *  (every step shown). Used by PdfExport, where one page is one step.
-     * @param {{forTile?: boolean, videoStill?: boolean}} options `forTile`: the preview is a grid tile – a lone photo
+     * @param {{forTile?: boolean, videoStill?: boolean, keepTemplated?: boolean}} options `forTile`: the preview is a grid tile – a lone photo
      *  is replaced by an empty placeholder <canvas> the grid then draws a small copy into (see TileScaler), when it can.
      *  `videoStill`: the preview is a tile (grid or ribbon) – the video is replaced by a placeholder <canvas> for its
      *  cached still (see VideoStill.paint), when there is one.
+     *  `keepTemplated`: keep the header/footer the presentation's <template> inserted (a PDF page prints the slide
+     *  as it is shown; a thumbnail is better off without it).
      * @returns {string} HTML
      */
-    get_preview(suppress_step_animation = true, keep_step_state = false, { forTile = false, videoStill = false } = {}) {
+    get_preview(suppress_step_animation = true, keep_step_state = false, { forTile = false, videoStill = false, keepTemplated = false } = {}) {
         const $clone = this.$frame.clone().removeAttr("style")
         // A thumbnail shows the whole photo, not where the user's zoom, a step-point or the panorama
         // happens to have left it. The aux window's live frame (`suppress_step_animation` off) keeps the
@@ -1765,7 +1767,9 @@ class Frame {
             }
         }
         $clone.find("video").removeAttr("autoplay controls") // even if the main $actor in not video, disable all the videos
-        $clone.find("[sli-templated]").remove()
+        if (!keepTemplated) {
+            $clone.find("[sli-templated]").remove()
+        }
         if (!keep_step_state) {
             $clone.find("[sli-step]").show() // ignore frame steps
         }
