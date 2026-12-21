@@ -928,6 +928,26 @@ class Operation {
             // which is the properties panel.)
             ['Alt+Shift+p', "&#128424;", "Export to PDF…", () => menu.pdf.dialog()],
             ['F1', "&#9432;", "Help", () => menu.help()],
+        ], [
+            // Section commands that make sense outside the grid as well (the ribbons' own buttons are
+            // mirrored by GridController.getHotkeys() while the grid is open).
+            ["Add section here", () => {
+                // An empty section right after the cursor frame (or the pinned ribbon's section) – pinned in
+                // the grid, so Ctrl+V fills it at once.
+                const pl = this.playback, grid = pl.hud.grid
+                const $after = grid.isDisplayed && grid.pasteTarget?.is("section") ? grid.pasteTarget : pl.frame.$frame
+                const $section = pl.section_controller.insertNewSection($main, false, $after)
+                if (grid.isDisplayed) {
+                    grid.pasteTarget = null
+                    grid.togglePasteTarget($section)
+                }
+            }, () => true, "section"],
+            // In the grid, the presentation ribbon offers the same as "Add subsection to the beginning/end of the presentation".
+            ["Add section at the beginning", () => this.playback.section_controller.insertNewSection($main, true), () => !this.playback.hud.grid_visible, "section"],
+            ["Add section at the end", () => this.playback.section_controller.insertNewSection($main), () => !this.playback.hud.grid_visible, "section"],
+            ["Clear tag filter", () => this.playback.set_tag_filter([]), () => this.playback.tag_filter.length > 0, "tags"],
+            ["Retry downloading this frame", () => this.playback.hud._retryCurrentFrame(), () => !!this.playback.frame?.load_failed, "loading"],
+            ["Retry failed grid thumbnails", () => this.playback.hud._retryGridFrames(), () => this.playback.hud._grid_failed.size > 0, "loading"],
         ])
 
         function onSplash() {

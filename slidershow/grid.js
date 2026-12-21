@@ -636,7 +636,9 @@ class GridController {
                  * @param {HTMLElement} button
                  */
                 (button) => () => {
-                    const section = this.hud.playback.frame.$frame.closest("section")
+                    // the pinned ribbon's section if there is one (that is what Ctrl+Arrow moves too),
+                    // else the one the cursor frame is in
+                    const section = this.pasteTarget?.is("section") ? this.pasteTarget : this.hud.playback.frame.$frame.closest("section")
                     if (!section.length) { // we do not support ex. ordering frames directly in main
                         this.hud.info("The frame is not in any section")
                         return
@@ -664,15 +666,29 @@ class GridController {
                 () => this.hud.grid_visible,
                 navtext
             ])
-
-            $sc.find(".section-menu").each((_, menu) => {
-                const group = $(menu).find("span").first().text().replace(" ▾", "").trim()
-                $(menu).find("button").each((_, btn) => { addCmd(`${group} ${$(btn).text()}`, btn) })
-            })
-
-            $sc.find(".section-menu-row > button").each((_, btn) => {
-                addCmd($(btn).text(), btn)
-            })
+            const scope = navtext === "section" ? "this section" : "the presentation"
+            /** Searchable names: "Add subsection to the beginning of this section", "Move section up"… */
+            const name = (/** @type {HTMLElement} */ btn) => {
+                const text = $(btn).text().trim(), param = btn.dataset.param
+                switch (btn.dataset.role) {
+                    case "add-subsection": return `Add subsection to the ${param === "before" ? "beginning" : "end"} of ${scope}`
+                    case "sort-sections": return `Sort subsections of ${scope} ${text}`
+                    case "flatten-subsections": return `Flatten subsections of ${scope}`
+                    case "collapse-all": return `Collapse all subsections of ${scope}`
+                    case "expand-all": return `Expand all subsections of ${scope}`
+                    case "untag-all": return `Untag all frames in ${scope}`
+                    case "move-up": return "Move section up, before the previous one"
+                    case "move-down": return "Move section down, after the next one"
+                    case "indent": return "Indent section into the one above"
+                    case "outdent": return "Outdent section out of its parent"
+                    case "delete": return `Delete ${scope}`
+                    case "import": return `Add media frame to ${scope}`
+                    case "new-frame": return `Add text frame to ${scope}`
+                    case "regroup": return `Regroup frames of ${scope} ${text}`
+                    default: return btn.dataset.role.match(/^(name|date)-/) ? `Order frames of ${scope} ${text}` : text
+                }
+            }
+            $sc.find("button[data-role]").each((_, btn) => { addCmd(name(btn), btn) })
         }
         return commands
     }
@@ -686,7 +702,7 @@ class GridController {
                             <div class="section-menu">
                                 <span title="Insert a new empty subsection">add ▾</span>
                                 <div class="dropdown">
-                                    <button data-role='add-subsection' data-param='before' title="Insert a new empty subsection at the very beginning">to the begginning</button>
+                                    <button data-role='add-subsection' data-param='before' title="Insert a new empty subsection at the very beginning">to the beginning</button>
                                     <button data-role='add-subsection' data-param='after' title="Insert a new empty subsection at the very end">to the end</button>
                                 </div>
                             </div>

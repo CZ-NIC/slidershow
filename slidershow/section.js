@@ -153,9 +153,10 @@ class SectionController {
      * Appends a new section to the $main and write the default options as attributes.
      * @param {JQuery<HTMLElement>} $supersection
      * @param {boolean} prepend
+     * @param {?JQuery} $after Put it right after this frame/section instead (as its sibling).
      * @returns {JQuery} Section
      */
-    insertNewSection($supersection, prepend = false) {
+    insertNewSection($supersection, prepend = false, $after = null) {
         const pl = this.playback
         const formData = new FormData(/** @type {HTMLFormElement} */ ($("#defaults")[0]))
         formData.delete('path') // path does not belong to <section>
@@ -167,7 +168,7 @@ class SectionController {
             .filter(([key, value]) => value !== '')))
             .appendTo($main)
         pl.changes.undoable("Insert new section",
-            () => prepend ? $section.prependTo($supersection) : $section.appendTo($supersection),
+            () => $after ? $section.insertAfter($after) : prepend ? $section.prependTo($supersection) : $section.appendTo($supersection),
             () => $section.detach(),
             () => pl.resetAndGo()
         )

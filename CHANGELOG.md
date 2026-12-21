@@ -33,6 +33,7 @@
 * enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen
 * enh: the menus shown when hovering a section header sit on the header's own line, right of its name (a narrow window wraps the rest just below), so they no longer push the photos down and every item is reachable with the mouse
 * fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon drops it as a sibling right above the section it is released on ("Move before …"), and nests it only when held still over that section for a moment ("Move into …")
+* enh: every grid ribbon button is searchable in the command palette by a clear name ("Move section up, before the previous one", "Add subsection to the beginning of this section"…) and acts on the pinned section; new "Add section here" (an empty section right after the current frame, ready for <kbd>Ctrl+V</kbd>), "Add section at the beginning / at the end", "Clear tag filter" and retry commands
 
 ### Export and sorting
 * fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
