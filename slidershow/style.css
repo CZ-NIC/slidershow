@@ -1231,7 +1231,7 @@ frame-preview {
                    collapse to zero height, see .section-menus) so stacking many of them costs little space. */
                 position: sticky;
                 top: 0;
-                background: var(--bg-dark);
+                background: var(--ribbon-bg, var(--bg-dark));
                 z-index: 10;
 
                 /* dragging a section ribbon: a bar in the gap above the section it would sit next to, or an
@@ -1306,6 +1306,12 @@ frame-preview {
                     outline-offset: 2px;
                 }
 
+                /* Paste would land right under this ribbon, as the section's first frames (see
+                   GridController.pasteDestination) – a glowing bar along its bottom edge. */
+                &.paste-into {
+                    box-shadow: 0 5px 0 0 var(--highlight), 0 8px 14px 2px var(--highlight);
+                }
+
                 /* The section the cursor is currently AT (see GridController._currentSection) – pinned as
                    above, or just the section whose frames are currently being browsed. Colors the ▶/▼
                    toggle so which section that is stays obvious at a glance, not only while pinned to a
@@ -1313,6 +1319,18 @@ frame-preview {
                    repeats the same cue right next to the name, where the eye is already looking). */
                 &.current-section .collapse-toggle {
                     color: var(--highlight);
+                }
+
+                /* …and tints the whole ribbon faintly – a colour change only, so nothing moves; the hover
+                   menus below share the tint (--ribbon-bg) so they do not show as a black patch on it. */
+                &.current-section {
+                    --ribbon-bg: color-mix(in srgb, var(--highlight) 12%, var(--bg-dark));
+                }
+
+                /* A whole section on the cut-clipboard (GridController.cutSection), greyed like its frames.
+                   The title only: an opaque sticky ribbon must not let the scrolled tiles through. */
+                &.cut .section-title {
+                    opacity: .4;
                 }
 
                 /* Collapse/expand this section (GridController.toggleSectionCollapse) – ▶ points into the
@@ -1417,9 +1435,9 @@ frame-preview {
                     max-width: var(--menus-max-width, 100%);
                     box-sizing: border-box;
                     padding: 2px 8px 4px;
-                    background: var(--bg-dark);
+                    background: var(--ribbon-bg, var(--bg-dark));
                     border-radius: 0 0 0 4px;
-                    box-shadow: -24px 0 16px -8px var(--bg-dark);
+                    box-shadow: -24px 0 16px -8px var(--ribbon-bg, var(--bg-dark));
                 }
 
                 &:hover .section-menus {
@@ -1531,6 +1549,16 @@ frame-preview {
 
                             &:hover {
                                 background: color-mix(in srgb, var(--surface-white) 10%, transparent);
+                            }
+
+                            /* the item's hotkey, faint on the right (a pseudo-element: a click still
+                               targets the button itself, see Hud.init_grid) */
+                            &[data-key]::after {
+                                content: attr(data-key);
+                                float: right;
+                                margin-left: 1.5em;
+                                opacity: .5;
+                                font-size: 85%;
                             }
                         }
                     }
@@ -1712,6 +1740,18 @@ frame-preview {
             &.copied {
                 outline: 3px dashed var(--control);
                 outline-offset: -3px;
+            }
+
+            /* Insertion caret: with a clipboard on, the paste lands right after this (cursor) tile – a glowing
+               bar along its right edge, between it and the next tile (see GridController.pasteDestination).
+               An outer shadow, as both pseudo-elements are taken by .current's corner marks. */
+            &.paste-after {
+                z-index: 2;
+                box-shadow: 6px 0 0 0 var(--highlight), 9px 0 14px 2px var(--highlight);
+
+                &.selected {
+                    box-shadow: inset 0 0 0 3px var(--highlight), 6px 0 0 0 var(--highlight), 9px 0 14px 2px var(--highlight);
+                }
             }
 
             .delete {

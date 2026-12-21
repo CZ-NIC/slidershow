@@ -27,7 +27,7 @@ Or embed it on any page with a single tag:
 
 ## Presentation names
 
-Every presentation can have a name, which you set on the splash screen (hover the "Start presenting" label to reveal the editable field), with <kbd>F2</kbd> during playback, via the export dialog (<kbd>Alt+Shift+S</kbd>, or <kbd>Ctrl+S</kbd> when no save target is known yet), or by clicking the "Presentation" title in the grid overview. The name is stored in the document `<title>` (browser tab) and in the `sli-title` attribute on `<main>`, travels with exported files, and – when you export – the name is slugified to become the filename (e.g. *Dovolená 2019* → `dovolena-2019.html` instead of the generic `slidershow.html`). Several differently-named presentations can coexist under the same URL without their cached tag names interfering with each other.
+Every presentation can have a name, which you set on the splash screen (hover the "Start presenting" label to reveal the editable field), with <kbd>F2</kbd> during playback (in the grid, <kbd>F2</kbd> renames the section of the cursor), via the export dialog (<kbd>Alt+Shift+S</kbd>, or <kbd>Ctrl+S</kbd> when no save target is known yet), or by clicking the "Presentation" title in the grid overview. The name is stored in the document `<title>` (browser tab) and in the `sli-title` attribute on `<main>`, travels with exported files, and – when you export – the name is slugified to become the filename (e.g. *Dovolená 2019* → `dovolena-2019.html` instead of the generic `slidershow.html`). Several differently-named presentations can coexist under the same URL without their cached tag names interfering with each other.
 
 To generate a presentation from a sheet and to prepare thumbnails (`sli-thumb`) and browser-compatible conversions (`sli-fallback`), see the partner tool [slidershow-builder](https://github.com/CZ-NIC/slidershow-builder/). An export that copies the media into a folder (or one file) takes those along.
 
@@ -36,7 +36,7 @@ To generate a presentation from a sheet and to prepare thumbnails (`sli-thumb`) 
 Full docs live at **[cz-nic.github.io/slidershow/docs](https://cz-nic.github.io/slidershow/docs/)**:
 
 * [Playback – controls & start](https://cz-nic.github.io/slidershow/docs/playback/) – shortcuts, splash quick-play modes, URL-hash presets.
-* [Organizing & tagging](https://cz-nic.github.io/slidershow/docs/organizing/) – thumbnails, grid multi-selection, tagging, tag export to albums.
+* [Organizing & tagging](https://cz-nic.github.io/slidershow/docs/organizing/) – thumbnails, grid multi-selection, additive <kbd>Shift</kbd> ranges, section shortcuts (<kbd>Alt+PageUp/Down</kbd> jump to a section, <kbd>F2</kbd> rename, <kbd>Ctrl+X/C/V</kbd> on a pinned section, <kbd>Alt+Shift+A</kbd> select its frames), tagging, tag export to albums.
 * [Structure](https://cz-nic.github.io/slidershow/docs/structure/) – the `<main>`/`<section>`/`<article>` model and how `sli-*` attributes resolve.
 * [Steps](https://cz-nic.github.io/slidershow/docs/steps/), [Images](https://cz-nic.github.io/slidershow/docs/images/), [Video](https://cz-nic.github.io/slidershow/docs/video/), [Text & maps](https://cz-nic.github.io/slidershow/docs/text-maps/) – per-content reference.
 * [Embedding](https://cz-nic.github.io/slidershow/docs/embedding/) *(experimental)* – running SlideRshow inside an `<iframe>`, driven by `postMessage`.

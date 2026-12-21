@@ -276,7 +276,7 @@ function get_menu() {
         <div id="hud-selection" style="display:none">
             <button data-sel="clear" title="Clear selection (Escape)">&#10006;</button>
             <span class="sel-count"></span>
-            <span class="sel-hint" title="Shift+Arrow / Shift+click: select a range&#10;Space / Ctrl+click: toggle one frame&#10;Ctrl+Arrow: move the selection&#10;Escape: clear">⇧ range · Ctrl toggle</span>
+            <span class="sel-hint" title="Shift+Arrow / Shift+click: add a range from the last spot (ranges add up)&#10;Space / Ctrl+click: toggle one frame&#10;A plain arrow keeps the selection, a plain click starts afresh&#10;Ctrl+Arrow: move the selection&#10;Escape: clear">⇧ range · Ctrl toggle</span>
             <button data-sel="copy" title="Copy (Ctrl+C / Ctrl+Insert)">&#128203;</button>
             <button data-sel="cut" title="Cut (Ctrl+X / Shift+Delete)">&#9986;</button>
             <button data-sel="paste" title="Paste after the current frame (Ctrl+V / Shift+Insert)">&#128229;</button>

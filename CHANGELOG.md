@@ -13,6 +13,15 @@
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
 ### Grid
+* feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts
+* enh: <kbd>Up</kbd> / <kbd>Down</kbd> stop on every section header like on a row, so the section keys work there; <kbd>Left</kbd> / <kbd>Right</kbd> and <kbd>PageUp</kbd> / <kbd>PageDown</kbd> pass over it, and <kbd>Shift+Up</kbd> / <kbd>Shift+Down</kbd> carry the selection on into the next section
+* feat: <kbd>F2</kbd> in the grid renames the section of the cursor (on the presentation's header or a frame outside any section, the presentation)
+* feat: on a selected section header, <kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd> cut, copy and paste the whole section, <kbd>Ctrl+Up/Down</kbd> move it
+* feat: <kbd>Alt+Shift+A</kbd> (or *select all* in a section's menu) selects every frame of the section, so a single digit tags them all
+* feat: while frames are cut or copied, a glowing marker shows where <kbd>Ctrl+V</kbd> will put them
+* enh: pasted frames stay selected, with the cursor on the first of them
+* enh: Shift-selections add up – move on with a plain arrow and <kbd>Shift+Arrow</kbd> again to add another range; a plain click starts afresh
+* fix: undoing a paste puts the cut frames back on the clipboard, so <kbd>Ctrl+V</kbd> can paste them somewhere else
 * enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
 * fix: dragging over a section header no longer makes the grid below it jump
 * enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse

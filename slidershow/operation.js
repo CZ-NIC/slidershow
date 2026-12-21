@@ -831,8 +831,8 @@ class Operation {
             ["Ctrl+ArrowRight", "Move selection right", () => g().moveSelection("right")],
 
             // Shift+Arrow – stretch/shrink the selection from the anchor (Shift+Up adds the row above)
-            ["Shift+ArrowUp", "Extend selection up", () => g().extendTo(g().getFrameIndexInNextRow(-1))],
-            ["Shift+ArrowDown", "Extend selection down", () => g().extendTo(g().getFrameIndexInNextRow(1))],
+            ["Shift+ArrowUp", "Extend selection up", () => g().extendTo(g().getFrameIndexInNextRow(-1, true))],
+            ["Shift+ArrowDown", "Extend selection down", () => g().extendTo(g().getFrameIndexInNextRow(1, true))],
             ["Shift+ArrowLeft", "Extend selection left", () => g().extendTo(pl.index - 1)],
             ["Shift+ArrowRight", "Extend selection right", () => g().extendTo(pl.index + 1)],
 
@@ -851,21 +851,32 @@ class Operation {
             ["Ctrl+v", "Paste selection", () => g().paste()],
             ["Shift+Insert", "Paste selection", () => g().paste()],
 
-            // plain Arrow – move the cursor, KEEPING the selection (Escape clears it)
-            ["ArrowUp", "Go up", () => g().moveCursor(() => g().getFrameIndexInNextRow(-1))],
-            ["ArrowDown", "Go down", () => g().moveCursor(() => g().getFrameIndexInNextRow(1))],
+            // plain Arrow – move the cursor, KEEPING the selection (Escape clears it). Up/Down stop on every
+            // section ribbon (a row of its own), Left/Right pass over it; Right on a pinned ribbon enters its
+            // section (its first visible frame).
+            ["ArrowUp", "Go up", () => g().moveCursor(() => g().getVerticalStop(-1))],
+            ["ArrowDown", "Go down", () => g().moveCursor(() => g().getVerticalStop(1))],
             // grid-aware stepping (not pl.previousFrame()/nextFrame() – those are plain linear index math
             // with no notion of a collapsed section, which would otherwise step through its hidden frames
             // one keypress at a time instead of passing over its ribbon, see getAdjacentFrameOrRibbon)
             ["ArrowLeft", "Go left", () => g().moveCursor(() => g().getAdjacentFrameOrRibbon(-1))],
-            ["ArrowRight", "Go right", () => g().moveCursor(() => g().getAdjacentFrameOrRibbon(1))],
+            ["ArrowRight", "Go right", () => g().moveCursor(() => g().getFirstFrameOfPinned() ?? g().getAdjacentFrameOrRibbon(1))],
 
             ["PageUp", "Page up", () => g().moveCursor(() => g().getFrameIndexInNextPage(-1))],
             ["PageDown", "Page down", () => g().moveCursor(() => g().getFrameIndexInNextPage(1))],
+            // the playthrough's Prev/Next section, aimed at the ribbons: pins the previous/next one
+            ["Alt+PageUp", "Go to the previous section", () => g().jumpToSection(-1)],
+            ["Alt+PageDown", "Go to the next section", () => g().jumpToSection(1)],
+
+            // The section the cursor is at (the pinned ribbon's, else the cursor frame's), see
+            // GridController.currentSectionAction. On a pinned ribbon Ctrl+C/X/V, Ctrl+Arrow, Delete and
+            // Enter act on the section itself; F2 (the Global dispatcher) renames it. Alt+Shift+A selects
+            // its frames the way Ctrl+A does all (Ctrl+Shift+A is the browser's tab search).
+            ["Alt+Shift+a", "Select all frames of this section", () => g().currentSectionAction("select-frames")],
         ],
             [
                 ["Alt+?", "✥", "Navigation help", () =>
-                    new $.Zebra_Dialog("Arrows move the cursor.<br>Shift+Arrow selects a range (Shift+Up grabs the row above), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>PageUp/Down, Home/End.<br>Enter to access the frame (on a section: collapse / expand it).<br>Escape drops the clipboard, the selection, the pinned section, one per press; then it closes the grid back on the frame you came from.<br>F10 (or Alt+h) toggles the menu.", {
+                    new $.Zebra_Dialog("Arrows move the cursor; Up/Down also stop on each section ribbon.<br>Shift+Arrow selects a range (Shift+Up grabs the row above, across section ribbons), Space / Ctrl+Space toggle one frame; Shift/Ctrl+click do the same with the mouse. Ctrl+Arrow moves the frame / selection.<br>Over a selection: a digit tags all, 0 untags, Delete removes; Ctrl+C/X/V (or Ctrl+Insert / Shift+Delete / Shift+Insert) copy / cut / paste.<br>Shift-selections add up: a plain arrow keeps the selection, so Shift+Arrow from another spot adds a second range (a plain click starts afresh).<br>PageUp/Down, Home/End. Alt+PageUp/Down jump to the previous / next section ribbon; Down/Right enter it.<br>Enter to access the frame (on a section ribbon: collapse / expand it).<br>The section of the cursor: F2 renames it (the presentation when on its ribbon or a loose frame), Alt+O collapses / expands it, Alt+Shift+A selects its frames (a digit then tags them all). On its pinned ribbon: Ctrl+Up/Down moves it, Ctrl+X / Ctrl+C cut / copy it whole, Ctrl+V puts it after the section of the cursor, Delete removes it.<br>Escape drops the clipboard, the selection, the pinned section, one per press; then it closes the grid back on the frame you came from.<br>F10 (or Alt+h) toggles the menu.", {
                         title: "Grid navigation help",
                         buttons: false
                     })],
@@ -948,8 +959,10 @@ class Operation {
             ["Alt+w", "&#127916;", "Auxiliary window", () => menu.aux_window.open()],
             // the very same dialog the aux window opens from the knob in its corner
             ["Alt+Shift+w", "&#10697;", "Auxiliary window layout…", () => this.playback.aux_window.layout_dialog()],
-            // F2, the usual rename key (not Alt+n, that is Editing's "Insert new frame")
-            ["F2", "&#9998;", "Rename presentation…", () => new $.Zebra_Dialog("Name this presentation (used as the export filename and shown in Recent):", {
+            // F2, the usual rename key (not Alt+n, that is Editing's "Insert new frame"). In the grid it renames
+            // the section of the cursor instead (GridController.renameCurrent) – one key, so a dispatcher here
+            // rather than a second F2 in the Grid group.
+            ["F2", "&#9998;", "Rename presentation… (in the grid: the cursor's section)", () => this.playback.hud.grid_visible ? this.playback.hud.grid.renameCurrent() : new $.Zebra_Dialog("Name this presentation (used as the export filename and shown in Recent):", {
                 title: "Presentation name",
                 type: "prompt",
                 default_value: presentation_name(),
