@@ -19,6 +19,15 @@ class AuxWindow {
         this.layout = [...AUX_LAYOUT_DEFAULT]
         /** @type {number[]} The three splits the window is divided by, see AUX_SIZE_NAMES. */
         this.sizes = [...AUX_SIZE_DEFAULT]
+        /** @type {?string} Master: how the aux window pictures videos (VideoModes.MODES), null for the default.
+         * Its own pick, independent of the grid's; kept in the URL hash (`aux-video`) like the layout. */
+        this.video_mode = null
+        /** @type {string} Aux window: the mode in effect, as the master resolved it (the data saver is his). */
+        this.video = "auto"
+        /** Aux window: the hover and film machinery (VideoModes). */
+        this.videoModes = new VideoModes()
+        /** @type {Map<string, Promise<?ImageBitmap[]>>} Aux window: the film's shots by video and cut, few. */
+        this._films = new Map()
     }
 
     /**
@@ -37,6 +46,12 @@ class AuxWindow {
         this.master.postMessage({ "action": "get-last-state" })
 
         this.render()
+        this.videoModes.listen(this.$aux, tile => {
+            const article = tile.querySelector(":scope > article.video-thumbnail")
+            const el = VideoModes.standin(article)
+            const src = el?.dataset.videoSrc || (el?.tagName === "VIDEO" ? el.getAttribute("src") : "")
+            return src ? { src, ...AuxWindow._cut(article) } : null
+        })
 
         $(document).on("keydown", e => {
             // The layout dialog is being operated – its keys are not playback controls, wherever the focus
@@ -114,6 +129,40 @@ class AuxWindow {
         }
     }
 
+    /** Master: the aux window's video mode in effect – its own pick, else the default (see VideoModes). */
+    get video_effective() {
+        return this.video_mode ?? (this.playback?.dataSaver?.active ? "thumb" : "auto")
+    }
+
+    /**
+     * Master: adopt the aux window's video mode and push it there.
+     * @param {?string} mode One of VideoModes.MODES; anything else returns to the default.
+     * @param {boolean} store Write it to the URL hash (off while restoring from it).
+     */
+    set_video_mode(mode, store = true) {
+        this.video_mode = VideoModes.MODES.includes(mode) ? mode : null
+        this.broadcast_video_mode()
+        if (store) {
+            this.playback?.session.store()
+        }
+    }
+
+    /** Master: step to the next video mode of the aux window (Alt+Shift+I, the button in its corner). */
+    cycle_video_mode() {
+        const modes = VideoModes.MODES
+        this.set_video_mode(modes[(modes.indexOf(this.video_effective) + 1) % modes.length])
+        this.playback?.hud.info(`Auxiliary window video previews: ${VideoModes.LABELS[this.video_effective]}`)
+    }
+
+    /** Master: tell the aux windows the video mode in effect (it follows the data saver while not picked). */
+    broadcast_video_mode() {
+        const video = this.video_effective
+        if (this.last_info) {
+            this.last_info.video = video
+        }
+        this.channel.postMessage({ "action": "video-mode", video })
+    }
+
     /**
      * Send the information to an aux-window.
      * @param {Frame} frame
@@ -136,7 +185,8 @@ class AuxWindow {
             step: frame.get_step(),
             video_point_index: -1, // a freshly entered frame has not reached any of its cues yet
             layout: this.layout,
-            sizes: this.sizes
+            sizes: this.sizes,
+            video: this.video_effective
         }
         this.channel.postMessage(this.last_info)
     }
@@ -196,8 +246,8 @@ class AuxWindow {
         // Both ends share this method and both listen on the same channel, so each ignores what is
         // addressed to the other. (Also guards the master's own channel object against its own echo –
         // ex: two tabs sharing the same URL, hence the same channel name.)
-        const AUX_ONLY = ["info", "update-step", "video-point", "display-message", "layout"]
-        const MASTER_ONLY = ["get-last-state", "set-layout", "pressed-key"]
+        const AUX_ONLY = ["info", "update-step", "video-point", "display-message", "layout", "video-mode"]
+        const MASTER_ONLY = ["get-last-state", "set-layout", "pressed-key", "cycle-video-mode"]
         if (this.$aux ? MASTER_ONLY.includes(e.action) : AUX_ONLY.includes(e.action)) {
             return
         }
@@ -209,7 +259,16 @@ class AuxWindow {
                 }
                 this.layout = e.layout || this.layout
                 this.sizes = e.sizes || this.sizes
+                this.video = e.video || this.video
                 this.render()
+                break
+            case "video-mode":
+                this.video = e.video
+                this.render()
+                break
+            case "cycle-video-mode":
+                // the aux window's button – the master owns the hash, and the data saver the default hangs on
+                this.cycle_video_mode()
                 break
             case "update-step":
                 this.data.step = e.step
@@ -222,7 +281,7 @@ class AuxWindow {
                 break
             case "get-last-state":
                 this.channel.postMessage(this.last_info
-                    || { "action": "layout", "layout": this.layout, "sizes": this.sizes })
+                    || { "action": "layout", "layout": this.layout, "sizes": this.sizes, "video": this.video_effective })
                 break
             case "set-layout":
                 // An aux window asks the master (the hash owner) to re-arrange the sectors.
@@ -243,6 +302,7 @@ class AuxWindow {
      * Aux window: (re)fill every sector from `this.data`, and size them by `this.sizes`.
      */
     render() {
+        this.videoModes.release() // the preview under the mouse is about to be replaced
         const d = this.data
         const started = d.action === "info"
         /** Pane id → the section name shown above it; the frame panes only. */
@@ -289,6 +349,76 @@ class AuxWindow {
         })
 
         this.apply_step()
+        this.apply_video_mode()
+    }
+
+    /**
+     * Aux window: picture the videos of the frame panes the way the presenter picked for this window
+     * (VideoModes). A frame arrives with its video as a `<video #t=…>` pointing at the still; the thumb mode
+     * swaps in the sli-thumb image, the film mode the 2×2 mosaic (once its shots are taken).
+     */
+    apply_video_mode() {
+        const modes = this.videoModes
+        modes.set(this.video)
+        this.$aux.find(".aux-video-mode").text("▶ " + modes.effective)
+            .attr("title", `Video previews: ${VideoModes.LABELS[modes.effective]} (click or Alt+Shift+I for the next)`)
+        this.$aux.find(".aux-slot frame-preview > article.video-thumbnail").each((_, article) => {
+            const video = article.querySelector("video")
+            const src = video?.getAttribute("src")?.split("#")[0]
+            if (!video || !src) {
+                return
+            }
+            if (modes.rest === "thumb" && article.dataset.videoThumb) {
+                const img = document.createElement("img")
+                VideoModes.copy_attributes(video, img)
+                img.dataset.videoSrc = src // what the hover plays
+                img.src = article.dataset.videoThumb
+                video.replaceWith(img)
+            } else if (modes.film) {
+                this._film(src, AuxWindow._cut(article)).then(bitmaps => {
+                    if (bitmaps && video.isConnected && this.videoModes.film) {
+                        const canvas = VideoModes.film_canvas(article)
+                        canvas.dataset.videoSrc = src
+                        VideoModes.paint_film(canvas, bitmaps)
+                    }
+                })
+            }
+        })
+    }
+
+    /**
+     * Aux window: the film's shots of a video, taken once – the same frame comes back as the next, then the
+     * current one, and with every step. A handful are kept.
+     * @param {string} src
+     * @param {{start: ?number, stop: ?number}} cut
+     * @returns {Promise<?ImageBitmap[]>}
+     */
+    _film(src, cut) {
+        const key = `${src}#${cut.start ?? ""},${cut.stop ?? ""}`
+        let film = this._films.get(key)
+        if (!film) {
+            film = VideoModes.grab(src, cut)
+            this._films.set(key, film)
+            for (const [old, promise] of this._films) {
+                if (this._films.size <= 6) {
+                    break
+                }
+                this._films.delete(old)
+                promise.then(bitmaps => bitmaps?.forEach(b => b.close()))
+            }
+        }
+        return film
+    }
+
+    /**
+     * The cut of the video a preview pictures (Frame.get_preview writes it down).
+     * @param {?Element} article
+     * @returns {{start: ?number, stop: ?number}}
+     */
+    static _cut(article) {
+        const data = /** @type {?HTMLElement} */ (article)?.dataset
+        const read = (/** @type {string} */ name) => data?.[name] ? Number(data[name]) : null
+        return { start: read("videoStart"), stop: read("videoStop") }
     }
 
     /** Highlight the element to be revealed in the next step. Re-applied after every render. */
@@ -392,6 +522,9 @@ class AuxWindow {
         return $("<div/>", { id: "aux_window" }).append(
             $("<p/>", { id: "status_message" }).hide(),
             AUX_COLUMNS.map(column),
+            // the window's own video mode, independent of the grid's – the master owns it (the hash)
+            $("<button/>", { class: "aux-video-mode", text: "▶" })
+                .on("click", () => this.master.postMessage({ "action": "cycle-video-mode" })),
             this.settings_button()
         )
     }

@@ -129,6 +129,11 @@ var VIDEO_STILL_CONCURRENCY = 2
 var VIDEO_STILL_TIMEOUT = 15000
 var VIDEO_STILL_SIZE = 640
 var VIDEO_STILL_CACHE_BYTES = 64 * 1024 * 1024
+/** Video tiles' modes (video_modes.js): how long (ms) the mouse rests on a tile before the auto mode plays it,
+    where in the video (its cut) the four shots of the film mode are taken and the long edge (px) of their mosaic. */
+var VIDEO_HOVER_DWELL = 800
+var VIDEO_FILM_MARKS = [.1, .35, .6, .85]
+var VIDEO_FILM_SIZE = 640
 
 /** Max concurrent EXIF header reads. Importing a whole folder would otherwise fire thousands of
     FileReaders at once, each holding an EXIF_HEADER_BYTES buffer. */

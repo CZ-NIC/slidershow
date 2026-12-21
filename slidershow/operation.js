@@ -891,6 +891,8 @@ class Operation {
                 ["Alt+a", "▭", "Tile shape", () => pl.hud.grid.cycleTileShape()],
                 ["Alt+f", "Aa", "Tile captions", () => pl.hud.grid.cycleTileLabels()],
                 ["Alt+c", "&#9974;", "Show whole frames", () => pl.hud.grid.toggleTileFit()],
+                // Alt+v, the obvious mnemonic, adds a video point (Properties, live in the grid too)
+                ["Alt+i", "▶", "Video previews (auto / scrub / play / four shots / thumbnail)", () => pl.hud.cycle_video_mode()],
                 ["Alt+o", "⊟", "Collapse/expand section", () => pl.hud.grid.toggleCurrentSectionCollapse()],
                 ["Alt+Shift+o", "⊟⊟", "Collapse/expand all subsections here", () => pl.hud.grid.toggleCurrentSectionCollapseAll()],
 
@@ -967,6 +969,8 @@ class Operation {
             ["Alt+w", "&#127916;", "Auxiliary window", () => menu.aux_window.open()],
             // the very same dialog the aux window opens from the knob in its corner
             ["Alt+Shift+w", "&#10697;", "Auxiliary window layout…", () => this.playback.aux_window.layout_dialog()],
+            // its own pick, independent of the grid's Alt+I – pressed in the aux window, it reaches here too
+            ["Alt+Shift+i", "▶", "Auxiliary window video previews (auto / scrub / play / four shots / thumbnail)", () => this.playback.aux_window.cycle_video_mode()],
             // F2, the usual rename key (not Alt+n, that is Editing's "Insert new frame"). In the grid it renames
             // the section of the cursor instead (GridController.renameCurrent) – one key, so a dispatcher here
             // rather than a second F2 in the Grid group.

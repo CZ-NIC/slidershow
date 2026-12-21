@@ -1771,6 +1771,14 @@ class Frame {
 
         if (this.$actor.is("video")) {
             this._mark_video_thumbnail($clone)
+            // What the aux window's video modes (VideoModes) need besides the <video> itself: its cut (the `#t=`
+            // above points at the still now) and its sli-thumb image, resolved here – a clone cannot inherit it.
+            const { start, stop } = this.getVideoCut(this.$actor)
+            $clone.attr({
+                "data-video-start": start ?? null,
+                "data-video-stop": stop ?? null,
+                "data-video-thumb": Frame.get_thumb_src(this.$actor) || null,
+            })
             // Nothing to picture (a broken or missing file, or not loaded yet and no sli-thumb): only
             // then does the big camera glyph stand in for the video.
             const $video = $clone.find("video").first()

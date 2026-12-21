@@ -341,8 +341,8 @@ menu {
 
         /* A frame preview is a full-window article; render() works out the share of the window this
            sector covers and hands it over as the scale. Notes are text and stay at their own size. */
-        &[data-pane="current"] frame-preview>*,
-        &[data-pane="next"] frame-preview>* {
+        &[data-pane="current"] frame-preview>:not(.video-scrub),
+        &[data-pane="next"] frame-preview>:not(.video-scrub) {
             scale: var(--aux-scale, .5);
         }
 
@@ -411,6 +411,26 @@ menu {
         }
     }
 
+    /* The window's own video mode (AuxWindow.apply_video_mode) – left of the ⚙ knob, just as unobtrusive. */
+    .aux-video-mode {
+        position: fixed;
+        right: 2.2em;
+        bottom: 4px;
+        z-index: 4;
+        border: 0;
+        background: none;
+        color: var(--base);
+        font-size: 1em;
+        cursor: pointer;
+        opacity: .15;
+        transition: opacity .2s;
+
+        &:hover,
+        &:focus {
+            opacity: 1;
+        }
+    }
+
     .aux-settings {
         /* unobtrusive while presenting, reachable when looked for */
         position: fixed;
@@ -448,6 +468,22 @@ menu {
 }
 
 frame-preview {
+
+    /* Where the scrubbing video tile under the mouse is (VideoModes) – a thin bar along the bottom edge. */
+    >.video-scrub {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        z-index: 2;
+        width: 0;
+        height: 3px;
+        background-color: var(--highlight, #fc0);
+        pointer-events: none;
+    }
+
+    &:not([data-video-hover="scrub"])>.video-scrub {
+        display: none;
+    }
 
     >article,
     >article-map {

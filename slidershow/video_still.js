@@ -29,8 +29,12 @@ class VideoStill {
         /** @type {Map<Frame, {bitmap: ImageBitmap, key: string, bytes: number}>} Insertion order = LRU order. */
         this.cache = new Map()
         this.cacheBytes = 0
+        /** @type {Map<Frame, {bitmaps: ImageBitmap[], key: string, bytes: number}>} The film mode's shots
+         * (VideoModes), LRU like `cache` and bounded by the same number of bytes, apart. */
+        this.films = new Map()
+        this.filmBytes = 0
         /** Counters for the console / tests – see `stats`. */
-        this.counts = { opened: 0, captured: 0, durations: 0, failed: 0, cacheHits: 0, evicted: 0, live: 0, maxLive: 0 }
+        this.counts = { opened: 0, captured: 0, durations: 0, failed: 0, cacheHits: 0, evicted: 0, live: 0, maxLive: 0, films: 0 }
     }
 
     /** @returns {object} Numbers for the console: how many videos were opened, how many are open right now… */
@@ -101,6 +105,63 @@ class VideoStill {
         }
         await this._run(frame, true, wanted, onStart)
         return this.cached(frame)?.bitmap ?? null
+    }
+
+    /**
+     * The film mode's four shots of `frame`'s video (VideoModes.grab), from the cache or taken now. Unlike the
+     * still, not held back by the data saver: the film is only ever made when the presenter picks that mode.
+     * @param {Frame} frame
+     * @param {function(): boolean} [wanted] Asked once a slot is free – false (ex: the tile was scrolled away)
+     *  gives the slot back without opening the video.
+     * @returns {Promise<?ImageBitmap[]>}
+     */
+    async film(frame, wanted = () => true) {
+        const key = VideoStill.key(frame.$actor)
+        const cached = () => {
+            const entry = this.films.get(frame)
+            if (entry && entry.key !== key) {
+                this._drop(frame, this.films)
+                return null
+            }
+            if (entry) {
+                this.films.delete(frame) // mark as recently used
+                this.films.set(frame, entry)
+            }
+            return entry?.bitmaps ?? null
+        }
+        const hit = cached()
+        const file = /** @type {?File} */ (frame.$actor.data("file"))
+        if (hit || !frame.$actor.is("video") || !key && !file) {
+            return hit
+        }
+        const pl = this.playback
+        const release = await this.limiter.acquire(() => wanted() ? Math.abs(frame.index - pl.loading_center_index) : -Infinity)
+        try {
+            if (!wanted() || cached()) { // not wanted any more, or done meanwhile by another tile of the frame
+                return cached()
+            }
+            const own = !key && file ? URL.createObjectURL(file) : null
+            const cut = frame.getVideoCut(frame.$actor)
+            let bitmaps = null
+            for (const src of [own || key, ...Frame.get_fallback_src(frame.$actor)].filter(Boolean)) {
+                this.counts.opened++
+                if ((bitmaps = await VideoModes.grab(src, cut))) {
+                    break
+                }
+            }
+            if (own) {
+                URL.revokeObjectURL(own)
+            }
+            if (!bitmaps) {
+                this.counts.failed++
+                return null
+            }
+            this.counts.films++
+            this._put(frame, { bitmaps, key, bytes: bitmaps.reduce((sum, b) => sum + b.width * b.height * 4, 0) }, this.films)
+            return bitmaps
+        } finally {
+            release()
+        }
     }
 
     /**
@@ -249,17 +310,18 @@ class VideoStill {
 
     /**
      * @param {Frame} frame
-     * @param {{bitmap: ImageBitmap, key: string, bytes: number}} entry
+     * @param {{bitmap?: ImageBitmap, bitmaps?: ImageBitmap[], key: string, bytes: number}} entry
+     * @param {Map} [cache] `cache` (the stills) or `films`.
      */
-    _put(frame, entry) {
-        this._drop(frame)
-        this.cache.set(frame, entry)
-        this.cacheBytes += entry.bytes
-        for (const oldest of this.cache.keys()) {
-            if (this.cacheBytes <= VIDEO_STILL_CACHE_BYTES || oldest === frame) {
+    _put(frame, entry, cache = this.cache) {
+        this._drop(frame, cache)
+        cache.set(frame, entry)
+        this._addBytes(cache, entry.bytes)
+        for (const oldest of cache.keys()) {
+            if (this._bytes(cache) <= VIDEO_STILL_CACHE_BYTES || oldest === frame) {
                 break
             }
-            this._drop(oldest)
+            this._drop(oldest, cache)
             this.counts.evicted++
         }
     }
@@ -270,13 +332,35 @@ class VideoStill {
         this.cache.set(frame, entry)
     }
 
-    /** @param {Frame} frame */
-    _drop(frame) {
-        const entry = this.cache.get(frame)
+    /**
+     * @param {Frame} frame
+     * @param {Map} [cache]
+     */
+    _drop(frame, cache = this.cache) {
+        const entry = cache.get(frame)
         if (entry) {
-            this.cache.delete(frame)
-            this.cacheBytes -= entry.bytes
-            entry.bitmap.close()
+            cache.delete(frame)
+            this._addBytes(cache, -entry.bytes)
+            for (const bitmap of entry.bitmaps || [entry.bitmap]) {
+                bitmap.close()
+            }
+        }
+    }
+
+    /** @param {Map} cache */
+    _bytes(cache) {
+        return cache === this.films ? this.filmBytes : this.cacheBytes
+    }
+
+    /**
+     * @param {Map} cache
+     * @param {number} bytes
+     */
+    _addBytes(cache, bytes) {
+        if (cache === this.films) {
+            this.filmBytes += bytes
+        } else {
+            this.cacheBytes += bytes
         }
     }
 }

@@ -23,8 +23,23 @@ glance, though the grid goes ragged, so it works better as a quick look than as 
 **Density.** <kbd>+</kbd> / <kbd>-</kbd> change how many tiles fit on a row. Your choice is remembered for
 next time.
 
-All of these are yours alone: the tile shape, captions and cropping live in the URL and the column count in
-your browser, never in the presentation, so browsing someone else's file never changes it.
+**Video previews.** A video tile shows a shot from 10 % into the video (or into its cut) and a ▶ badge with
+its length. <kbd>Alt+I</kbd> cycles how much more it does – the ribbon follows the grid:
+
+| Mode | At rest | Under the mouse |
+|---|---|---|
+| **auto** (default) | the [`sli-thumb`](images.md#thumbnail-preview-sli-thumb) image, else the shot | the video follows the pointer across the tile; when the mouse rests for a moment, it plays, muted |
+| **scrub** | the shot | the video follows the pointer across the tile |
+| **play** | the shot | the video plays, muted, in a loop |
+| **four shots** | four shots of the video (10, 35, 60 and 85 %), two by two | – |
+| **thumbnail** | the `sli-thumb` image, else the shot | – |
+
+The four shots are taken only for the tiles on screen, so scrolling through hundreds of videos stays quick.
+On a touch screen, auto just shows the thumbnail; with the [data saver](playback.md#data-saver) on, thumbnail
+is the default.
+
+All of these are yours alone: the tile shape, captions, cropping and video previews live in the URL and the
+column count in your browser, never in the presentation, so browsing someone else's file never changes it.
 
 <video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/grid-sort.webm" title="Sorting a whole section by EXIF date via the grid ribbon's order ▾ menu"></video>
 
@@ -84,10 +99,15 @@ next    |                 next    | next notes
 
 Everything is set from one place: the ⚙ knob in the window's bottom right corner (it fades in on hover, so it does not disturb while presenting), or <kbd>Alt+Shift+W</kbd> in the main window – the same dialog either way. Besides the four panes it also carries the three sliders the window is divided by: the column split, and the row split of either column. Changes are shown live as you drag.
 
+**Video previews.** The window pictures videos in the same modes as the [grid](#thumbnails-ribbon-and-grid)
+(auto, scrub, play, four shots, thumbnail), but picks its own: cycle them by the ▶ button next to the ⚙ knob,
+or <kbd>Alt+Shift+I</kbd> in either window.
+
 The arrangement is yours, not the presentation's, so it is not exported – it rides in the URL hash and is restored whenever that link is opened:
 
 * `aux=` – the panes, in the order left top, left bottom, right top, right bottom. Trailing sectors left at their default are simply omitted.
 * `aux-size=` – the three splits as percentages of the first part (`aux-size=60,67,40` = a 60 : 40 column split, the left column 67 : 33, the right one 40 : 60).
+* `aux-video=` – the video previews: `auto`, `scrub`, `play`, `film` (four shots) or `thumb`. Left out while at the default.
 
 Both keys are left out while they hold their default, so the stock arrangement writes no hash at all.
 

@@ -97,6 +97,18 @@ class Hud {
         this.tileScaler = new TileScaler(this)
         /** Stills and lengths of videos for their tiles (the grid's and the ribbon's). Kept across reset() too. */
         this.videoStill = new VideoStill(playback)
+        /** How the video tiles of the grid and the ribbon picture their video (one pick for both, see VideoModes).
+         * The presenter's, not the presentation's: it rides in the URL hash (`grid-video`). */
+        this.videoModes = new VideoModes({ saver: () => Boolean(playback.dataSaver?.active) })
+        /** @type {string} The look the video tiles were last rendered for (see video_modes_changed). */
+        this._videoLook = this.videoModes.look
+        /** @type {?IntersectionObserver} Tells which video tiles are on screen – the film mode works only those out. */
+        this._filmObserver = null
+        /** @type {Set<HTMLElement>} The video tiles on screen, as far as _filmObserver knows. */
+        this._filmVisible = new Set()
+        for (const $container of [this.$hud_grid, this.$hud_thumbnails]) {
+            this.videoModes.listen($container, tile => this._videoSource(tile))
+        }
 
         /** @type {Map<number, Set<HTMLElement>>} O(1) lookup of the `<frame-preview>` elements by the
          * `frame.index` they refer to (their `data-ref`) – see getThumbnail(). The same index may hold
@@ -429,6 +441,7 @@ class Hud {
             this._suspend_videos()
             this.display_grid(true)
         } else {
+            this.videoModes.release() // a tile under the mouse plays no more behind the closed grid
             // even that the frame was focused, it was not yet prepared and entered
             this.grid.clearSelection() // the selection is a grid-only convenience; drop it on leaving the grid
             if (frameReady) {
@@ -749,11 +762,15 @@ class Hud {
         const reused = !$thumbnail.length && this._adoptTile(frame)
         if (reused) {
             $thumbnail = reused
+            if (frame.$actor.is("video") && !$thumbnail.hasClass("loading")) { // else once it is rendered
+                this._decorateVideoTile($thumbnail[0])
+            }
         } else if (!$thumbnail.length) { // this thumbnail does not exist yet
             // go to frame
             $thumbnail = $("<frame-preview/>", { "data-ref": frame.index, class: "loading" })
                 .append($("<span/>", { class: "loading-percent" }))
                 .data("frame", frame) // lets reset_grid() re-adopt it for this very frame only
+                .data("videoLook", frame.$actor.is("video") ? this.videoModes.look : undefined) // see _adoptTile
 
             const isGrid = $container.is(this.$hud_grid)
             if (isGrid) {
@@ -779,12 +796,19 @@ class Hud {
                     // show hundreds of previews at once and should never force-download large originals.
                     // The cheap sli-thumb HTML is memoized (previewCache), so scrolling back over a frame does
                     // not re-clone its subtree and re-probe the thumb image every time it re-enters the grid.
-                    let html = this.previewCache.get(frame)
+                    // A video tile pictures its video the way the presenter picked (VideoModes): the sli-thumb
+                    // image, or the still shot from the video itself – then the image is not even probed.
+                    const isVideo = frame.$actor.is("video")
+                    const stillFirst = isVideo && this.videoModes.rest === "still" && this.videoStill.usable(frame)
+                    if (isVideo) {
+                        $thumbnail.data("videoLook", this.videoModes.look) // see _adoptTile
+                    }
+                    let html = stillFirst ? undefined : this.previewCache.get(frame)
                     if (html === undefined) {
                         const $percent = $thumbnail.find(".loading-percent")
                         // A big grid can queue far more tiles than THUMB_CONCURRENCY runs at once (see
                         // get_preview_thumb's jsdoc) – `started` runs once this one actually gets a slot.
-                        html = await frame.get_preview_thumb(percent => $percent.text(percent + "%"), started)
+                        html = stillFirst ? null : await frame.get_preview_thumb(percent => $percent.text(percent + "%"), started)
                         const thumbed = html !== null
                         if (html === null && this.videoStill.usable(frame)) {
                             // A video without a (working) sli-thumb: a still captured by a throwaway <video>,
@@ -847,6 +871,9 @@ class Hud {
 
                     $thumbnail.removeClass("loading fetching").html(html)
                     this.videoStill.paint($thumbnail[0], frame)
+                    if (isVideo) {
+                        this._decorateVideoTile($thumbnail[0])
+                    }
                     $thumbnail.data("sig", this._tileSignature(frame))
                     if (isGrid) {
                         this.tileScaler.attach($thumbnail[0], frame)
@@ -930,6 +957,114 @@ class Hud {
         return $thumbnail
     }
 
+    /**
+     * The video a tile's live element plays under the mouse (VideoModes.listen) – its file and cut.
+     * @param {HTMLElement} tile <frame-preview>
+     */
+    _videoSource(tile) {
+        const frame = /** @type {?Frame} */ ($(tile).data("frame"))
+        const $actor = frame?.$actor
+        if (!$actor?.is("video")) {
+            return null
+        }
+        const key = VideoStill.key($actor)
+        const file = /** @type {?File} */ ($actor.data("file"))
+        // a dragged-in file not loaded yet: an object URL just points at the file on the disk
+        const own = !key && file ? URL.createObjectURL(file) : null
+        const { start, stop } = frame.getVideoCut($actor)
+        return { src: own || key, start, stop, done: own ? () => URL.revokeObjectURL(own) : null }
+    }
+
+    /**
+     * A freshly rendered (or re-adopted) video tile: in the film mode, have its four shots worked out once it
+     * is on screen.
+     * @param {HTMLElement} tile
+     */
+    _decorateVideoTile(tile) {
+        if (!this.videoModes.film || tile.querySelector(`canvas.${VideoModes.FILM}`)) {
+            return
+        }
+        this._filmObserver ??= new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                const el = /** @type {HTMLElement} */ (entry.target)
+                if (entry.isIntersecting) {
+                    this._filmVisible.add(el)
+                    this._paintFilm(el)
+                } else {
+                    this._filmVisible.delete(el)
+                    if (!el.isConnected) { // scrolled out of the grid's window: let go of it
+                        this._filmObserver.unobserve(el)
+                    }
+                }
+            }
+        })
+        this._filmObserver.unobserve(tile) // observed afresh: an initial notification, even if it was observed before
+        this._filmObserver.observe(tile)
+    }
+
+    /**
+     * Paint the film mode's mosaic over a video tile on screen – taken now, unless the tile leaves the screen
+     * (or the mode changes) before its turn comes.
+     * @param {HTMLElement} tile
+     */
+    async _paintFilm(tile) {
+        const frame = /** @type {?Frame} */ ($(tile).data("frame"))
+        const wanted = () => tile.isConnected && this._filmVisible.has(tile) && this.videoModes.film
+        const bitmaps = frame && await this.videoStill.film(frame, wanted)
+        const article = tile.querySelector(":scope > article.video-thumbnail")
+        if (!bitmaps || !wanted() || !article || article.querySelector(`canvas.${VideoModes.FILM}`)) {
+            return
+        }
+        const canvas = VideoModes.film_canvas(article)
+        if (canvas) {
+            VideoModes.paint_film(canvas, bitmaps)
+            article.classList.remove("video-thumbnail-empty")
+        }
+        this._filmObserver?.unobserve(tile)
+        this._filmVisible.delete(tile)
+    }
+
+    /**
+     * Adopt a video mode for the grid's and the ribbon's tiles (VideoModes.MODES; anything else = the default).
+     * @param {?string} mode
+     * @param {boolean} store Write it to the URL hash (off while restoring from it).
+     */
+    set_video_mode(mode, store = true) {
+        this.videoModes.set(mode)
+        this.video_modes_changed()
+        if (store) {
+            this.playback.session.store()
+        }
+    }
+
+    /** Step to the next video mode (Alt+I). */
+    cycle_video_mode() {
+        this.set_video_mode(this.videoModes.next())
+        this.info(`Video previews: ${VideoModes.LABELS[this.videoModes.effective]}`)
+    }
+
+    /**
+     * The video mode in effect may have changed (a pick, the data saver): re-render the video tiles whose
+     * picture depends on it – the rest of the grid is re-adopted as it is.
+     */
+    video_modes_changed() {
+        this.videoModes.release()
+        const look = this.videoModes.look
+        if (look === this._videoLook) {
+            return
+        }
+        this._videoLook = look
+        this._filmObserver?.disconnect()
+        this._filmVisible.clear()
+        if (this.grid_visible) {
+            this.reset_grid()
+        }
+        if (this.thumbnails_visible && this.playback.frame?.index !== undefined) {
+            this.reset_thumbnails()
+            this.display_thumbnails()
+        }
+    }
+
     /** Attributes the app itself writes while loading/showing a frame – none of them is an edit. */
     static RUNTIME_ATTRS = ["src", "poster", "style", "autoplay", "preload", "controls", "sli-preloaded", "sli-thumb-shown",
         "sli-data-saved", "sli-load-full", "sli-backdrop-shown", "sli-autoplay-prevented", "sli-wzoom"]
@@ -963,6 +1098,9 @@ class Hud {
         if ($tile.data("frame") !== frame) return null // the tile belongs to another (ex. deleted) frame
         const sig = $tile.data("sig") // unset while the tile is still loading – nothing to compare yet
         if (sig !== undefined && sig !== this._tileSignature(frame)) return null
+        // a video tile rendered for another video mode (VideoModes.look) – the thumb image instead of the still…
+        const look = $tile.data("videoLook")
+        if (look !== undefined && look !== this.videoModes.look) return null
         $tile.removeClass("selected cut copied dragging grid-collapsed grid-tag-hidden grid-tag-dimmed")
         this.tileScaler.refresh(el) // the tile may have changed its size (ex: the column count)
         // The caption falls back to "#<number>" for a frame with neither file name nor heading.

@@ -144,6 +144,14 @@ class Session {
                 case "grid-fit":
                     pl.hud.grid.setTileFit(value)
                     break;
+                case "grid-video":
+                    // How the grid's and the ribbon's video tiles picture the video (Hud.cycle_video_mode).
+                    pl.hud.set_video_mode(value, false)
+                    break;
+                case "aux-video":
+                    // …and the aux window's own pick (AuxWindow.cycle_video_mode).
+                    pl.aux_window.set_video_mode(value, false)
+                    break;
                 case "map-disabled":
                     // already handled at program start
                     // NOTE undocumented feature: Append this to file name to disable maps `#6?map-disabled`
@@ -249,6 +257,13 @@ class Session {
         }
         if (grid.tile_fit !== "cover") {
             params.set("grid-fit", grid.tile_fit)
+        }
+        // The video modes – only a pick is kept, so the default can keep following the data saver.
+        if (this.playback.hud.videoModes.mode) {
+            params.set("grid-video", this.playback.hud.videoModes.mode)
+        }
+        if (this.playback.aux_window.video_mode) {
+            params.set("aux-video", this.playback.aux_window.video_mode)
         }
         if (!MAP_ENABLE) {
             params.set("map-disabled", "")

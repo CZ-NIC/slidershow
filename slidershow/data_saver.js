@@ -77,6 +77,9 @@ class DataSaver {
         // Frames already loaded keep whatever they hold; the ones around the cursor are re-preloaded so
         // the change is visible right away rather than only once the cursor reaches fresh frames.
         hud.refresh_data_saver()
+        // the video tiles' default mode is the thumbnail with the saver on (VideoModes) – the aux window's too
+        hud.video_modes_changed()
+        this.playback.aux_window.broadcast_video_mode()
         this.playback.reload_media()
         this.playback.session.store()
     }
