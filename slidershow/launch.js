@@ -215,8 +215,13 @@ function main() {
     $(window).on("resize", () => {
         clearTimeout(resize_timer)
         // Only reposition once a frame is actually being presented – a resize on the menu (right after
-        // loading a presentation) would otherwise call goToFrame with no current frame yet.
-        resize_timer = setTimeout(() => menu?.playback.frame && menu.playback.goToFrame(menu.playback.index), 150)
+        // loading a presentation) would otherwise call goToFrame with no current frame yet, and on the
+        // splash screen of a link with a frame number (#2) it showed that frame and the HUD behind it.
+        resize_timer = setTimeout(() => {
+            if (menu?.playback.frame && !menu.$menu.is(":visible")) {
+                menu.playback.goToFrame(menu.playback.index)
+            }
+        }, 150)
     })
 
     // Restore on hash
