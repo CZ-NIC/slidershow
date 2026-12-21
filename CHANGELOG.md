@@ -76,6 +76,8 @@
 * enh: export to PDF keeps the header and footer the presentation's `<template>` adds to every frame (a checkbox in the dialog turns it off); until now they were missing from the PDF
 * enh: <kbd>Ctrl+P</kbd> opens the *Export to PDF* dialog, and prints the pages once they are laid out; printing from the browser's menu without them prints a hint instead of a blank dark page
 * fix: export to PDF from a window bigger than the page – slides were cut off at two thirds of their height with a black strip below, and pictures in them were often missing
+* fix: saving keeps the `style` attributes you wrote yourself and the attributes of `<html>` (like `lang`), and no longer leaves empty `class=""` behind
+* feat: a page can undo its own changes to the presentation before it is saved (a syntax highlighter's coloured spans, a rendered diagram) by listening to the `sli-export` event
 
 ## 1.4.0 (2026-09-20)
 

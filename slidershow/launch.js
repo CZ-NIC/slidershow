@@ -41,6 +41,8 @@ const EXPORT_SRC_BYTES = "sli-src-bytes"
  * It may have the first parameter `prefer_blob` in which case you need to revoke the URL manually.
  */
 const READ_SRC = "read-src"
+/** Runtime copy of an element's `style` as the author wrote it (see main()); never exported. */
+const AUTHORED_STYLE = "sli-authored-style"
 /** [ms] How long a video that failed to load stays on screen before auto-forward moves past it (Frame.enter). */
 const FAILED_VIDEO_DELAY = 2000
 /** Where a video preview (grid, ribbon, aux window) pictures the video – a fraction of its (trimmed) length (Frame.preview_time). */
@@ -180,6 +182,10 @@ const AUX_SIZE_MAX = 90
 main()
 
 function main() {
+    // Remember the author's own `style` attributes before the app touches the DOM, so that the export
+    // gives them back instead of stripping every `style` (see Export._restore_authored_style).
+    document.body.querySelectorAll("[style]").forEach(el => el.setAttribute(AUTHORED_STYLE, el.getAttribute("style")))
+
     // Whether this window is the main one or an aux-window
     const params = new URLSearchParams(window.location.search)
     const channel_id = params.get("controller")

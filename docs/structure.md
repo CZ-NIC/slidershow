@@ -136,6 +136,26 @@ compatible copies are embedded. Fallback candidates that do not exist are skippe
 The middle two have to re-read this presentation's own files, which Chrome refuses under `file://` –
 host the presentation over http(s) to use them. The last one copies nothing, so it works anywhere.
 
+### What is saved
+
+The export is the presentation as it is now – frames, sections and `sli-*` attributes, including your
+edits – without what SlideRshow adds while playing (the HUD, step classes, zoom and other inline
+styles). The `style` attributes you wrote yourself and the attributes of `<html>` (`lang`…) are kept
+as written.
+
+A script of your own that changes the page after load (a syntax highlighter, a diagram renderer) would
+get its output saved too. To prevent that, listen to the `sli-export` event: it is fired on `document`
+just before saving, with `detail.body` and `detail.head` – an inert copy of `<body>` and `<head>` that
+is about to be written. Change the copy, the live presentation stays as it is. For highlight.js:
+
+```js
+document.addEventListener("sli-export", e => e.detail.body.querySelectorAll("code.hljs").forEach(el => {
+    el.textContent = el.textContent  // drop the highlighting spans
+    el.classList.remove("hljs", ...[...el.classList].filter(c => c.startsWith("language-")))
+    delete el.dataset.highlighted
+}))
+```
+
 ### Saving to the web
 
 A presentation served with `<main sli-save-url="…">` and opened from its admin link

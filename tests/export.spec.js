@@ -538,3 +538,40 @@ test("the export progress circle floats over the page, not under every slide tit
     expect(result.first).toEqual([{ parent: "BODY", position: "fixed" }])
     expect(result.saved).toBe(0)
 })
+
+test("export keeps the author's style, <html> attributes and leaves no runtime traces", async ({ page }) => {
+    const AUTHORED_EXPORTED = path.resolve(__dirname, "fixtures/exported-authored.tmp.html")
+    await page.goto("file://" + path.resolve(__dirname, "fixtures/export-authored.html"))
+    await page.locator("#start").click()
+    await expect.poll(() => page.url()).toContain("#1")
+    // walk the steps and on, so the live DOM gets step classes and runtime styles
+    await page.keyboard.press("PageDown")
+    await page.keyboard.press("PageDown")
+    await page.keyboard.press("PageDown")
+    await expect.poll(() => page.url()).toContain("#2")
+    await expect(page.locator("code span.x")).toHaveCount(1)
+    expect(await page.locator("#styled").getAttribute("style")).not.toBe("background: yellow") // the app did touch it
+
+    const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.evaluate(() => {
+            menu.export.file_handler_wanted = false
+            menu.export.export()
+        }),
+    ])
+    await download.saveAs(AUTHORED_EXPORTED)
+    const html = fs.readFileSync(AUTHORED_EXPORTED, "utf8")
+    fs.rmSync(AUTHORED_EXPORTED, { force: true })
+
+    expect(html).toMatch(/<html lang="cs">/)
+    expect(html).toContain('<p id="red" style="color: red">')
+    expect(html).toContain('<article id="styled" style="background: yellow">')
+    expect(html).toContain('<article id="plain">')
+    expect(html).not.toContain('class=""')
+    expect(html).not.toContain("sli-authored-style")
+    expect(html.split("<body>")[1]).not.toContain('<span class="x">') // (the fixture's own <head> script spells it)
+    expect(html).toContain("<code>print(1)</code>")
+
+    // the live presentation is untouched by the sli-export listener
+    await expect(page.locator("code span.x")).toHaveCount(1)
+})

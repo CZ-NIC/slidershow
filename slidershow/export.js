@@ -562,9 +562,10 @@ class Export {
         // up at the end of <body> – every export → reload → export round trip grew the file by blank lines.
         // _assemble_document() closes <body> on a fresh newline of its own.
         Export._trim_trailing_whitespace($contents[0])
-        $contents.removeAttr("style")
-        $contents.find("*").removeAttr("style")
         await Frame.finalize_frames($contents, this.playback.$articles, compact_file, path, this.menu.display_progress(this.playback.$articles.length))
+        // After finalize_frames, which may still set some inline style itself (step `.show()`, unloading media).
+        Export._restore_authored_style($contents)
+        $contents.find("[class='']").removeAttr("class") // left behind by removeClass() – of the steps etc.
         let inlineStats = null
         if (compact_file) {
             // "All inside one single file": drag-dropped media already carry their bytes by now, but
@@ -595,7 +596,40 @@ class Export {
             first.nodeValue = first.nodeValue.replace(/^\s*\n/, "\n")
         }
 
+        // Let the page undo its own DOM changes (a syntax highlighter's spans, a rendered diagram…) on the
+        // inert copy. Synchronous: the listeners run before we serialize.
+        document.dispatchEvent(new CustomEvent("sli-export", { detail: { body: $contents[0], head: $head[0] } }))
+
         return { $contents, $head, inlineStats }
+    }
+
+    /**
+     * Every inline `style` the app set at runtime (zoom, rotation, backdrop picture…) is dropped; the author's
+     * own `style`, remembered at launch in `AUTHORED_STYLE`, is put back as it was written.
+     * @param {JQuery} $contents
+     */
+    static _restore_authored_style($contents) {
+        $contents.find("*").addBack().each((_, el) => {
+            const authored = el.getAttribute(AUTHORED_STYLE)
+            if (authored === null) {
+                el.removeAttribute("style")
+            } else {
+                el.setAttribute("style", authored)
+                el.removeAttribute(AUTHORED_STYLE)
+            }
+        })
+    }
+
+    /**
+     * The exported `<html>` keeps the page's own attributes (`lang`…), without the runtime ones.
+     * @param {boolean} offline
+     * @returns {string} e.g. `<html lang="cs" sli-offline>`
+     */
+    static _html_open_tag(offline) {
+        const attrs = [...document.documentElement.attributes]
+            .filter(a => !["style", "sli-offline", "sli-print"].includes(a.name))
+            .map(a => ` ${a.name}="${a.value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"`).join("")
+        return `<html${attrs}${offline ? " sli-offline" : ""}>`
     }
 
     /**
@@ -642,7 +676,7 @@ class Export {
     _assemble_document(html, $head, offline = false) {
         return new Blob([
             // No line break of ours after <head> – the head's own leading whitespace is kept, adding one grew it by a line per export.
-            `<!DOCTYPE html><html${offline ? " sli-offline" : ""}><head>${$head[0].innerHTML}\n</head>\n<body>`,
+            `<!DOCTYPE html>${Export._html_open_tag(offline)}<head>${$head[0].innerHTML}\n</head>\n<body>`,
             html,
             "\n</body>\n</html>",
         ], { type: "text/plain" })

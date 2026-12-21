@@ -1528,6 +1528,7 @@ class Frame {
             })
             .removeData("step-original")
             .removeClass("step-hidden step-shown")
+            .filter("[class='']").removeAttr("class").end()
             .show()
     }
 
