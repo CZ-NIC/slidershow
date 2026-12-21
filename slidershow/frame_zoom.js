@@ -15,6 +15,12 @@ class FrameZoom {
     /** Scale the wheel/click zoom may reach at least – a panorama or a step-point may go further. */
     static MAX_SCALE = 5
 
+    /** One Shift+Z / Shift+X step of a picture that zooms to MAX_SCALE (smaller pictures step proportionally less). */
+    static KEY_STEP = 1.5
+
+    /** The Z key cycles through these multiples of `keyTarget()`, then zooms out (a photo: 5× → 8× → 11×). */
+    static KEY_CYCLE = [1, 1.6, 2.2]
+
     /** Extra time after a move's nominal duration before its promise resolves anyway (s) – see `moveTo()`. */
     static SETTLE_GRACE = 0.2
 
@@ -33,7 +39,7 @@ class FrameZoom {
         this._allowKeys = false
         /**
          * Per zoomed element: its WZoom and the screen-aware ratio natural px → screen px.
-         * @type {Map<HTMLElement, {wzoom: WZoom, ratio: number, resize: () => void}>}
+         * @type {Map<HTMLElement, {wzoom: WZoom, ratio: number, resize: () => void, remeasure?: (e: Event) => void}>}
          */
         this._zoomed = new Map()
         /**
@@ -134,11 +140,16 @@ class FrameZoom {
         // but whenever manually zoomed, it vanishes out of the screen.
         // Besides, we should center the image to a parent. However, we do not want to wrap it,
         // this simulates the parent.
-        wzoom.viewport.originalLeft = $el.position().left
-        wzoom.viewport.originalTop = $el.position().top
         const entry = { wzoom, ratio: 1, resize: () => { } }
         const orig_ratio = FrameZoom._natural(el, "Height") / FrameZoom._natural(el, "Width")
         entry.resize = () => {
+            // Where WZoom expects it: the page position of the border box (`position()` would leave out the margin).
+            // The zoom transform would distort it – read only while not zoomed.
+            if (wzoom.content.currentScale <= wzoom.content.minScale) {
+                const { left, top } = $el.offset()
+                wzoom.viewport.originalLeft = left
+                wzoom.viewport.originalTop = top
+            }
             // Reading $el.width() is costly: uncached, it made the image shake while dragging and setting the
             // point property if and only if the DevTools were open – hence read once per resize.
             const [width, height] = [$el.width(), $el.height()]
@@ -152,6 +163,13 @@ class FrameZoom {
         }
         entry.resize()
         $(window).on("resize.wzoom", entry.resize)
+        // The media may have been measured hidden: a `sli-step` image is `display: none` when the frame is entered,
+        // so WZoom saw it 0×0 at 0,0 and its click zoom flew the picture off the screen. Measure again right
+        // before a gesture – captured on the parent, so that it runs before WZoom's own listeners on the media.
+        entry.remeasure = (/** @type {Event} */ e) => e.target === el && entry.resize()
+        for (const type of ["mousedown", "touchstart", "wheel"]) {
+            el.parentElement?.addEventListener(type, entry.remeasure, { capture: true, passive: true })
+        }
         this._zoomed.set(el, entry)
 
         $el
@@ -208,6 +226,58 @@ class FrameZoom {
             && !(e.altKey || e.metaKey || e.shiftKey || e.ctrlKey)
             && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
             && !this.playback.hud.grid_visible
+    }
+
+    /**
+     * How far the Z key zooms in: twice the media's real resolution, between 2× and MAX_SCALE. A phone photo
+     * has pixels to spare and gets the full MAX_SCALE; a screenshot already shown about 1:1 gets only 2×,
+     * more would just blow its letters up past the screen.
+     * @param {HTMLElement} el
+     * @returns {number}
+     */
+    keyTarget(el) {
+        const ratio = this._zoomed.get(el)?.ratio // screen px per natural px
+        return Math.min(FrameZoom.MAX_SCALE, Math.max(2, 2 / ratio)) || FrameZoom.MAX_SCALE
+    }
+
+    /**
+     * The zoom keys, all into the centre of the media.
+     * @param {JQuery} $el
+     * @param {"in"|"out"|"reset"|"cycle"} how Shift+Z, Shift+X, Shift+Alt+Z, Z (zoom in a few times, then out)
+     */
+    keyZoom($el, how) {
+        const wzoom = this.init($el)
+        if (!wzoom) {
+            return
+        }
+        this._zoomed.get($el[0])?.resize() // it might have been hidden when measured, see `_init()`
+        const target = this.keyTarget($el[0])
+        const center = FrameZoom.center(wzoom)
+        if (how === "in" || how === "out") {
+            // the same number of steps to the target for every picture; set each time – the wheel overwrites it
+            wzoom.options.speed = FrameZoom.KEY_STEP ** (Math.log(target) / Math.log(FrameZoom.MAX_SCALE))
+            how === "in" ? wzoom.zoomUpToPoint(center) : wzoom.zoomDownToPoint(center)
+            return
+        }
+        const next = how === "cycle" && FrameZoom.KEY_CYCLE.map(k => k * target).find(s => s > wzoom.content.currentScale + 0.01)
+        if (next) {
+            wzoom.content.maxScale = next // `rescale` (see `_init()`) widens it again afterwards for the wheel
+            wzoom.maxZoomUpToPoint(center)
+        } else {
+            wzoom.maxZoomDown()
+        }
+    }
+
+    /**
+     * The centre of the media, for WZoom's `…ToPoint()` calls. Its own default centre (`zoomUp()`, `maxZoomUp()`)
+     * ignores the media's offset within the frame that `_init()` puts into `viewport.originalLeft/Top`,
+     * so a screenshot below a title flew off by (scale − 1) × that offset.
+     * @param {WZoom} wzoom
+     * @returns {{x: number, y: number}}
+     */
+    static center(wzoom) {
+        const v = wzoom.viewport
+        return { x: v.originalLeft + v.originalWidth / 2 - window.scrollX, y: v.originalTop + v.originalHeight / 2 - window.scrollY }
     }
 
     /**
@@ -273,9 +343,12 @@ class FrameZoom {
     destroy() {
         this._allowKeys = false
         this.effect?.skip()
-        for (const [el, { wzoom, resize }] of this._zoomed) {
+        for (const [el, { wzoom, resize, remeasure }] of this._zoomed) {
             wzoom.destroy()
             $(window).off("resize.wzoom", resize)
+            for (const type of ["mousedown", "touchstart", "wheel"]) {
+                el.parentElement?.removeEventListener(type, remeasure, { capture: true })
+            }
             $(el).attr("sli-wzoom", null)
         }
         this._zoomed.clear()

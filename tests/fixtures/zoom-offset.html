@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <script src="../../slidershow/slidershow.js"></script>
+</head>
+
+<body>
+    <!-- A screenshot below a title, offset from the frame's corner: the Z key must zoom into its centre,
+         and only 2× (a 1×1 px picture has no detail to zoom into). Then a big photo filling the frame.
+         Then the screenshot again as a step: hidden while the frame is entered, the click must zoom where it is shown. -->
+    <main>
+        <article>
+            <h1 style="height: 200px; margin: 0">Title</h1>
+            <img style="display: block; width: 400px; height: 200px; margin-left: 100px"
+                src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" />
+        </article>
+        <article>
+            <img src="tall.png" />
+        </article>
+        <article>
+            <h1 style="height: 200px; margin: 0">Stepped</h1>
+            <img sli-step style="display: block; width: 400px; height: 200px; margin-left: 100px"
+                src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" />
+        </article>
+    </main>
+</body>
+
+</html>
