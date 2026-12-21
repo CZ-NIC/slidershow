@@ -149,13 +149,13 @@ added (click it to go there), and the save lists them. The server side is up to 
 
 ### Exporting to PDF
 
-<kbd>Alt+Shift+P</kbd> ("Export to PDF…") turns the presentation into printable pages and lets the
+<kbd>Alt+Shift+P</kbd> ("Export to PDF…"), or simply <kbd>Ctrl+P</kbd>, turns the presentation into printable pages and lets the
 browser write the PDF – there is no separate PDF file to download, you print to one. Pick the page
 size (a 16:9 / 4:3 slide, A4 either way round, or whatever this window currently is) and whether
 every [step](steps.md) gets a page of its own or the frame is shown with all of its steps at once.
 
 SlideRshow then walks the whole presentation to load every photo, so a big album takes a while. The
-pages are laid out on screen when it finishes: scroll through them, then hit **Print** and choose
+pages are laid out on screen when it finishes: scroll through them, then hit **Print** (or <kbd>Ctrl+P</kbd>) and choose
 "Save as PDF" in the browser's dialog, with margins set to none (the page is already exactly the
 size it should be). **Close** puts the presentation back where you left it.
 

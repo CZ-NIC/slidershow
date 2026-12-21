@@ -951,6 +951,10 @@ class Operation {
             // follows the steps in back() / enter(), not the order the groups got enabled in.
             ["Escape", "Back: close, clear, or go to the grid", () => this.back()],
             ["Enter", "Open the grid / enter the frame", () => this.enter()],
+            // The browser's own print would show nothing but the dark background: the live presentation is
+            // not printable (see PdfExport), only the laid-out pages are. So Ctrl+P offers to lay them out,
+            // and prints them once they are.
+            ["Ctrl+p", "Print (lays the pages out first)", () => menu.pdf.print_or_dialog()],
         ], [
             // F10 is the usual menu key (Chromium and Firefox let a page take it over); Alt+h for keyboards
             // without handy F-keys. Both are taken over in the embed too, where the menu stays hidden.
@@ -983,9 +987,7 @@ class Operation {
             ['Ctrl+s', "&#128190;", "Save", () => menu.export.quick_save()],
             ['Alt+Shift+s', "&#128228;", "Export…", () => menu.export.export_dialog()],
             ['Ctrl+Shift+s', "&#128193;", "Export tags to folders…", () => menu.export.export_tags_dialog()],
-            // Not Ctrl+p – that is the browser's own print shortcut and there is no point fighting it;
-            // it prints the laid-out pages anyway once this command has produced them. (Nor Alt+p,
-            // which is the properties panel.)
+            // Not Alt+p – that is the properties panel. Ctrl+P (above) leads here too.
             ['Alt+Shift+p', "&#128424;", "Export to PDF…", () => menu.pdf.dialog()],
             ['F1', "&#9432;", "Help", () => menu.help()],
         ], [

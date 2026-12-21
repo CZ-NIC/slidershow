@@ -5,6 +5,7 @@ const os = require("os")
 
 const BASIC = "file://" + path.resolve(__dirname, "fixtures/basic.html")
 const STEPS = "file://" + path.resolve(__dirname, "fixtures/steps.html")
+const TEMPLATE = "file://" + path.resolve(__dirname, "fixtures/template.html")
 
 /** Starts the presentation and lays the print pages out. @returns {Promise<number>} page count */
 async function layout(page, url, options = {}) {
@@ -99,4 +100,45 @@ test("a panorama does not hold up the export, its page shows the whole photo", a
     expect(await page.evaluate(() => menu.pdf.build({ include_steps: false }))).toBe(1)
     expect(Date.now() - t).toBeLessThan(4000)
     expect(await page.evaluate(() => document.querySelector("print-page img").style.scale)).toBe("")
+})
+
+test("the template's footer is printed on every page, unless switched off", async ({ page }) => {
+    await layout(page, TEMPLATE, { include_steps: false })
+    await expect(page.locator("print-page footer.templated-footer")).toHaveCount(2)
+    await page.evaluate(() => menu.pdf.build({ include_steps: false, keep_template: false }))
+    await expect(page.locator("print-page")).toHaveCount(2)
+    await expect(page.locator("print-page footer.templated-footer")).toHaveCount(0)
+})
+
+test("Ctrl+P opens the export dialog, then prints the laid-out pages", async ({ page }) => {
+    await page.goto(BASIC)
+    await page.locator("#start").click()
+    await expect.poll(() => page.url()).toContain("#1")
+    await page.keyboard.press("Control+p")
+    await expect(page.locator(".ZebraDialog", { hasText: "Export to PDF" })).toBeVisible()
+    await page.getByRole("link", { name: "Lay out" }).click()
+    await expect(page.locator("print-page")).toHaveCount(3)
+
+    await page.evaluate(() => { window.print = () => { window.__printed = true } })
+    await page.keyboard.press("Control+p")
+    await expect.poll(() => page.evaluate(() => window.__printed)).toBe(true)
+})
+
+test("printing with no pages laid out says how to get them instead of a blank sheet", async ({ page }) => {
+    await page.goto(BASIC)
+    await page.locator("#start").click()
+    await page.emulateMedia({ media: "print" })
+    const hint = await page.evaluate(() => getComputedStyle(document.body, "::before").content)
+    expect(hint).toContain("Export to PDF")
+})
+
+test("Ctrl+P on the splash screen opens the export dialog too, not the browser's print", async ({ page }) => {
+    await page.goto(BASIC)
+    await expect(page.locator("#start")).toBeVisible()
+    await page.evaluate(() => { window.print = () => { window.__printed = true } })
+    await page.keyboard.press("Control+p")
+    await expect(page.locator(".ZebraDialog", { hasText: "Export to PDF" })).toBeVisible()
+    expect(await page.evaluate(() => window.__printed)).toBeFalsy()
+    await page.getByRole("link", { name: "Lay out" }).click()
+    await expect(page.locator("print-page")).toHaveCount(3)
 })

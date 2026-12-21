@@ -2823,6 +2823,10 @@ print-page {
         height: var(--slide-h);
         transform: scale(var(--print-scale));
         transform-origin: 0 0;
+        /* Chrome fragments the page by the slide's *unscaled* box: a 1080px-high slide on a 720px sheet
+           got clipped at 720px (two thirds after scaling, the rest left black) and an image crossing that
+           line was pushed onto a phantom next page – it vanished. Containment makes the slide one block. */
+        contain: size layout paint;
     }
 
     /* The clone is a still picture – whatever was mid-flight must render at its result, not its start. */
@@ -2925,5 +2929,19 @@ print-progress {
     /* Otherwise the last page's break-after conjures an empty sheet behind it. */
     print-page:last-of-type {
         break-after: auto;
+    }
+
+    /* Printed from the browser's menu with no pages laid out (Ctrl+P opens the dialog instead): rather
+       than a sheet of dark background, say how to get the slides. */
+    html:not([sli-print]) body {
+        background: none;
+
+        &::before {
+            content: "To print the slides, use Export to PDF (Ctrl+P or Alt+Shift+P) first.";
+            display: block;
+            padding: 2em;
+            font: 16pt sans-serif;
+            color: black;
+        }
     }
 }

@@ -45,6 +45,8 @@ class PdfExport {
         this.page_size = "16:9"
         /** @type {boolean} One page per step, instead of one page per frame with every step shown. */
         this.include_steps = true
+        /** @type {boolean} Keep the header/footer the presentation's <template> adds to every frame. */
+        this.keep_template = true
         /** @type {?JQuery} The print tree, while laid out. */
         this.$root = null
         /** @type {?{index: number, step_disabled: boolean}} Playback state to put back in `teardown()`. */
@@ -66,10 +68,16 @@ class PdfExport {
         const $steps = $("<input/>", { type: "checkbox", checked: this.include_steps })
             .on("change", () => { this.include_steps = $steps.prop("checked") })
 
+        const $template = $("<input/>", { type: "checkbox", checked: this.keep_template })
+            .on("change", () => { this.keep_template = $template.prop("checked") })
+
         const $body = $("<div/>", { class: "print-dialog" }).append(
             $("<div/>").append($("<label/>", { text: "Page size: " }).append($size)),
             $("<div/>").append($("<label/>", { text: " One page per step (otherwise every step is shown at once)" })
                 .prepend($steps)),
+            // Only when there is something to keep – most presentations have no <template>.
+            $("template").length ? $("<div/>").append($("<label/>", { text: " Keep the template's header and footer" })
+                .prepend($template)) : null,
             $("<p/>", {
                 text: "Every frame is visited to load its media, so this takes a while. The pages are then "
                     + "laid out on screen – check them over and hit Print to let the browser write the PDF "
@@ -98,7 +106,7 @@ class PdfExport {
      * Walks every navigable frame (and, with `include_steps`, every one of its steps), snapshotting each
      * into a printable page. Leaves the result laid out on screen; the user reviews it and prints.
      *
-     * @param {{page_size?: string, include_steps?: boolean}} options
+     * @param {{page_size?: string, include_steps?: boolean, keep_template?: boolean}} options
      * @returns {Promise<number>} Number of pages produced.
      */
     async build(options = {}) {
@@ -111,6 +119,7 @@ class PdfExport {
 
         const page_size = options.page_size ?? this.page_size
         const include_steps = options.include_steps ?? this.include_steps
+        const keep_template = options.keep_template ?? this.keep_template
 
         // A frame is snapshotted at the size it is rendered at right now – the box every px value inside
         // it (zoom transform, fitted font size) was computed against.
@@ -170,12 +179,12 @@ class PdfExport {
                     frame.step_index = 0
                     frame.step_process($(/** @type {any} */(frame.steps.flat())), false, true)
                 }
-                this._add_page(frame, $root)
+                this._add_page(frame, $root, keep_template)
                 pages++
                 if (include_steps) {
                     while (frame.step(1)) {
                         await this._settle()
-                        this._add_page(frame, $root)
+                        this._add_page(frame, $root, keep_template)
                         pages++
                     }
                 }
@@ -221,9 +230,10 @@ class PdfExport {
      * Snapshots the frame as it stands right now into a new page.
      * @param {Frame} frame
      * @param {JQuery} $root
+     * @param {boolean} keep_template
      */
-    _add_page(frame, $root) {
-        const $page = $("<print-page/>").append(frame.get_preview(true, true))
+    _add_page(frame, $root, keep_template) {
+        const $page = $("<print-page/>").append(frame.get_preview(true, true, { keepTemplated: keep_template }))
         this._freeze_videos(frame, $page)
         $page.appendTo($root)
     }
@@ -279,6 +289,15 @@ class PdfExport {
         }
         await this._wait_for_paint()
         window.print()
+    }
+
+    /** Ctrl+P: prints the laid-out pages, or opens the dialog to lay them out first. */
+    print_or_dialog() {
+        if (this.$root) {
+            this.print_now()
+        } else if (!this._building) {
+            this.dialog()
+        }
     }
 
     /** Build and print in one go – what a caller (test, palette) that wants no review step uses. */
