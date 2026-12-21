@@ -49,20 +49,20 @@ test("a tall photo does not pan by default", async ({ page }) => {
     expect(errors).toEqual([])
 })
 
-test("a tall photo with `down` (and the default `auto`) pans from the top down", async ({ page }) => {
+test("a direction alone does not switch a tall photo's panorama on", async ({ page }) => {
     const errors = await open(page, "f-tall-down")
-    await expect.poll(() => plan(page)).not.toBeNull()
-    const p = await plan(page)
-    expect(p.start[0]).toBe(0)
-    expect(p.start[1]).toBeGreaterThan(0) // the top edge first
-    expect(p.end[1]).toBeLessThan(0)
+    await page.waitForTimeout(300)
+    expect(await plan(page)).toBeNull()
     expect(errors).toEqual([])
 })
 
 test("`tall` pans only a tall photo, `wide down` does not pan it, `always` does", async ({ page }) => {
     const errors = await open(page, "f-tall-only")
     await expect.poll(() => plan(page)).not.toBeNull()
-    expect((await plan(page)).start[1]).toBeGreaterThan(0) // down by default
+    const p = await plan(page)
+    expect(p.start[0]).toBe(0)
+    expect(p.start[1]).toBeGreaterThan(0) // down by default: the top edge first
+    expect(p.end[1]).toBeLessThan(0)
 
     for (const id of ["f-wide-tall-only", "f-tall-wide-down"]) { // `tall` on a wide photo; an explicit `wide`
         await page.evaluate(id => playback.goToArticle($("#" + id)), id)
@@ -120,7 +120,7 @@ test("tokens are inherited one by one: the image's own `always` wins over its se
     expect(await page.evaluate(() => prop_tokens("panorama", $("#inherit"), Frame.panorama_token)))
         .toEqual({ mode: "always", threshold: "1.6" })
     expect(await page.evaluate(() => prop_tokens("panorama", $("#left"), Frame.panorama_token)))
-        .toEqual({ mode: "auto", horizontal: "left", duration: "3s", threshold: "1.6" })
+        .toEqual({ mode: "wide", horizontal: "left", duration: "3s", threshold: "1.6" })
     expect(await page.evaluate(() => prop_tokens("panorama", $("#both-tall"), Frame.panorama_token)))
         .toEqual({ mode: "both", horizontal: "left", vertical: "up", threshold: "1.6" })
 })

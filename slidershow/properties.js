@@ -48,8 +48,8 @@ const PROPERTIES = {
     // Transform
     "rotate": { type: "number", group: "Transform", levels: ACTOR_LEVELS, default: 0, step: 1, hotkey: "r" },
     "panorama": {
-        type: "tokens", group: "Transform", levels: ACTOR_LEVELS, kinds: ["img"], default: "auto 1.6",
-        placeholder: "auto | wide | tall | both | always | none · left right · up down · 1.6 · 8s",
+        type: "tokens", group: "Transform", levels: ACTOR_LEVELS, kinds: ["img"], default: "wide 1.6",
+        placeholder: "wide | tall | both | always | none · left right · up down · 1.6 · 8s",
         button: {
             text: "→ step-points", title: "Turn this panorama into step-points to fine-tune it by hand",
             when: pl => Boolean(pl.frame.panorama_plan), action: pl => pl.frame.panorama_to_points(),
@@ -285,7 +285,7 @@ function _deep_freeze(o) {
 /**
  * Space-separated tokens of a property (ex: `sli-panorama="always right 8s"`), each token resolved on its
  * own: a token the element does not mention is taken from the closest ancestor that does. So
- * `<article sli-panorama="right">` under `<main sli-panorama="auto 2">` means `auto 2 right`.
+ * `<article sli-panorama="right">` under `<main sli-panorama="both 2">` means `both 2 right`.
  *
  * Tokens are classified by `classify` into slots (ex: "mode", "horizontal", "threshold", "duration");
  * a token whose slot returns null is ignored. The defaults (`PROPERTIES[p].default`) fill the rest.

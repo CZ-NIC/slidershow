@@ -103,8 +103,7 @@ The value is a list of tokens, each optional, in any order:
 
 | token | meaning |
 |---|---|
-| `auto` (default) | wide photos pan; tall ones only when you give `up` or `down` (so `<img sli-panorama="down">` pans that one tall photo) |
-| `wide` / `tall` / `both` | only wide photos / only tall photos / both |
+| `wide` (default) / `tall` / `both` | only wide photos / only tall photos / both |
 | `always` | wide and tall photos alike, as soon as they are larger than the screen and of other proportions – the threshold is ignored |
 | `none` | never |
 | a number, ex. `1.6` (default) | the threshold: how many times the photo's proportion has to exceed the **screen's** one. A 2.17:1 phone photo on a 16:9 screen is 1.22 times wider – no panorama; a 5:1 panorama is 2.8 times wider. Beware that on a landscape screen an ordinary portrait photo is tall enough: a 3:4 one is 2.4 times taller than 16:9 – so `tall` and `both` pan most portrait photos. |
@@ -112,12 +111,12 @@ The value is a list of tokens, each optional, in any order:
 | `down` / `up` | where the camera travels along a tall photo. Default: `down` (starts at its top edge). |
 | a duration, ex. `8s` | how long the pan takes; default about 100 px of the screen per second, at most 15 s |
 
-Tokens are inherited one by one: `<section sli-panorama="none">` switches the panoramas of a whole section off, an image inside it with `sli-panorama="always"` keeps them, while `sli-panorama="left"` on an image only changes the direction, keeping the mode and the threshold from above. An explicit mode wins over a direction: under `<section sli-panorama="wide">`, an image's `down` does not make it pan – write `tall` or `both` there.
+Tokens are inherited one by one: `<section sli-panorama="none">` switches the panoramas of a whole section off, an image inside it with `sli-panorama="always"` keeps them, while `sli-panorama="left"` on an image only changes the direction, keeping the mode and the threshold from above. A direction only says where the camera goes, it never switches a panorama on: to pan a tall photo, give it `tall` (or `both`), ex. `<img sli-panorama="tall up">`.
 
 ```html
 <main sli-panorama="both 2"> <!-- wide and tall photos, only those twice as wide/tall as the screen -->
     <article><img src="beach.jpg" sli-panorama="left 8s" /></article>
-    <article><img src="tower.jpg" sli-panorama="up" /></article>
+    <article><img src="tower.jpg" sli-panorama="up" /></article> <!-- tall photos pan, `both` above -->
 </main>
 ```
 

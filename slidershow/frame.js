@@ -1599,20 +1599,18 @@ class Frame {
     }
 
     /**
-     * Which photos may pan, by the mode of `sli-panorama`: `wide`, `tall`, `both`, `always` (both) or `none`.
-     * `auto` (the default) means wide photos – and tall ones as well when `up`/`down` is given, so that
-     * `<img sli-panorama="down">` alone pans a tall photo.
+     * Which photos may pan, by the mode of `sli-panorama`: `wide` (the default), `tall`, `both`,
+     * `always` (both, ignoring the threshold) or `none`. A direction never switches a panorama on.
      * @param {Record<string, string>} t Slots from `prop_tokens()`.
      * @returns {{wide: boolean, tall: boolean}}
      */
     static panorama_orientations(t) {
         switch (t.mode) {
             case "none": return { wide: false, tall: false }
-            case "wide": return { wide: true, tall: false }
             case "tall": return { wide: false, tall: true }
             case "both":
             case "always": return { wide: true, tall: true }
-            default: return { wide: true, tall: Boolean(t.vertical) } // auto
+            default: return { wide: true, tall: false } // wide
         }
     }
 
@@ -1623,7 +1621,7 @@ class Frame {
      * @returns {?string}
      */
     static panorama_token(token) {
-        if (["auto", "wide", "tall", "both", "always", "none"].includes(token)) {
+        if (["wide", "tall", "both", "always", "none"].includes(token)) {
             return "mode"
         }
         if (["left", "right"].includes(token)) {
