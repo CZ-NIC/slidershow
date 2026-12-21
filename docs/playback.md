@@ -9,8 +9,10 @@ The grid overview is the home screen. <kbd>Esc</kbd> closes the innermost thing 
 * Next frame: <kbd>Right</kbd>, <kbd>PageDown</kbd>, <kbd>n</kbd>, <kbd>Space</kbd>
 * Previous frame: <kbd>Left</kbd>, <kbd>PageUp</kbd>, <kbd>p</kbd>
 * Video: Adjust speed by <kbd>Numpad +/-</kbd>
-* Toggle file info: <kbd>f</kbd>
+* Toggle file info: <kbd>i</kbd>
 * Toggle HUD map: <kbd>m</kbd>
+
+The control icons in the top right corner and the file info sit on a dark pill wherever they reach into the photo, so they stay readable on a white one. Lying wholly beside the photo (ex: next to a portrait shot), they stand without it.
 
 ## Data saver
 

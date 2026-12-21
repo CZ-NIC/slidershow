@@ -46,6 +46,7 @@
 * feat: `sli-spread-frames` accepts `row` and `column`
 * fix: zooming between `sli-step-points` points takes 1 s by default (`sli-step-transition-duration`) instead of jumping at once
 * fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
+* fix: the on-screen controls (☰ ◁ ▷ ▦), the file info, the countdown bar, the loading spinner and the touch arrows sit on a translucent dark background, so they stay readable over a white slide or a bright photo; the controls and the file info drop it when they lie wholly beside the photo (ex: next to a portrait shot)
 
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)

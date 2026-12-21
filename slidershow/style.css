@@ -37,6 +37,11 @@
 
     /* Overlay mixing base (for color-mix) */
     --surface-white: white;
+
+    /* Translucent dark pill behind the bare white HUD text and icons (no background of their own),
+       so that they stay readable over a white slide or a bright photo too. */
+    --hud-backdrop: color-mix(in srgb, var(--bg-dark) 55%, transparent);
+    --hud-backdrop-blur: blur(6px);
 }
 
 
@@ -571,9 +576,19 @@ frame-preview {
         display: flex;
         gap: 10px;
         user-select: none;
+        padding: .15em .6em;
+        border-radius: 1em;
+        background: var(--hud-backdrop);
+        backdrop-filter: var(--hud-backdrop-blur);
 
         right: 3vw;
         top: 3vh;
+
+        /* Lying entirely beside the photo (Hud.fit_backdrop), the panel needs no pill. */
+        &.off-photo {
+            background: none;
+            backdrop-filter: none;
+        }
 
         > :hover {
             cursor: pointer;
@@ -615,6 +630,7 @@ frame-preview {
         border: 4px solid color-mix(in srgb, var(--surface-white) 25%, transparent);
         border-top-color: var(--indicator-progress);
         border-radius: 50%;
+        background: var(--hud-backdrop); /* the faint ring is lost on white */
         pointer-events: none;
         z-index: 2;
         animation: hud-spin .8s linear infinite;
@@ -668,6 +684,8 @@ frame-preview {
         height: 4px;
         z-index: 2;
         pointer-events: none;
+        background: var(--hud-backdrop); /* a dark track – yellow alone vanishes on a white frame */
+        border-top: 1px solid var(--hud-backdrop); /* …and a dark edge above the yellow already filled */
 
         &.on {
             display: block;
@@ -723,7 +741,8 @@ frame-preview {
                 min-width: 56px;
                 min-height: 56px;
                 font-size: 180%;
-                background: color-mix(in srgb, var(--bg-dark) 35%, transparent);
+                background: var(--hud-backdrop);
+                backdrop-filter: var(--hud-backdrop-blur);
                 color: var(--base);
                 border: none;
                 border-radius: 50%;
@@ -832,6 +851,15 @@ frame-preview {
         right: 3vw;
         bottom: 10vw;
         text-align: right;
+        padding: .3em .6em;
+        border-radius: .5em;
+        background: var(--hud-backdrop);
+        backdrop-filter: var(--hud-backdrop-blur);
+
+        &.off-photo {
+            background: none;
+            backdrop-filter: none;
+        }
 
         #hud-gps {
             cursor: pointer;

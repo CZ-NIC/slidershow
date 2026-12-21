@@ -186,6 +186,20 @@ class Hud {
             .on("click", "[data-role=next]", e => { pl.goNext(); this.tapFeedback(e.currentTarget) })
             .on("click", "[data-role=grid]", () => this.toggle_grid())
 
+        // The pills behind #control-icons and #hud-fileinfo follow the photo – see fit_backdrop().
+        this._fit_backdrop_raf = 0
+        $(window).on("resize", () => this.fit_backdrop_soon())
+        $(document)
+            .on("zoom.slidershow", () => this.fit_backdrop_soon())
+            // a smooth zoom/pan, a rotation or a frame's own transition has only now reached its final place
+            .on("transitionend", e => {
+                const frame = this.playback.frame
+                const target = /** @type {Element} */ (/** @type {unknown} */ (e.target))
+                if (target === frame?.$actor[0] || target === frame?.$frame[0]) {
+                    this.fit_backdrop_soon()
+                }
+            })
+
         // Events
         this.$hud_gps.on("click", () => {
             pl.hud_map.toggle(true)
@@ -1458,6 +1472,83 @@ class Hud {
         // display the map button only if map was previously blocked by user
         this.$hud_gps.html($actor.attr("sli-gps") ? "🗺" : "")
         this.tag(frame)
+        this.fit_backdrop_soon()
+    }
+
+    /** fit_backdrop() once the current burst of changes (frame switch, resize, zoom steps) has settled into layout. */
+    fit_backdrop_soon() {
+        cancelAnimationFrame(this._fit_backdrop_raf)
+        this._fit_backdrop_raf = requestAnimationFrame(() => this.fit_backdrop())
+    }
+
+    /**
+     * The dark pill behind #control-icons and #hud-fileinfo – all or nothing: a panel that touches the
+     * photo at all keeps its whole pill (never clipped at the photo's edge), one lying entirely beside it
+     * (a portrait shot, the panel in the empty stripe next to it) needs none and gets `off-photo`.
+     * Anything else than a lone photo or video (a text slide, a map, the grid) counts as covering the screen.
+     */
+    fit_backdrop() {
+        const photo = this.grid_visible ? null : Hud._photo_rect(this.playback.frame)
+        for (const el of [this.$control_icons[0], $("#hud-fileinfo")[0]]) {
+            const panel = photo && Hud._panel_rect(el)
+            el.classList.toggle("off-photo", Boolean(panel) && !(
+                panel.left < photo.right && panel.right > photo.left
+                && panel.top < photo.bottom && panel.bottom > photo.top))
+        }
+    }
+
+    /**
+     * Where the frame's lone photo/video is drawn once the frame stands in the viewport (its <article> spans
+     * the whole viewport then) – measured against the article, so that a frame still sliding in already
+     * tells its final place. Takes the user's zoom, pan and rotation into account.
+     * @param {Frame} frame
+     * @returns {?{left: number, top: number, right: number, bottom: number}} null when unknown
+     *  (not a lone photo/video, nothing loaded yet) – the pill then stays
+     */
+    static _photo_rect(frame) {
+        const media = /** @type {HTMLImageElement & HTMLVideoElement} */ (frame?.$actor?.[0])
+        if (!media || !is_media_only(frame.$frame)) {
+            return null
+        }
+        let [nw, nh] = media.tagName === "VIDEO" ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight]
+        if (!nw || !nh) {
+            return null
+        }
+        if (Math.abs(Number(frame.prop("rotate", frame.$actor)) || 0) % 180 === 90) {
+            [nw, nh] = [nh, nw] // the bounding box of the turned element is turned too
+        }
+        const box = media.getBoundingClientRect()
+        const article = frame.$frame[0].getBoundingClientRect()
+        let [w, h] = [box.width, box.height]
+        if (getComputedStyle(media).objectFit === "contain") { // letterboxed inside its box
+            const scale = Math.min(w / nw, h / nh)
+            w = nw * scale
+            h = nh * scale
+        }
+        const left = box.left - article.left + (box.width - w) / 2
+        const top = box.top - article.top + (box.height - h) / 2
+        return { left, top, right: left + w, bottom: top + h }
+    }
+
+    /**
+     * The panel's box, even while it is hidden (the icons fade out, `i` hides the file info) – so that it
+     * comes back with the right pill.
+     * @param {HTMLElement} el
+     * @returns {?DOMRect} null if it cannot be measured (the whole HUD is hidden)
+     */
+    static _panel_rect(el) {
+        const hidden = getComputedStyle(el).display === "none"
+        const [display, visibility] = [el.style.display, el.style.visibility]
+        if (hidden) { // hidden by jQuery – the stylesheet's own display tells the size (on mobile, the icons stay none)
+            el.style.visibility = "hidden"
+            el.style.display = ""
+        }
+        const rect = el.getBoundingClientRect()
+        if (hidden) {
+            el.style.display = display
+            el.style.visibility = visibility
+        }
+        return rect.width || rect.height ? rect : null
     }
 
     /**
@@ -1495,6 +1586,7 @@ class Hud {
         this.refresh_data_saver()
         // Whether *this* frame is standing in for something is only settled once its media has been
         // (not) loaded, which happens after this refresh – come back then, unless we moved on since.
+        frame.loaded?.then(() => this.playback.frame === frame && this.fit_backdrop_soon()) // the photo's size is known now
         if (this.playback.dataSaver?.active) {
             frame.loaded?.then(() => {
                 if (this.playback.frame === frame) {
