@@ -83,24 +83,25 @@
                 <article>
                     Map can be on fullscreen, too.
                 </article>
-                <article-map sli-duration="2" sli-places="Prague" sli-map-zoom="8">
+                <article-map sli-duration="2" sli-places="Prague" sli-map-via="car" sli-map-markers sli-map-zoom="8">
                     <article-map sli-places="Plzeň"></article-map>
                     <article-map sli-places="Brno"></article-map>
+                    <!-- no places: the whole journey so far -->
+                    <article-map></article-map>
                 </article-map>
 
                 <article>Convert a GPX route to the frames.</article>
-                <article-map sli-map-animate="false" sli-map-geometry-show sli-map-geometry-criterion="foot_hiking"
-                    sli-map-geometry-clear="false" sli-duration="0.5" sli-map-zoom="14"
-                    sli-gps="14.429827,50.079700">
+                <article-map sli-map-animate="false" sli-map-via="hiking" sli-duration="0.5" sli-map-zoom="14"
+                    sli-gps="50.079700, 14.429827">
                     <!-- Some cool places in Prague -->
-                    <article-map sli-gps="14.421194,50.081234"></article-map>
-                    <article-map sli-gps="14.417969,50.077591"></article-map>
-                    <article-map sli-gps="14.419263,50.075694"></article-map>
-                    <article-map sli-gps="14.416451,50.072460"></article-map>
-                    <article-map sli-gps="14.415032,50.066745"></article-map>
-                    <article-map sli-gps="14.418455,50.061556"></article-map>
-                    <article-map sli-gps="14.416981,50.052962"></article-map>
-                    <article-map sli-gps="14.410405,50.040836"></article-map>
+                    <article-map sli-gps="50.081234, 14.421194"></article-map>
+                    <article-map sli-gps="50.077591, 14.417969"></article-map>
+                    <article-map sli-gps="50.075694, 14.419263"></article-map>
+                    <article-map sli-gps="50.072460, 14.416451"></article-map>
+                    <article-map sli-gps="50.066745, 14.415032"></article-map>
+                    <article-map sli-gps="50.061556, 14.418455"></article-map>
+                    <article-map sli-gps="50.052962, 14.416981"></article-map>
+                    <article-map sli-gps="50.040836, 14.410405"></article-map>
                 </article-map>
             </section>
 

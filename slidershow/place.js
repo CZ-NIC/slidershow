@@ -35,11 +35,16 @@ class Place {
         }
     }
 
+    /** @returns {boolean} The coordinates are known (given or already geocoded). */
+    known() {
+        return Boolean(this.coordinates && Object.keys(this.coordinates).length)
+    }
+
     /**
      * return true if coordinates already exist
      * */
     assure_coord() {
-        if (this.coordinates && Object.keys(this.coordinates).length) {
+        if (this.known()) {
             return true
         }
 
@@ -57,6 +62,7 @@ class Place {
                 this.coordinates = data.items[0].position
                 this.cache_self()
             })
+            .catch(e => console.warn("Geocoding failed", this.name, e))
     }
 
     /**

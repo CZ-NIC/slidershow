@@ -48,6 +48,12 @@
 * fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
 * fix: the on-screen controls (☰ ◁ ▷ ▦), the file info, the countdown bar, the loading spinner and the touch arrows sit on a translucent dark background, so they stay readable over a white slide or a bright photo; the controls and the file info drop it when they lie wholly beside the photo (ex: next to a portrait shot)
 
+### Maps
+* feat: a map journey (an `<article-map>` and the maps nested in it) flies smoothly from place to place and draws the new part of the way during the flight; going back, a jump from the grid or a reload always show the journey up to the current frame (`sli-map-animate="false"` jumps instead of flying)
+* feat: `sli-map-via` replaces `sli-map-geometry-show` and `sli-map-geometry-criterion` – how you got to a place: `car`, `foot`, `hiking`, `bike`, `mtb`, a straight `line` or a `flight` (a dashed arc, the way back bends to the other side); `sli-map-markers` replaces `sli-map-markers-show`; `sli-map-geometry-clear` and `sli-map-markers-clear` are gone
+* feat: `sli-map-camera` chooses what the map shows – the last part of the way (default), the whole journey, everything drawn so far, or only the new place; `sli-map-zoom` is now the closest the map may zoom in (default 15), the exact zoom only with `sli-map-camera="target"`
+* feat: an `<article-map>` without places shows the whole journey drawn so far
+
 ### Properties
 * feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
 * enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable

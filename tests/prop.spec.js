@@ -175,12 +175,13 @@ test("every property read through prop() is declared, with its default, in PROPE
     await expect(page.locator("#start")).toBeVisible()
     const values = await page.evaluate(() => ({
         animate: prop("map-animate", $("#a1")),
-        geometry: prop("map-geometry-show", $("#a1")),
-        criterion: prop("map-geometry-criterion", $("#a1")),
+        via: prop("map-via", $("#a1")),
+        camera: prop("map-camera", $("#a1")),
+        zoom: prop("map-zoom", $("#a1")),
         tag_names: prop("tag-names", $("#a1")),
         tag_hidden_mode: prop("tag-hidden-mode", $main),
     }))
-    expect(values).toEqual({ animate: true, geometry: false, criterion: "", tag_names: "", tag_hidden_mode: "dim" })
+    expect(values).toEqual({ animate: true, via: "none", camera: "segment", zoom: 15, tag_names: "", tag_hidden_mode: "dim" })
 })
 
 test("renaming a section or the presentation is seen by prop() at once", async ({ page }) => {

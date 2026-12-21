@@ -13,8 +13,6 @@ You can place arbitrary content inside an `<article>`.
 These map-related attributes help you display the HUD / fullscreen map.
 
 * `sli-places`: Pipe-delimited list of place names. Ex: `"Prague | Brno"`. To include a literal pipe in a place name, escape it with backslash: `"Amsterdam | New\|York | London"`
-* `sli-places` and `sli-gps` belong to the very frame (or its photo) – unlike the other attributes, a nested `<article-map>` does not inherit them from its parent.
-* `sli-map-zoom`: Zoom as given by the [Mapy.cz API](https://api.mapy.cz/doc/SMap.html) (world 1, country 5, street 13)
 * `sli-gps`: Pipe-delimited list of coordinates (latitude, longitude pairs). Ex: `"50.0884647, 14.4707590 | 48.8566, 2.3522"`. To include a literal pipe, escape it with backslash.
 
     ```html
@@ -27,40 +25,69 @@ These map-related attributes help you display the HUD / fullscreen map.
     <img sli-places='Prague | Paris' />
     ```
 
-* `sli-map-animate=true`: Change the centre point directly (`false`) or in a few steps (`true`).
-* `sli-map-geometry-show=false`: Route amongst the places. If a single place is given, we take the place from the last time.
-    * `false` No route shown.
-    * `route|true` Route is calculated amongst the places.
-    * `line` Only a line is marked amongst the places.
+* `sli-places` and `sli-gps` belong to the very frame (or its photo) – unlike the other attributes, a nested `<article-map>` does not inherit them from its parent.
 
-    ```html
-    <!-- Full route is calculated and shown between Prague and Brno, then between Brno and Pardubice. -->
-    <article-map sli-duration="0" sli-places="Prague" sli-map-geometry-show="true">
-        <article-map sli-places="Brno"></article-map>
-        <article-map sli-places="Pardubice"></article-map>
-    </article-map>
-    
-    <!-- Or use a single frame with all places pipe-delimited: -->
-    <article-map sli-duration="0" sli-places="Prague | Brno | Pardubice" sli-map-geometry-show="true"></article-map>
-    ```
+### A journey
 
-* `sli-map-geometry-criterion=''`: empty (= `car_fast`) or `car_fast`, `car_fast_traffic`, `car_short`, `foot_fast`, `foot_hiking`, `bike_road`, `bike_mountain`
-* `sli-map-markers-show=false`: Show marker of a point.
-* `sli-map-geometry-clear=true`: Clear all routes and drawings before displaying.
-* `sli-map-markers-clear=true`: Clear all point markers. (Or keep them all visible.)
+A frame and the frames nested in it are one journey: the map shows the way from its first place up to the current frame. The map is always drawn from the position – going back removes the last part of the way, a jump from the grid or a reload in the middle shows everything that leads there.
+
+```html
+<article-map sli-places="Prague" sli-map-via="car" sli-map-markers sli-map-zoom="6">
+    <article-map sli-places="Munich"></article-map>
+    <article-map sli-places="Lisbon" sli-map-via="flight"></article-map>
+    <!-- after a long flight, look closely at the airport -->
+    <article-map sli-gps="16.7388, -22.95113" sli-map-via="flight" sli-map-camera="target" sli-map-zoom="11"></article-map>
+    <article-map sli-gps="16.60076, -22.90349" sli-map-zoom="14"></article-map>
+    <!-- an empty map: the whole journey so far -->
+    <article-map></article-map>
+</article-map>
+```
+
+#### `sli-map-via`
+
+How we got to the frame's place from the previous one: `none` (default), `car`, `foot`, `hiking`, `bike`, `mtb`, `line`, `flight`. Set it on the place you arrive at; the nested frames inherit it.
+
+* `none` No line.
+* `car`, `foot`, `hiking`, `bike`, `mtb` The route by road, on foot, along hiking trails, by bike or by mountain bike.
+* `line` A straight line.
+* `flight` A dashed arc. The flight back bends to the other side.
+
+A frame with several places connects them one after another the same way.
+
+#### `sli-map-camera`
+
+What the map shows: `segment` (default), `trip`, `drawn`, `target`. The nested frames inherit it.
+
+* `segment` The previous place and the new one, with the way between them.
+* `trip` All places of the journey, even those still to come; the map stands still.
+* `drawn` Everything drawn so far.
+* `target` Only the new place, at exactly `sli-map-zoom`.
+
+#### `sli-map-zoom`
+
+The closest zoom the map may use (default 15; world 1, country 5, street 13); with `sli-map-camera=target` the exact zoom.
+
+The map zooms out as needed to fit what it shows, but never closer than this – a short way does not zoom in to a street. Ex: `17` for street detail even on a short way, `12` to keep the surroundings in view.
+
+#### `sli-map-animate`
+
+Fly to the new view and draw the new line meanwhile (`true`, default) or jump at once (`false`).
+
+A jump from the grid or a reload never animates.
+
+#### `sli-map-markers`
+
+Mark the places with a pin (default `false`).
+
+#### An empty `<article-map>`
+
+An `<article-map>` without places shows the whole journey drawn so far – put it last to look back at the way without giving it away at the start.
 
 ### `<article-map>` frame
 
 Normally any map command will cause a small HUD map to appear in the corner. Should you wish to display the fullscreen map, use the `<article-map>` tag.
 
-You may nest `<article-map>` tags easily, which causes the map to change.
-
-```html
-<article-map sli-duration="0" sli-places="Prague | Brno">
-    <article-map sli-duration="0" sli-places="Paris"></article-map>
-    <article-map sli-duration="0.3" sli-places="London"></article-map>
-</article-map>
-```
+Nest `<article-map>` tags to make a journey (see above). Frames that are not nested start a journey of their own.
 
 Note that no content is displayed within the `<article-map>` at the moment.
 

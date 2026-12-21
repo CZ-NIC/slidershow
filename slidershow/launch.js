@@ -82,7 +82,6 @@ Private attributes that are not documented in the README because the user should
 // var variables that a hacky user might wish to change. Might become sli-attributes in the future.
 /** power consuming */
 var READ_EXIF = true
-var ROUTE_TIMEOUT = 1000
 /** When having both `src` and `sli-src`, export `<img src>` rather than `<img sli-src>`
     When exporting hundreds of media files, setting the src attribute would prevent the HTML being opened → default false.
     However, for a smaller number, it is nicer to have the src present

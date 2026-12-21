@@ -75,16 +75,17 @@ const PROPERTIES = {
     "video": { type: "tokens", group: "Video", levels: ACTOR_LEVELS, kinds: ["video"], default: "autoplay controls" },
 
     // Map
-    "map-zoom": { type: "number", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], step: 1 },
+    "map-zoom": { type: "number", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: 15, step: 1 },
     "map-animate": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
-    "map-geometry-show": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: false },
-    "map-geometry-criterion": {
-        type: "enum", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: "",
-        options: ["car_fast", "car_fast_traffic", "car_short", "foot_fast", "foot_hiking", "bike_road", "bike_mountain"],
+    "map-via": {
+        type: "enum", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: "none",
+        options: ["none", "car", "foot", "hiking", "bike", "mtb", "line", "flight"],
     },
-    "map-geometry-clear": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
-    "map-markers-show": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: false },
-    "map-markers-clear": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: true },
+    "map-camera": {
+        type: "enum", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: "segment",
+        options: ["segment", "trip", "drawn", "target"],
+    },
+    "map-markers": { type: "bool", group: "Map", levels: FRAME_LEVELS, kinds: ["map"], default: false },
 
     // Timing
     "duration": { type: "number", group: "Timing", levels: FRAME_LEVELS, default: 0, step: 0.1, hotkey: "Shift+Alt+f" },

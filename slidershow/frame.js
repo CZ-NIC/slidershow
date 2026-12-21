@@ -169,7 +169,7 @@ class Frame {
         this.playback.hud.refresh(this, Boolean(lastFrame))
 
         // Map
-        this.map_prepare()
+        this.map_prepare(lastFrame)
 
         // Insert templated header and footer
         // If such template exists, insert it to the current frame if needed (it does not yet contain it)
@@ -342,11 +342,16 @@ class Frame {
             .filter((_, el) => this.prop("step-points", $(el))?.length) // only elements with (inherited) step-points
     }
 
-    map_prepare() {
+    /**
+     * Show the frame's place on the map: the fullscreen map of an `<article-map>`, the small corner map otherwise.
+     * @param {?Frame} lastFrame The frame we are coming from (null: a resize, a refresh – no animation).
+     */
+    map_prepare(lastFrame = null) {
         /** @type {MapWidget} */
         let map
         // which map to use?
-        if (this.$frame.prop("tagName") === "ARTICLE-MAP") {
+        const is_map = this.$frame.prop("tagName") === "ARTICLE-MAP"
+        if (is_map) {
             map = this.playback.map
             if (!MAP_ENABLE) {
                 this.playback.hud.info("Map disabled in the URL")
@@ -357,37 +362,45 @@ class Frame {
             map = this.playback.hud_map
         }
 
-        /** @type {Place[]} */
-        const places = get_places(this)
-
-        if (places.length) {
-            const last_places = get_places(this.$frame.prev().data("frame")) || get_places(this.$frame.parent().data("frame"))
-
-            map.engage(places,
-                this.prop("map-animate"),
-                this.prop("map-geometry-show"),
-                this.prop("map-geometry-criterion"),
-                this.prop("map-markers-show"),
-                this.prop("map-geometry-clear"),
-                this.prop("map-markers-clear"),
-                this.prop("map-zoom"),
-                last_places)
+        // The journey = the outermost frame and the frames nested in it (of the same kind: maps, or the photos'
+        // corner map), in order. The map is drawn from its start up to this frame, whichever way we came.
+        /** @type {Frame} */
+        let root = this
+        while (root.parent) {
+            root = root.parent
         }
-
+        const tag = this.$frame.prop("tagName").toLowerCase()
+        /** @type {Frame[]} */
+        const frames = root.$frame.find(tag).addBack(tag).get().map(el => $(el).data("frame")).filter(Boolean)
+        const stops = frames.map(frame => ({
+            places: get_places(frame),
+            via: frame.prop("map-via"),
+            markers: Boolean(frame.prop("map-markers")),
+        }))
+        const at = frames.indexOf(this)
+        // An `<article-map>` without places shows the journey so far; a photo without places has no map.
+        if (at < 0 || !(is_map ? stops.slice(0, at + 1).some(s => s.places.length) : stops[at].places.length)) {
+            return
+        }
+        const step = lastFrame ? this.index - lastFrame.index : 0
+        map.engage({
+            stops,
+            at,
+            camera: this.prop("map-camera"),
+            zoom: this.prop("map-zoom"),
+            animate: this.prop("map-animate"),
+            move: step === 1 ? "forward" : step === -1 ? "back" : "jump",
+        })
 
         /**
-         *
-         * @param {?Frame} frame
-         * @returns {?Place[]}
+         * Own places only, never inherited: a nested <article-map sli-gps> must not pick up its parent's
+         * `sli-places` too.
+         * @param {Frame} frame
+         * @returns {Place[]}
          */
         function get_places(frame) {
-            if (!frame) {
-                return null
-            }
             const places = []
-            // Own places only, never inherited: a nested <article-map sli-gps> must not pick up its parent's
-            // `sli-places` too (the route would lead back to the parent's place).
-            const own = name => frame.$actor.attr(`sli-${name}`) ?? frame.$frame.attr(`sli-${name}`)
+            const own = (/** @type {string} */ name) => frame.$actor.attr(`sli-${name}`) ?? frame.$frame.attr(`sli-${name}`)
             const gps = own("gps")
             if (gps) {
                 // gps = "50.08, 14.47 | 48.85, 2.35" (pipe-delimited coordinates, each "lat, lon")
