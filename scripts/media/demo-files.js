@@ -4,7 +4,10 @@
 const path = require("path")
 const fs = require("fs")
 
-const SOURCE_DIR = "/home/edvard/Downloads/slidershow_pouzit_bez_copyrightu"
+const SOURCE_DIR = process.env.SLIDERSHOW_DEMO_DIR
+if (!SOURCE_DIR) {
+    throw new Error("Set SLIDERSHOW_DEMO_DIR to the folder with the copyright-free demo photos/videos")
+}
 const RANDOM_SUBDIR = path.join(SOURCE_DIR, "nahodny_fotecky")
 
 const listFiles = (dir, exts) =>

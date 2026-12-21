@@ -5,3 +5,6 @@ node_modules
 /test-results
 /playwright-report
 *.tmp.html
+
+# local demos over the author's own photos, not part of the repo
+extra/demos/

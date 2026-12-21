@@ -2,7 +2,7 @@
 
 Generates the screenshots/clips embedded in `docs/*.md` (see `docs/assets/`) by driving the real app
 with Playwright — no manual screen recording. Source demo photos/videos live outside the repo (personal,
-copyright-free) at the path configured in `demo-files.js`.
+copyright-free) in the folder given by the `SLIDERSHOW_DEMO_DIR` environment variable (read by `demo-files.js`).
 
 `photos.json` has one-line descriptions for whichever source files have actually ended up visible in a
 generated clip so far (**not** a catalog of the whole pool — that would cost a vision call per photo for
