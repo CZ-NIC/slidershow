@@ -507,6 +507,20 @@ class GridController {
 
     /** Called once a section move (or its undo/redo) has been applied and the grid rebuilt: a pinned
      * ribbon stays pinned to the section that moved, scrolled back into view. */
+    /** The selection as Frame objects – they outlive the re-indexing a section move's resetAndGo does,
+     * the plain indices do not (see restoreSelectionFrames). @returns {Frame[]} */
+    selectionFrames() {
+        return [...this.selection].map(i => $(this.pl.$articles[i]).data("frame")).filter(Boolean)
+    }
+
+    /** Re-point the selection at `frames` (taken by selectionFrames before a re-indexing), so it keeps
+     * meaning the same photos and a following digit or Delete does not hit others. @param {Frame[]} frames */
+    restoreSelectionFrames(frames) {
+        this.selection = new Set(frames.filter(f => f.$frame.parent().length).map(f => f.index))
+        this.selectionBase = new Set(this.selection)
+        this.anchor = null
+    }
+
     afterSectionMove($section) {
         if (this.pasteTarget?.is($section)) {
             this._syncSelectionClass()
@@ -1726,6 +1740,45 @@ class GridController {
             .filter(Boolean)
     }
 
+    /**
+     * Frames of the pinned ribbon's section (its subsections and collapsed parts included, as
+     * selectSectionFrames), or of the whole presentation when the <main> ribbon is pinned – those the tag
+     * filter hides left out, as Ctrl+A does. Empty when no ribbon is pinned.
+     * @returns {Frame[]}
+     */
+    pinnedFrames() {
+        const pl = this.pl
+        return (this.pasteTarget?.find(FRAME_TAGS).toArray() ?? []).map(el => $(el).data("frame"))
+            .filter(frame => frame && pl.frame_matches_filter(frame))
+    }
+
+    /** The pinned ribbon's name as shown to the user: »Den 2«, or "the presentation" for <main>. */
+    _pinnedName() {
+        return this.pasteTarget?.is("main") ? "the presentation" : this.quotedName(this.pasteTarget)
+    }
+
+    /** A section's name for a message, without the counts getSectionName adds: »Den 2«. @param {JQuery} $section */
+    quotedName($section) {
+        return `»${this.pl.section_controller.getSectionTitle($section) || SectionController.PLACEHOLDER}«`
+    }
+
+    /** Space on a pinned ribbon: add the section's frames to the selection – or, when all of them are selected
+     * already, take them out. The ribbon stays pinned, so a following digit tags the same frames. */
+    toggleSectionSelect() {
+        const frames = this.pinnedFrames()
+        if (!frames.length) {
+            this.hud.info(`No frames in ${this._pinnedName()}`)
+            return
+        }
+        const all = frames.every(f => this.selection.has(f.index))
+        frames.forEach(f => all ? this.selection.delete(f.index) : this.selection.add(f.index))
+        this.selectionBase = new Set(this.selection)
+        this.anchor = null
+        this._syncSelectionClass()
+        this.hud.info(`${all ? "Deselected" : "Selected"} ${frames.length} frames of ${this._pinnedName()}`
+            + (all || !this.pl.tagging_mode ? "" : " – a digit tags them all"))
+    }
+
     /** Set the selection to selectionBase plus the (filter-visible) frame indices in the inclusive range a…b. */
     _selectRange(a, b) {
         this.selection = new Set(this.selectionBase)
@@ -1737,8 +1790,15 @@ class GridController {
         }
     }
 
-    /** Toggle `index` (defaults to the cursor) in/out of the selection – Ctrl+Space / Ctrl+click. */
-    toggleSelect(index = this.pl.index) {
+    /** Toggle `index` (defaults to the cursor) in/out of the selection – Ctrl+Space / Ctrl+click.
+     * With no `index` while a ribbon is pinned, Space acts on the section there (see toggleSectionSelect) –
+     * not on the frame the cursor left behind before it reached the ribbon, which is not even highlighted. */
+    toggleSelect(index) {
+        if (index === undefined && this.pasteTarget) {
+            this.toggleSectionSelect()
+            return
+        }
+        index ??= this.pl.index
         if (this.selection.has(index)) {
             this.selection.delete(index)
         } else {
@@ -1831,16 +1891,33 @@ class GridController {
         // insertion marker – exactly where paste() would put the clipboard now (see pasteDestination)
         const dest = this.pasteDestination()
         const afterRef = dest?.$after?.data("frame")?.index
+        // a whole section on the clipboard: mark the ribbon its paste is relative to, and say how in words
+        const sdest = clip?.section ? this._sectionPasteDestination() : null
+        // "after" a section: the bar goes above the first ribbon below its whole subtree (under its own
+        // ribbon it would read as "before its frames"); the words stay on its own ribbon
+        const afterMark = sdest?.where === "after" && sdest.$ref.is("section")
+            ? $main.find("section").toArray().find(el =>
+                !$.contains(sdest.$ref[0], el) && el !== sdest.$ref[0]
+                && (sdest.$ref[0].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
+            : null
         this.$container.children("frame-preview").each((_, el) => {
             const ref = Number(el.dataset.ref)
             $(el).toggleClass("selected", this.selection.has(ref))
                 .toggleClass("cut", !!clip?.cut && clipSet.has(ref))
                 .toggleClass("copied", !!clip && !clip.cut && clipSet.has(ref))
-                .toggleClass("paste-after", afterRef === ref)
+                .toggleClass("paste-after", afterRef === ref || sdest?.where === "after" && sdest.$ref.is(this.pl.$articles[ref]))
         })
         const $currentSection = this._currentSection()
         this.$container.children("section-controller").each((_, el) => {
             const section = $(el).data("section")
+            const at = sdest?.$ref.is(section) ? sdest : null
+            $(el).toggleClass("section-paste", !!at)
+                .attr("data-paste-label", at ? `Ctrl+V: ${at.label}` : null)
+            for (const where of ["before", "into", "after", "start"]) {
+                $(el).toggleClass(`section-paste-${where}`, at?.where === where)
+            }
+            $(el).toggleClass("section-paste-invalid", !!at?.invalid)
+                .toggleClass("section-paste-after-mark", !!afterMark && afterMark === section)
             $(el).toggleClass("paste-target", !!this.pasteTarget?.is(section))
                 .toggleClass("paste-into", !!dest?.$section?.is(section))
                 .toggleClass("current-section", $currentSection.length > 0 && $currentSection.is(section))
@@ -1862,6 +1939,24 @@ class GridController {
      * it pre-empts the per-thumbnail jQuery-UI drag (which reorders on a plain, modifier-free drag). A drag
      * shorter than the threshold is left alone, so a modifier *click* still falls through to its handler.
      */
+    /** Tab / Shift+Tab pick where a section on the clipboard goes (cycleSectionPaste). Only then – otherwise,
+     * and in a text field, Tab keeps moving the focus as usual. Bound once (Hud.init_grid). */
+    initSectionPasteKeys() {
+        document.addEventListener("keydown", e => {
+            if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || !this.isDisplayed) {
+                return
+            }
+            const t = e.target
+            if (t instanceof HTMLElement && (t.isContentEditable || t.closest("input, textarea, select"))) {
+                return
+            }
+            if (this.cycleSectionPaste(e.shiftKey ? -1 : 1)) {
+                e.preventDefault()
+                e.stopImmediatePropagation()
+            }
+        }, true)
+    }
+
     initMarquee() {
         const container = this.$container[0]
         const THRESHOLD = 5
@@ -1968,7 +2063,7 @@ class GridController {
      */
     moveSelection(dir) {
         const pl = this.pl
-        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+        if (this.pasteTarget?.is("section")) {
             // cursor pinned on a section ribbon: Ctrl+Arrow moves that whole section one sibling step
             pl.section_controller.moveSectionStep(this.pasteTarget, dir === "up" || dir === "left" ? -1 : 1)
             return
@@ -2088,8 +2183,33 @@ class GridController {
      * @param {?number} n
      */
     tagSelection(n) {
+        this.tagFrames(this.selectedFrames(), n)
+    }
+
+    /**
+     * A digit on a pinned ribbon: tag (toggle, as tagSelection) every frame of its section – the ribbon is
+     * what the cursor shows, so it wins over a selection made elsewhere. Says how many frames it touched,
+     * since a stray key may change dozens of them at once.
+     * @param {?number} n
+     */
+    tagPinned(n) {
+        const frames = this.pinnedFrames()
+        if (!frames.length) {
+            this.hud.info(`No frames in ${this._pinnedName()}`)
+            return
+        }
+        const label = this.tagFrames(frames, n)
+        this.hud.info(`${label} of ${this._pinnedName()} – Ctrl+Z takes it back`)
+    }
+
+    /**
+     * Toggle tag `n` on `frames` as one undoable (see tagSelection).
+     * @param {Frame[]} frames
+     * @param {?number} n
+     * @returns {string} What was done, ex. "Tag 3 on 12 frames".
+     */
+    tagFrames(frames, n) {
         const pl = this.pl
-        const frames = this.selectedFrames()
         const snap = frames.map(f => ({ f, before: f.get_tags() }))
         let label, apply
         if (!n) {
@@ -2105,13 +2225,14 @@ class GridController {
         pl.changes.undoable(label,
             () => snap.forEach(s => s.f.write_tags(apply(s))),
             () => snap.forEach(({ f, before }) => f.write_tags(before)))
+        return label
     }
 
     /** Delete every selected frame as one undoable, then land the cursor on a surviving frame.
      * When the cursor is pinned on a section (paste target) instead of a frame, delete that section. */
     deleteSelection() {
         const pl = this.pl
-        if (this.pasteTarget && !this.hasSelection()) {
+        if (this.pasteTarget) {
             pl.section_controller.deleteSection(this.pasteTarget)
             this.pasteTarget = null
             this._syncSelectionClass()
@@ -2167,7 +2288,7 @@ class GridController {
     /** Remember the selection for a clone-on-paste copy – or, on a pinned section ribbon with nothing
      * selected, the whole section (see copySection). */
     copySelection() {
-        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+        if (this.pasteTarget?.is("section")) {
             this.copySection(this.pasteTarget)
             return
         }
@@ -2183,7 +2304,7 @@ class GridController {
     /** Remember the selection for a move-on-paste cut – or, on a pinned section ribbon with nothing selected,
      * the whole section (as Delete and Ctrl+Arrow act on it there). */
     cutSelection() {
-        if (this.pasteTarget?.is("section") && !this.hasSelection()) {
+        if (this.pasteTarget?.is("section")) {
             this.cutSection(this.pasteTarget)
             return
         }
@@ -2304,7 +2425,7 @@ class GridController {
         }
         const frames = $section.find(FRAME_TAGS).toArray().map(el => $(el).data("frame")).filter(Boolean)
         this.clipboard = { html: [], cut: true, frames, section: $section }
-        this.hud.info(`Cut section ${this.pl.section_controller.getSectionName($section)} – Ctrl+V puts it after the section of the cursor`)
+        this.hud.info(`Cut section ${this.quotedName($section)} – go where it belongs, Tab picks before / into / after, Ctrl+V puts it there`)
         this._syncSelectionClass()
     }
 
@@ -2324,45 +2445,132 @@ class GridController {
         $clone.find(FRAME_TAGS).removeAttr("style").removeAttr("sli-preloaded")
         $clone.find("[sli-templated]").remove()
         this.clipboard = { html: [], cut: false, frames, section: $section, sectionHtml: $clone[0].outerHTML }
-        this.hud.info(`Copied section ${this.pl.section_controller.getSectionName($section)} – Ctrl+V puts a copy after the section of the cursor`)
+        this.hud.info(`Copied section ${this.quotedName($section)} – go where it belongs, Tab picks before / into / after, Ctrl+V puts a copy there`)
         this._syncSelectionClass()
     }
 
-    /** Where a section paste goes: right after the pinned ribbon's section, else after the section of the
-     * cursor frame, else (a frame loose in <main>) after the frame itself; with <main> pinned, at the end of
-     * the presentation. @returns {[JQuery, "into"|"after"]} */
-    _sectionPasteDestination() {
-        if (this.pasteTarget) {
-            return this.pasteTarget.is("main") ? [this.pasteTarget, "into"] : [this.pasteTarget, "after"]
+    /**
+     * The places a section on the clipboard can go from where the cursor is now, the default first –
+     * Tab / Shift+Tab walk them (see cycleSectionPaste):
+     * - on a section's ribbon: before it, into it (as its last subsection), after it;
+     * - on a frame: after its section, into it (at its end), before it – or, for a frame sitting loose in
+     *   <main>, right after / before that frame;
+     * - on the presentation's ribbon: at the end of the presentation, at its start.
+     * @typedef {{$ref: JQuery, where: "before"|"after"|"into"|"start", label: string, invalid?: boolean}} SectionPasteOption
+     * @returns {SectionPasteOption[]}
+     */
+    _sectionPasteOptions() {
+        const name = $s => this.quotedName($s)
+        /** where the slot sits, unless it is the top level: "(in »Week 1«)" */
+        const within = $el => $el.parent("section").length ? ` (in ${name($el.parent())})` : ""
+        const $pinned = this.pasteTarget
+        /** @type {SectionPasteOption[]} */
+        let options
+        if ($pinned?.is("main")) {
+            options = [
+                { $ref: $pinned, where: "into", label: "at the end of the presentation" },
+                { $ref: $pinned, where: "start", label: "at the start of the presentation" },
+            ]
+        } else {
+            const $ref = $pinned ?? this._currentSection()
+            if ($ref.length) {
+                /** @type {SectionPasteOption[]} */
+                const ribbon = [
+                    { $ref, where: "before", label: `before ${name($ref)}${within($ref)}` },
+                    { $ref, where: "into", label: `into ${name($ref)} as its last subsection` },
+                    { $ref, where: "after", label: `after ${name($ref)} and all its frames${within($ref)}` },
+                ]
+                options = $pinned ? ribbon : [ribbon[2], ribbon[1], ribbon[0]]
+            } else { // a frame loose in <main>
+                const $frame = this.pl.frame.$frame
+                const frame = `frame ${this.pl.index + 1}`
+                options = [
+                    { $ref: $frame, where: "after", label: `after ${frame}` },
+                    { $ref: $frame, where: "before", label: `before ${frame}` },
+                ]
+            }
         }
-        const $current = this._currentSection()
-        return $current.length ? [$current, "after"] : [this.pl.frame.$frame, "after"]
+        const $clip = this.clipboard?.section
+        if (this.clipboard?.cut && $clip) {
+            for (const o of options) {
+                if ($clip.is(o.$ref) && o.where === "into" || $.contains($clip[0], o.$ref[0])) {
+                    o.invalid = true
+                    o.label = `${o.label} – not into itself`
+                }
+            }
+        }
+        return options
+    }
+
+    /** Where a section paste goes now: the option of _sectionPasteOptions Tab has chosen for this very spot
+     * (a cursor move starts again from the spot's default). */
+    _sectionPasteDestination() {
+        const options = this._sectionPasteOptions()
+        const spot = (this.pasteTarget ?? this.pl.frame.$frame)[0]
+        const i = this._sectionPasteChoice?.spot === spot ? this._sectionPasteChoice.i : 0
+        return options[((i % options.length) + options.length) % options.length]
+    }
+
+    /** Tab / Shift+Tab while a section is on the clipboard: the next / previous place it can go from here
+     * (see _sectionPasteOptions) – shown on the ribbons and spelled out in the selection badge.
+     * @param {1|-1} dir
+     * @returns {boolean} False when there is no section on the clipboard (the Tab is left to the browser).
+     */
+    cycleSectionPaste(dir) {
+        if (!this.clipboard?.section) {
+            return false
+        }
+        const spot = (this.pasteTarget ?? this.pl.frame.$frame)[0]
+        const i = this._sectionPasteChoice?.spot === spot ? this._sectionPasteChoice.i : 0
+        this._sectionPasteChoice = { spot, i: i + dir }
+        this._syncSelectionClass()
+        this.hud.info(`Ctrl+V puts it ${this._sectionPasteDestination().label}`)
+        return true
     }
 
     /** Paste the section clipboard (see cutSection/copySection) at _sectionPasteDestination(), one undoable:
-     * a cut moves the section (pasting it after or into itself does nothing), a copy inserts a fresh clone
-     * and stays on the clipboard. The pasted section ends up pinned, so it is where the cursor is. */
+     * a cut moves the section, a copy inserts a fresh clone and stays on the clipboard. The pasted section
+     * ends up pinned (its collapsed ancestors expanded, so it is where the cursor is).
+     * Undoing a moved cut brings it back to the clipboard, so it can be pasted elsewhere. */
     _pasteSection() {
         const pl = this.pl
         const clip = this.clipboard
         const $section = clip.section
-        const [$ref, where] = this._sectionPasteDestination()
+        const dest = this._sectionPasteDestination()
+        if (dest.invalid) {
+            pl.shake()
+            this.hud.info("A section cannot go into itself – move the cursor out of it")
+            return
+        }
+        const { $ref } = dest
+        // "start" of <main> = before whatever comes first there; nothing there yet = simply into it
+        const $first = $ref.children(`section, ${FRAME_TAGS}`).first()
+        /** @type {[JQuery, "before"|"after"|"into"]} */
+        const [$to, where] = dest.where !== "start" ? [$ref, dest.where] : $first.length ? [$first, "before"] : [$ref, "into"]
+        const name = this.quotedName($section)
+        const land = $s => {
+            this.pasteTarget = $s
+            $s.parents("section").each((_, el) => { this.collapsedSections.delete(el) })
+            this._refreshRibbonExpandedAttrs()
+            this._refreshCollapsedVisibility()
+            this._syncSelectionClass()
+            this._scrollToSection($s)
+        }
         if (!clip.cut) {
             const $clone = $(clip.sectionHtml)
-            const name = pl.section_controller.getSectionName($section)
             pl.changes.undoable(`Paste section ${name}`,
-                () => where === "into" ? $clone.appendTo($ref) : $ref.after($clone),
+                () => where === "into" ? $clone.appendTo($to) : $to[where]($clone),
                 () => $clone.detach(),
                 () => {
                     pl.resetAndGo()
-                    this.pasteTarget = $clone.parent().length ? $clone : null
-                    if (this.isDisplayed) {
-                        this._syncSelectionClass()
-                        if (this.pasteTarget) {
-                            this._scrollToSection($clone)
-                        }
+                    if ($clone.parent().length) {
+                        this.isDisplayed && land($clone)
+                    } else {
+                        this.pasteTarget = null
+                        this.isDisplayed && this._syncSelectionClass()
                     }
                 })
+            this.hud.info(`Pasted a copy of ${name} ${dest.label}`)
             return
         }
         if (!$section.parent().length) { // deleted meanwhile
@@ -2372,14 +2580,18 @@ class GridController {
             return
         }
         this.clipboard = null // cleared before the move so the rebuilt grid drops the "cut" marks
-        if (!pl.section_controller.moveSectionTo($section, $ref, where)) {
-            this.clipboard = clip // into itself, or already right there
+        if (!pl.section_controller.moveSectionTo($section, $to, where, moved => {
+            this.clipboard = moved ? null : clip // an undone move puts the cut back on the clipboard
+            if (moved) {
+                land($section)
+            }
+        })) {
+            this.clipboard = clip // already right there
             this._syncSelectionClass()
             pl.shake()
+            this.hud.info(`${name} already is ${dest.label}`)
             return
         }
-        this.pasteTarget = $section
-        this._syncSelectionClass()
-        this._scrollToSection($section)
+        this.hud.info(`Moved ${name} ${dest.label} – Ctrl+Z takes it back`)
     }
 }

@@ -1396,6 +1396,42 @@ frame-preview {
                     outline-offset: -4px;
                 }
 
+                /* a section on the clipboard (GridController._sectionPasteDestination): where Ctrl+V would put
+                   it, relative to this ribbon – a bar above it (before / at the start), a dashed outline
+                   (into, as the last subsection); "after" puts the bar above the next ribbon below its whole
+                   subtree (.section-paste-after-mark) and spells it out in this ribbon's label */
+                &.section-paste-before,
+                &.section-paste-start,
+                &.section-paste-after-mark {
+                    box-shadow: 0 -6px 0 0 var(--highlight);
+                }
+
+                &.section-paste-into {
+                    outline: 4px dashed var(--highlight);
+                    outline-offset: -4px;
+                }
+
+                &.section-paste-invalid {
+                    --highlight: #d33;
+                }
+
+                &.section-paste::before {
+                    content: attr(data-paste-label);
+                    position: absolute;
+                    right: 6em;
+                    top: 50%;
+                    translate: 0 -50%;
+                    padding: 2px 10px;
+                    border-radius: 3px;
+                    background: var(--bg-menu);
+                    color: var(--highlight);
+                    font-size: 0.8rem;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    pointer-events: none;
+                    z-index: 1;
+                }
+
                 /* says in words where the dragged section goes: "Move before X" / (held still) "Move into X" */
                 &.section-drop::before {
                     content: attr(data-drop-label);

@@ -261,9 +261,11 @@ class SectionController {
      * @param {JQuery} $section
      * @param {JQuery} $ref Reference element: a sibling-to-be (before/after) or the new parent (into).
      * @param {"before"|"after"|"into"} where "into" appends as the last child of `$ref`.
+     * @param {(moved: boolean) => void} [after] Run once the grid is rebuilt, on the move and on its undo /
+     * redo alike – `moved` says whether the section is at its new place now.
      * @returns {boolean} False (nothing changed) when the move is impossible or would change nothing.
      */
-    moveSectionTo($section, $ref, where) {
+    moveSectionTo($section, $ref, where, after = null) {
         const pl = this.playback
         if (!$section.is("section") || !$ref.length || $ref.is($section) || $.contains($section[0], $ref[0])) {
             return false // onto itself / into its own subtree
@@ -275,10 +277,23 @@ class SectionController {
             ((where === "before" && $section.next().is($ref)) || (where === "after" && $section.prev().is($ref)))) {
             return false // already right there
         }
-        pl.changes.undoable(`Move section ${this.getSectionName($section)}`, redo, undo, () => {
-            pl.resetAndGo()
-            pl.hud.grid?.afterSectionMove($section)
-        })
+        if (where === "into" && $ref.children().last().is($section)) {
+            return false // already its last child
+        }
+        let moved = false
+        pl.changes.undoable(`Move section ${this.getSectionName($section)}`,
+            () => { redo(); moved = true },
+            () => { undo(); moved = false },
+            () => {
+                const grid = pl.hud.grid
+                const selected = grid?.selectionFrames() // indices change with the move, the frames do not
+                pl.resetAndGo()
+                if (grid && selected) {
+                    grid.restoreSelectionFrames(selected)
+                }
+                grid?.afterSectionMove($section)
+                after?.(moved)
+            })
         return true
     }
 

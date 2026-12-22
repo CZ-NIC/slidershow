@@ -644,6 +644,7 @@ class Hud {
                 this.playback.set_tag_filter(checked)
             })
         this.grid.initMarquee() // Shift/Ctrl+drag rubber-band selection
+        this.grid.initSectionPasteKeys() // Tab / Shift+Tab: where a cut section goes
     }
 
     /**
@@ -702,7 +703,7 @@ class Hud {
         // Empty grid → a faint always-there hint that teaches the multi-select affordance. Skipped on
         // mobile: the bar would sit there permanently (no keyboard shortcut applies) rather than being a
         // one-off tip, so it's just in the way.
-        if (!n && !clipN) {
+        if (!n && !clipN && !clip?.section) {
             // Skipped on mobile (no keyboard shortcut applies there) and, by default, in embed mode
             // (EmbedBridge.showHints, opt in via `_open({hints: true})`) – a foreign page embedding a
             // viewer/picker has no use for a hint that teaches an editing affordance.
@@ -718,7 +719,9 @@ class Hud {
         // Message: how many are on the clipboard (to copy/move) vs. merely selected. When the clipboard
         // is a subset of the current selection, spell out the "N other selected" remainder.
         let text
-        if (!clipN) {
+        if (clip?.section) {
+            text = `Section ${grid.quotedName(clip.section)} ${clip.cut ? "to move" : "to copy"} → Ctrl+V: ${grid._sectionPasteDestination().label} · Tab: another place`
+        } else if (!clipN) {
             text = `${n} frame${n > 1 ? "s" : ""} selected`
         } else {
             const clipIndices = new Set(clip.frames.map(f => f.index))
@@ -730,7 +733,7 @@ class Hud {
         }
         this.$hud_selection.attr("data-mode", "active").css("display", "flex")
             .find(".sel-count").text(text)
-        this.$hud_selection.find("[data-sel=paste]").prop("disabled", !clipN)
+        this.$hud_selection.find("[data-sel=paste]").prop("disabled", !clipN && !clip?.section)
     }
 
     /**

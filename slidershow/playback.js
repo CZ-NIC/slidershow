@@ -796,14 +796,16 @@ class Playback {
     }
 
     /**
-     * Apply tag `n` (toggle; null/0 clears) – to the grid selection as a single undoable when the grid is
-     * open with a selection, otherwise to the current frame. The digit hotkeys funnel through here so they
-     * do the expected thing in both contexts.
+     * Apply tag `n` (toggle; null/0 clears) – in the grid to the whole section of a pinned ribbon, else to
+     * the selection, as a single undoable; otherwise to the current frame. The digit hotkeys funnel through
+     * here so they do the expected thing in every context.
      * @param {?number} n
      */
     tag_current(n) {
         const grid = this.hud.grid
-        if (this.hud.grid_visible && grid.hasSelection()) {
+        if (this.hud.grid_visible && grid.pasteTarget) {
+            grid.tagPinned(n)
+        } else if (this.hud.grid_visible && grid.hasSelection()) {
             grid.tagSelection(n)
         } else {
             this.frame.set_tag(n)
