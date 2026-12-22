@@ -1,7 +1,7 @@
 const { test, expect } = require("./base")
 const path = require("path")
 
-// Escape/Enter, phase 2 (issue 250): the grid is home. Escape closes the innermost open thing, one per
+// Escape/Enter: the grid is home. Escape closes the innermost open thing, one per
 // press, and with nothing left heads for the grid; Enter toggles between the frame and the grid; the
 // menu ☰ moved to F10 / Alt+h.
 

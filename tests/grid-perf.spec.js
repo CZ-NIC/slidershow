@@ -58,10 +58,13 @@ test("a frame flagged as stuck leaves the Retry badge once its tile loads after 
     await openAlbum(page)
     await blockOriginals(page)
     await page.evaluate(() => playback.hud.toggle_grid())
-    await expect.poll(() => page.evaluate(() => playback.hud._grid_pending_since.size)).toBeGreaterThan(3)
+    // tiles still waiting for a download slot – those cannot load before the slots are given back (the frames
+    // around the current one the playback preloads itself, may have their download under way already)
+    const queued = () => page.evaluate(() => [...playback.hud._grid_pending_since.values()].filter(({ frame, since }) => since === null && Math.abs(frame.index - playback.index) > Math.max(...playback.preloadWindow())).length)
+    await expect.poll(queued).toBeGreaterThan(3)
     await page.evaluate(() => {
         const hud = playback.hud
-        for (const { frame } of [...hud._grid_pending_since.values()].slice(0, 3)) {
+        for (const { frame } of [...hud._grid_pending_since.values()].filter(({ frame, since }) => since === null && Math.abs(frame.index - playback.index) > Math.max(...playback.preloadWindow())).slice(0, 3)) {
             hud._grid_failed.add(frame)
         }
         hud._updateGridRetryBadge()

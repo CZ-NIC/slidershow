@@ -1,7 +1,7 @@
 const { test, expect } = require("./base")
 const path = require("path")
 
-// Escape/Enter, phase 1 (issue 249): keys landing where they do not belong – the splash screen, the
+// Escape/Enter: keys landing where they do not belong – the splash screen, the
 // Zebra dialogs, the HUD buttons, the edited text, the command palette and the fields, the grid.
 
 const fixture = name => "file://" + path.resolve(__dirname, `fixtures/${name}.html`)
@@ -19,6 +19,7 @@ const gridVisible = page => page.evaluate(() => playback.hud.grid_visible)
 async function openGrid(page) {
     await page.keyboard.press("g")
     await expect.poll(() => page.evaluate(() => playback.hud.grid_visible && playback.operation.grid.some(h => h.enabled))).toBe(true)
+    await expect(page.locator("#hud-grid frame-preview.current")).toBeVisible() // the cursor a key acts on
 }
 /** Let the 500 ms menu fades settle before reading whether it changed. */
 const settle = page => page.waitForTimeout(700)
@@ -157,7 +158,7 @@ test.describe("dialogs keep Escape and Enter", () => {
         await start(page)
         await page.keyboard.press("Shift+l") // toasts "Loop presentation enabled"
         await expect(page.locator(".hud-info-toast")).toBeVisible()
-        await page.keyboard.press("Escape") // the grid (issue 250)
+        await page.keyboard.press("Escape") // the grid
         await expect.poll(() => gridVisible(page)).toBe(true)
     })
 })
@@ -190,7 +191,7 @@ test.describe("HUD buttons keep no focus after a mouse click", () => {
         await expect(page.locator("#hud-thumbnails")).toBeVisible()
         expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BUTTON")
 
-        await page.keyboard.press("Enter") // the page's: opens the grid (issue 250)
+        await page.keyboard.press("Enter") // the page's: opens the grid
         await expect.poll(() => gridVisible(page)).toBe(true)
         await expect(page.locator("#hud-thumbnails")).toBeVisible()
         await page.keyboard.press("Enter") // and back
@@ -347,7 +348,7 @@ test.describe("Escape in the command palette and in the fields", () => {
         await expect($filter).toHaveValue("")
         await expect($filter).toBeFocused()
 
-        await page.keyboard.press("Escape") // issue 250: the empty field is left
+        await page.keyboard.press("Escape") // the empty field is left
         await expect($filter).not.toBeFocused()
         await expect(page.locator("#hud-properties")).toBeVisible()
 

@@ -22,6 +22,8 @@ async function openGrid(page) {
         playback.hud.toggle_grid()
     })
     await page.locator("#hud-grid frame-preview").nth(4).waitFor()
+    // a tile still loading may change its size – a drag would then grab the wrong spot
+    await expect.poll(() => page.locator("#hud-grid frame-preview.loading").count()).toBe(0)
 }
 
 /** Every top-level section with its frames, e.g. "S1:s1a s1b|?:s1c" ("?" = a section with no name). */

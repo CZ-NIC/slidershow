@@ -949,7 +949,7 @@ class Operation {
     globalInit() {
         const menu = this.playback.menu
         return this._group("Global", [
-            // The one Escape and the one Enter of the whole application (issue 250) – their priority
+            // The one Escape and the one Enter of the whole application – their priority
             // follows the steps in back() / enter(), not the order the groups got enabled in.
             ["Escape", "Back: close, clear, or go to the grid", () => this.back()],
             ["Enter", "Open the grid / enter the frame", () => this.enter()],
@@ -1036,7 +1036,7 @@ class Operation {
     }
 
     /**
-     * Escape (issue 250): close the innermost thing that is open, one per press; with nothing left, head
+     * Escape: close the innermost thing that is open, one per press; with nothing left, head
      * for the grid. A modal dialog never gets here – the `modal` option of WebHotkeys keeps every hotkey
      * away from it (slidershow.js) – nor does a field handling its Escape itself (the command palette,
      * the inline editors, a search field holding a text): WebHotkeys gives the field the key first.
@@ -1072,7 +1072,7 @@ class Operation {
     }
 
     /**
-     * Enter (issue 250): the grid and the frame are a toggle – the playback opens the grid on the current
+     * Enter: the grid and the frame are a toggle – the playback opens the grid on the current
      * frame, the grid enters the frame under the cursor. A field gets its Enter (WebHotkeys leaves it to
      * it, the editing Enter of an edited text is an `inInput` hotkey of its own), so does a focused button.
      * @returns {boolean}

@@ -122,9 +122,13 @@ test("Frame.exif reads only the header slice of a large File, not the whole file
         const big = new File([new Uint8Array(1024 * 1024)], "big.jpg", { type: "image/jpeg" }) // 1 MB
         let size = null
         const original = EXIF.getData
-        EXIF.getData = (src) => { size = src instanceof Blob ? src.size : -1 } // capture, don't actually parse
+        // capture the File's read, don't actually parse it; the page's own photos may read their EXIF meanwhile
+        EXIF.getData = function (src, ...rest) { return src instanceof Blob ? void (size = src.size) : original.call(this, src, ...rest) }
         Frame.exif($("<img/>"), big, () => { })
-        await new Promise(r => setTimeout(r, 30)) // the read waits for a concurrency slot first
+        // the read waits for a concurrency slot first
+        for (const until = performance.now() + 5000; size === null && performance.now() < until;) {
+            await new Promise(r => setTimeout(r, 30))
+        }
         EXIF.getData = original
         return size
     })
