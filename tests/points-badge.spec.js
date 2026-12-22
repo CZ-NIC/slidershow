@@ -35,6 +35,11 @@ test("the points badge shows a frame's points while the properties panel is clos
     await expect(badge).toBeVisible()
     await expect(badge.locator(POINT)).toHaveCount(0)
     await expect(badge.locator(ADD)).toHaveCount(1)
+    // …in a badge only as wide as the icon and the "+", not a whole empty strip over the page
+    const empty = await badge.boundingBox()
+    await page.evaluate(() => playback.goToFrame(0))
+    await expect(badge.locator(POINT)).toHaveCount(2)
+    expect(empty.width).toBeLessThan((await badge.boundingBox()).width / 2)
 })
 
 test("the badge's + adds a point without opening the panel", async ({ page }) => {

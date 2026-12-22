@@ -2006,6 +2006,12 @@ frame-preview {
         z-index: 1;
         transition: opacity .3s; /* steps away while the menu / palette is open, see .menu-open */
 
+        /* With no point yet it holds just the icon and the "+" – a whole empty strip would only cover
+           the page. The jump to the fixed width happens once, when the first point arrives. */
+        &:not(:has(.hud-point:not(.hud-point-add))) {
+            width: auto;
+        }
+
         .points-row {
             display: flex;
             flex-wrap: wrap;
