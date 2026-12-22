@@ -192,7 +192,7 @@ class VideoModes {
                     return null
                 }
                 const scale = Math.min(1, VIDEO_FILM_SIZE / 2 / Math.max(video.videoWidth, video.videoHeight))
-                bitmaps.push(await createImageBitmap(video, {
+                bitmaps.push(await VideoStill.bitmap(video, {
                     resizeWidth: Math.max(1, Math.round(video.videoWidth * scale)),
                     resizeHeight: Math.max(1, Math.round(video.videoHeight * scale)),
                     resizeQuality: "medium",

@@ -239,6 +239,27 @@ class VideoStill {
     }
 
     /**
+     * Copy the shot `video` stands on into an ImageBitmap. Right after `seeked`, a busy machine may not have
+     * the shot decoded yet (even with readyState saying so) and createImageBitmap throws InvalidStateError –
+     * then it is tried again shortly, until VIDEO_STILL_TIMEOUT.
+     * @param {HTMLVideoElement} video
+     * @param {ImageBitmapOptions} options
+     * @returns {Promise<ImageBitmap>}
+     */
+    static async bitmap(video, options) {
+        for (const until = performance.now() + VIDEO_STILL_TIMEOUT; ;) {
+            try {
+                return await createImageBitmap(video, options)
+            } catch (e) {
+                if (e?.name !== "InvalidStateError" || video.error || performance.now() > until) {
+                    throw e
+                }
+                await new Promise(r => setTimeout(r, 50))
+            }
+        }
+    }
+
+    /**
      * @param {Frame} frame
      * @param {string} src
      * @param {boolean} still
@@ -289,7 +310,7 @@ class VideoStill {
                 await new Promise(r => setTimeout(r, wait))
             }
             const scale = Math.min(1, VIDEO_STILL_SIZE / Math.max(video.videoWidth, video.videoHeight))
-            const bitmap = await createImageBitmap(video, {
+            const bitmap = await VideoStill.bitmap(video, {
                 resizeWidth: Math.max(1, Math.round(video.videoWidth * scale)),
                 resizeHeight: Math.max(1, Math.round(video.videoHeight * scale)),
                 resizeQuality: "medium",
