@@ -488,6 +488,7 @@ class SectionController {
     */
     group(criterion = "tags", $frames = null) {
         const pl = this.playback
+        prop_invalidate() // the tag names and every frame's values are read fresh, even after a raw sli-* write
         /** @type {string[]} */
         const multiTagged = []
         /** @type {Map<Node, Node[]>} One snapshot of the child lists of everything a regroup can touch
