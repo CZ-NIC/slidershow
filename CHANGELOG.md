@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+### Grid
+* fix: video previews work for a dragged-in video too – it stayed still under the mouse
+
 ## 1.5.0 (2026-12-23)
 
 ### Keys

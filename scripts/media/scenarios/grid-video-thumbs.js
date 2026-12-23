@@ -26,6 +26,7 @@ module.exports = () => withPage("grid-video-thumbs", { record: true }, async pag
         await page.waitForTimeout(150)
     }
     await waitForGridSettled(page)
+    await page.mouse.move(1180, 760) // off the tiles: a tile left under the mouse would start playing on its own
     await page.waitForTimeout(800) // the video stills are drawn after the tiles settle
     markVideoStart(page)
 

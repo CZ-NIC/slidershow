@@ -972,8 +972,8 @@ class Hud {
         }
         const key = VideoStill.key($actor)
         const file = /** @type {?File} */ ($actor.data("file"))
-        // a dragged-in file not loaded yet: an object URL just points at the file on the disk
-        const own = !key && file ? URL.createObjectURL(file) : null
+        // a dragged-in file: its `sli-src` is only its name, the content is in the File
+        const own = file ? URL.createObjectURL(file) : null
         const { start, stop } = frame.getVideoCut($actor)
         return { src: own || key, start, stop, done: own ? () => URL.revokeObjectURL(own) : null }
     }

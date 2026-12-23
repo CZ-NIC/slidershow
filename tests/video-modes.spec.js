@@ -182,6 +182,23 @@ test("film: a dragged-in video is read from its file, not from its bare name", a
     expect(errors).toEqual([])
 })
 
+test("hover: a dragged-in video plays from its file, not from its bare name", async ({ page }) => {
+    const errors = await open(page, "", { grid: false })
+    await page.evaluate(async () => {
+        const $video = playback.$articles.eq(1).find("video")
+        const blob = await (await fetch($video.attr("src"))).blob()
+        $video.attr("sli-src", "dropped-video.mp4").data("file", new File([blob], "dropped-video.mp4", { type: blob.type }))
+    })
+    await page.evaluate(() => playback.hud.toggle_grid())
+    await settled(page)
+    await page.keyboard.press("Alt+i")
+    await page.keyboard.press("Alt+i") // auto → scrub → play
+    await point(page, 1, .5)
+    await expect(tile(page, 1)).toHaveAttribute("data-video-hover", "play")
+    await expect.poll(async () => (await liveState(page, 1))?.paused).toBe(false)
+    expect(errors).toEqual([])
+})
+
 test("film: four shots in a mosaic, worked out only for the tiles on screen", async ({ page }) => {
     const errors = await open(page, "", { extra: 10 })
     await page.evaluate(() => playback.hud.grid.changeColumnsCount(2 - GRID_COLUMNS)) // two big columns: few tiles on screen
