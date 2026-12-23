@@ -54,7 +54,7 @@ test("undoing a paste makes the cut live again, so Ctrl+V can put the frames els
     expect(await filenames(page)).toEqual(["2.jpg", "3.jpg", "4.jpg", "0.jpg", "1.jpg", "5.jpg"])
     expect(await page.evaluate(() => playback.hud.grid.clipboard)).toBeNull()
 
-    await page.keyboard.press("Control+Alt+z")
+    await page.keyboard.press("Control+z")
     expect(await filenames(page)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
     // the badge and the clipboard agree: the frames are on the clipboard again, greyed as cut
     await expect(badge(page)).toHaveText("2 frames to move")
@@ -71,10 +71,10 @@ test("undoing a paste makes the cut live again, so Ctrl+V can put the frames els
     expect(await page.locator("#hud-grid frame-preview.cut").count()).toBe(0)
 
     // undo → live cut again; redo → moved and the clipboard spent again
-    await page.keyboard.press("Control+Alt+z")
+    await page.keyboard.press("Control+z")
     expect(await filenames(page)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
     expect(await page.evaluate(() => playback.hud.grid.clipboard?.cut)).toBe(true)
-    await page.keyboard.press("Control+Alt+Shift+z")
+    await page.keyboard.press("Control+Shift+z")
     expect(await filenames(page)).toEqual(["2.jpg", "0.jpg", "1.jpg", "3.jpg", "4.jpg", "5.jpg"])
     expect(await page.evaluate(() => playback.hud.grid.clipboard)).toBeNull()
     await expect(badge(page)).toHaveText("2 frames selected")
@@ -85,7 +85,7 @@ test("undoing a paste does not overwrite a newer clipboard", async ({ page }) =>
     await go(page, 3)
     await page.keyboard.press("Control+v")
     await page.evaluate(() => { playback.goToFrame(5); playback.hud.grid.clearSelection(); playback.hud.grid.copySelection() })
-    await page.keyboard.press("Control+Alt+z")
+    await page.keyboard.press("Control+z")
     expect(await page.evaluate(() => playback.hud.grid.clipboard?.cut)).toBe(false) // the copy of 5.jpg stays
 })
 
@@ -130,7 +130,7 @@ test("undoing a copy-paste drops the clones from the selection", async ({ page }
     await go(page, 2)
     await page.keyboard.press("Control+v")
     expect(await selection(page)).toEqual([3])
-    await page.keyboard.press("Control+Alt+z")
+    await page.keyboard.press("Control+z")
     expect(await filenames(page)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"])
     expect(await selection(page)).toEqual([])
     expect(await cursor(page)).toBe(2)
@@ -172,6 +172,6 @@ test("a pinned section ribbon gets the marker instead, and the paste lands there
     expect(await filenames(page)).toEqual(["0.jpg", "1.jpg", "2.jpg", "3.jpg", "0.jpg", "4.jpg", "5.jpg", "0.jpg"])
 
     // undo restores the pin as it was before the paste
-    await page.keyboard.press("Control+Alt+z")
+    await page.keyboard.press("Control+z")
     expect(await ribbonMarkers(page)).toEqual(["B"])
 })

@@ -260,7 +260,7 @@ test.describe("editing: Enter, Delete, Shift+Delete in the edited element", () =
 
         await page.keyboard.press("Escape") // stop editing
         await expect(page.locator("main li").nth(1)).not.toBeFocused()
-        await page.keyboard.press("Control+Alt+z")
+        await page.keyboard.press("Control+z")
         expect(await items(page)).toEqual(["first", "second"])
     })
 

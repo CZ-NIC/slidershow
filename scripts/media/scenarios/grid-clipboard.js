@@ -3,7 +3,7 @@ const { tripSections } = require("../demo-files")
 
 /** docs/organizing.md (Multi-selection: copy / cut / paste) — Shift+Arrow picks two frames, Ctrl+X cuts
  * them, a glowing marker then shows where Ctrl+V would put them as the cursor moves; the pasted frames
- * stay selected, and Ctrl+Alt+Z (undo) puts them back – and onto the clipboard again.
+ * stay selected, and Ctrl+Z (undo) puts them back – and onto the clipboard again.
  * The two cut are Lipari's harbour and marina; they land in Prague.
  * The ready-made trip from demo-files.js, without Countryside (Prague, Lipari, Garden). */
 module.exports = () => withPage("grid-clipboard", { record: true }, async page => {
@@ -26,6 +26,6 @@ module.exports = () => withPage("grid-clipboard", { record: true }, async page =
         step("ArrowUp"),
         step("ArrowLeft", 1200),
         { caption: "Ctrl+V – the pasted frames stay selected", before: 300, after: 1600, action: once(["Control", "v"]) },
-        { caption: "Ctrl+Alt+Z (undo) puts them back – onto the clipboard too", before: 300, after: 1800, action: once(["Control", "Alt", "z"]) },
+        { caption: "Ctrl+Z (undo) puts them back – onto the clipboard too", before: 300, after: 1800, action: once(["Control", "z"]) },
     ])
 })

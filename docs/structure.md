@@ -68,7 +68,7 @@ An element affected by an attribute searches for it amongst its own or its ances
 
 ### The properties panel
 
-<kbd>Alt+P</kbd> (editing mode) opens a panel listing every `sli-*` property of the current frame – its media, the `<article>`, each `<section>` around it and the `<main>`, one tab per level (switch them with <kbd>Alt+PageUp</kbd>/<kbd>Alt+PageDown</kbd>). An empty field shows the inherited value as its placeholder; a value set right on the element is outlined, the × next to it removes it. Every edit is one undoable step (<kbd>Ctrl+Alt+Z</kbd>).
+<kbd>Alt+P</kbd> (editing mode) opens a panel listing every `sli-*` property of the current frame – its media, the `<article>`, each `<section>` around it and the `<main>`, one tab per level (switch them with <kbd>Alt+PageUp</kbd>/<kbd>Alt+PageDown</kbd>). An empty field shows the inherited value as its placeholder; a value set right on the element is outlined, the × next to it removes it. Every edit is one undoable step (<kbd>Ctrl+Z</kbd>).
 
 <video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/properties.webm" title="The properties panel: filtering, a drop-down switching the backdrop off live, the × removing it"></video>
 

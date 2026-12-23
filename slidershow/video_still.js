@@ -140,7 +140,8 @@ class VideoStill {
             if (!wanted() || cached()) { // not wanted any more, or done meanwhile by another tile of the frame
                 return cached()
             }
-            const own = !key && file ? URL.createObjectURL(file) : null
+            // a dragged-in file: its `sli-src` is only its name, the content is in the File
+            const own = file ? URL.createObjectURL(file) : null
             const cut = frame.getVideoCut(frame.$actor)
             let bitmaps = null
             for (const src of [own || key, ...Frame.get_fallback_src(frame.$actor)].filter(Boolean)) {
@@ -218,8 +219,9 @@ class VideoStill {
             const $actor = frame.$actor
             const key = VideoStill.key($actor)
             const file = /** @type {?File} */ ($actor.data("file"))
-            // a dragged-in file not loaded yet: an object URL just points at the file on the disk
-            const own = !key && file ? URL.createObjectURL(file) : null
+            // a dragged-in file: its `sli-src` is only its name (the key), so read the File itself – an object
+            // URL just points at the file on the disk
+            const own = file ? URL.createObjectURL(file) : null
             const sources = [own || key, ...Frame.get_fallback_src($actor)].filter(Boolean)
             for (const src of sources) {
                 const ok = await this._open(frame, src, still)

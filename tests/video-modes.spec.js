@@ -165,6 +165,23 @@ test("play: under the mouse the video plays at once, muted, from its still", asy
     expect(errors).toEqual([])
 })
 
+test("film: a dragged-in video is read from its file, not from its bare name", async ({ page }) => {
+    const errors = await open(page, "", { grid: false })
+    // a dropped file keeps only its name in sli-src (nothing of that name lies beside the page) and its content in data("file")
+    await page.evaluate(async () => {
+        const $video = playback.$articles.eq(0).find("video")
+        const blob = await (await fetch($video.attr("src"))).blob()
+        $video.attr("sli-src", "dropped-video.mp4").data("file", new File([blob], "dropped-video.mp4", { type: blob.type }))
+    })
+    await page.evaluate(() => playback.hud.toggle_grid())
+    await settled(page)
+    for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Alt+i") // auto → scrub → play → film
+    }
+    await expect(tile(page, 0).locator("canvas.sli-video-film")).toHaveCount(1)
+    expect(errors).toEqual([])
+})
+
 test("film: four shots in a mosaic, worked out only for the tiles on screen", async ({ page }) => {
     const errors = await open(page, "", { extra: 10 })
     await page.evaluate(() => playback.hud.grid.changeColumnsCount(2 - GRID_COLUMNS)) // two big columns: few tiles on screen

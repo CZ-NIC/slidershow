@@ -192,7 +192,7 @@ The primitives `narrate()` is built on, still available directly:
   (`tile_scaler.js`); a tile keeps a spinner until its copy is ready, well after `.loading` is gone. Waiting
   only for `.loading` let clips start on spinners. A clip that opens the grid mid-way (Enter, `g`) can open
   and close it once unseen before `markVideoStart()` so the tiles are ready (`grid-enter-escape.js`).
-- **The undo key is <kbd>Ctrl+Alt+Z</kbd>,** not Ctrl+Z – a plain Ctrl+Z in a clip silently does nothing.
+- **The undo key is <kbd>Ctrl+Z</kbd>,** but in a text field it undoes the typing only – use <kbd>Ctrl+Alt+Z</kbd> there.
 - **Known-bad source files**: `demo-files.js` exports `KNOWN_BAD_EXIF`, filenames whose malformed EXIF
   crashes exif-js (`window.onerror` in `launch.js` then surfaces it as a visible "Uncaught RangeError"
   toast in the recording). Filter them out of any new slice of `randomPhotos` – see

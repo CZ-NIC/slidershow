@@ -59,7 +59,7 @@ Browsers allow you to specify the [playback range](https://developer.mozilla.org
 
 Example: `<video src="myvideo.mp4#t=10"></video>` will start playing at time 10 s.
 
-Use the property panel (<kbd>Alt+P</kbd>) to help you, or mark the start/end while the video plays: <kbd>Alt+,</kbd> sets the start to the current playback time, <kbd>Alt+.</kbd> sets the end. Both are undoable (<kbd>Ctrl+Alt+Z</kbd>).
+Use the property panel (<kbd>Alt+P</kbd>) to help you, or mark the start/end while the video plays: <kbd>Alt+,</kbd> sets the start to the current playback time, <kbd>Alt+.</kbd> sets the end. Both are undoable (<kbd>Ctrl+Z</kbd>).
 
 <video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/video-cut.webm" title="Trimming a clip's playback range via the sli-video-cut property panel field"></video>
 
@@ -114,7 +114,7 @@ pill, so you tune them with the moment they describe still on screen. The row ho
 **jump to**, **rate**, **pause**, the sound and the transition-duration of the zoom, plus a remove
 button; double-clicking the pill removes the point outright. Times go to the hundredth of a second,
 so a cut lands on the frame you mean. Every change is undoable
-(<kbd>Ctrl+Alt+Z</kbd>) on its own.
+(<kbd>Ctrl+Z</kbd>) on its own.
 
 While a point is being edited this way, the video follows it: zoom/pan/rotate the video and the view
 is written into the point's `point:` rule. Click the pill again (or anywhere outside) to finish – the

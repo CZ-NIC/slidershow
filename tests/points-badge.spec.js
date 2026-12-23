@@ -135,7 +135,7 @@ test("double-clicking a pill removes the point, undoably", async ({ page }) => {
     await expect(page.locator("#hud-points " + POINT)).toHaveCount(2)
 })
 
-test("undoing by keyboard while a point is being edited really undoes it", async ({ page }) => {
+for (const key of ["Control+Alt+z", "Control+z"]) test(`undoing by ${key} while a point is being edited really undoes it`, async ({ page }) => {
     await start(page)
     const points = () => page.evaluate(() => playback.frame.$actor.attr("sli-step-points"))
 
@@ -145,10 +145,13 @@ test("undoing by keyboard while a point is being edited really undoes it", async
     await transition.dispatchEvent("change")
     expect(JSON.parse(await points())[0]).toEqual([10, 20, 2, 2.5])
 
-    // WebHotkeys runs a shortcut by clicking its HUD button, so Ctrl+Alt+Z's own click reaches the
+    // WebHotkeys runs a shortcut by clicking its HUD button, so Ctrl+Z's own click reaches the
     // click-away listener right after the undo – which used to save the pre-undo points straight
     // back over it, leaving the pills and the attribute disagreeing.
-    await page.keyboard.press("Control+Alt+z")
+    if (key === "Control+z") { // in the field it would undo the typing only
+        await transition.evaluate(el => el.blur())
+    }
+    await page.keyboard.press(key)
     await expect.poll(async () => JSON.parse(await points())[0]).toEqual([10, 20, 2])
     await expect(page.locator("#hud-points " + POINT).first()).toHaveText("[10,20,2]")
 })

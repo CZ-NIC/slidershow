@@ -490,3 +490,32 @@ test("the tag-names badge opens the tag naming dialog", async ({ page }) => {
     await expect(page.locator(".ZebraDialog")).toBeVisible()
     expect(errors).toEqual([])
 })
+
+test("Ctrl+Z in a field undoes the typing only; Ctrl+Alt+Z undoes the change, Ctrl+Z does outside the field", async ({ page }) => {
+    const errors = await start(page)
+    const duration = () => page.evaluate(() => $("#a1").attr("sli-duration"))
+    const input = field(page, "duration", "ARTICLE")
+    await input.fill("4")
+    await input.press("Tab") // `change`
+    await expect.poll(duration).toBe("4")
+
+    await input.focus()
+    await page.keyboard.press("End")
+    await page.keyboard.type("5")
+    await expect(input).toHaveValue("45")
+    await page.keyboard.press("Control+z")
+    await expect(input).toHaveValue("4")
+    expect(await duration()).toBe("4") // the presentation is untouched
+
+    await page.keyboard.press("Control+Alt+z")
+    await expect.poll(duration).toBe("1")
+
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur())
+    for (const redo of ["Control+y", "Control+Shift+z", "Control+Alt+Shift+z"]) {
+        await page.keyboard.press(redo)
+        await expect.poll(duration).toBe("4")
+        await page.keyboard.press("Control+z")
+        await expect.poll(duration).toBe("1")
+    }
+    expect(errors).toEqual([])
+})

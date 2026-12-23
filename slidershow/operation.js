@@ -908,8 +908,9 @@ class Operation {
                 pl.debug = !pl.debug
             }]],
             [
-                ["Ctrl+Alt+z", "⟲", "Undo change", () => pl.changes.undo(), "undo"],
-                ["Ctrl+Alt+Shift+z", "⟳", "Redo change", () => pl.changes.redo(), "redo"],
+                // a text field keeps Ctrl+Z/Y for its own typing, the Alt variants work from within it too
+                [["Ctrl+z", "Ctrl+Alt+z"], "⟲", "Undo change", () => pl.changes.undo(), "undo"],
+                [["Ctrl+Shift+z", "Ctrl+y", "Ctrl+Alt+Shift+z"], "⟳", "Redo change", () => pl.changes.redo(), "redo"],
                 ["j", "🎞️", "Thumbnails", () => pl.hud.toggle_thumbnails()],
                 ["g", "▦", "Grid", () => pl.hud.toggle_grid()],
                 ["Alt+p", "⚙️", "Properties", () => pl.hud.toggle_properties()],

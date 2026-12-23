@@ -5,6 +5,7 @@
 ### Keys
 * feat: <kbd>Escape</kbd> closes the innermost open thing, one per press (edited text, palette, menu, properties panel, zoomed photo, grid clipboard/selection/pinned section); with nothing left it opens the grid, and in the grid it returns to the frame it was opened from. <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor
 * enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
+* enh: <kbd>Ctrl+Z</kbd> undoes, <kbd>Ctrl+Shift+Z</kbd> or <kbd>Ctrl+Y</kbd> redoes; in a text field they undo the typing, <kbd>Ctrl+Alt+Z</kbd> / <kbd>Ctrl+Alt+Shift+Z</kbd> keep working everywhere
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
 * fix: keys no longer leak where they don't belong – the splash screen, dialogs and the grid keep them from the presentation behind (a frame deleted unseen), and a letter, arrow or <kbd>Enter</kbd> in a form control of the properties panel or the points badge belongs to that control
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
