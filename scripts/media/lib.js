@@ -15,7 +15,9 @@ const presenterUrl = () => "file://" + path.join(REPO_ROOT, "presenter.html")
 const pageCreatedAt = new WeakMap()
 const videoTrimSeconds = new WeakMap()
 
-async function withPage(name, { record } = {}, fn) {
+/** `crf` / `width`: a heavier squeeze for a clip full of fine moving detail (a panorama sliding over a
+ * hillside, a crossfade between photos), which at the default 1280px/CRF 34 runs to several MB. */
+async function withPage(name, { record, crf, width } = {}, fn) {
     fs.mkdirSync(OUT_DIR, { recursive: true })
     const browser = await chromium.launch()
     const rawVideoDir = record ? fs.mkdtempSync(path.join(require("os").tmpdir(), "slidershow-media-")) : undefined
@@ -38,7 +40,7 @@ async function withPage(name, { record } = {}, fn) {
     if (record) {
         const raw = await page.video().path()
         const out = path.join(OUT_DIR, `${name}.webm`)
-        compressVideo(raw, out, videoTrimSeconds.get(page))
+        compressVideo(raw, out, videoTrimSeconds.get(page), { crf, width })
         fs.rmSync(rawVideoDir, { recursive: true, force: true })
         return out
     }
@@ -47,7 +49,7 @@ async function withPage(name, { record } = {}, fn) {
 /** VP9/CRF re-encode: cuts Playwright's raw capture down to a size sane for a docs site. `trimSeconds`
  * (from markVideoStart()) drops a leading slice of dead footage – e.g. the brief real menu/upload flash
  * from openWithFiles() – before the interesting part of a scenario begins. */
-function compressVideo(rawPath, outPath, trimSeconds) {
+function compressVideo(rawPath, outPath, trimSeconds, { crf = 34, width } = {}) {
     const args = ["-y"]
     if (trimSeconds) {
         args.push("-ss", trimSeconds.toFixed(2))
@@ -55,7 +57,8 @@ function compressVideo(rawPath, outPath, trimSeconds) {
     args.push(
         "-i", rawPath,
         "-an", // the app has no meaningful audio track to keep
-        "-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0", "-deadline", "good",
+        ...(width ? ["-vf", `scale=${width}:-2`] : []),
+        "-c:v", "libvpx-vp9", "-crf", String(crf), "-b:v", "0", "-deadline", "good",
         outPath,
     )
     execFileSync("ffmpeg", args, { stdio: "inherit" })
@@ -90,10 +93,12 @@ async function openWithFiles(page, filePaths) {
  * jQuery UI's own drag-start hit-testing then sometimes latches onto a DIFFERENT thumbnail than the one
  * the cursor is actually sitting on (verified: cursor visually on frame 0, `.ui-draggable-dragging` ends
  * up on frame 3). Always call this before computing thumbnail positions or dragging in the grid. */
-async function waitForGridSettled(page) {
+async function waitForGridSettled(page, timeout = 30000) {
+    // `.scaling` too: since the grid draws big photos as small copies (tile_scaler.js), a tile keeps a
+    // spinner until its copy is ready, well after `.loading` is gone – recording then shows spinners.
     await page.waitForFunction(
-        () => document.querySelectorAll("#hud-grid frame-preview.loading").length === 0,
-        { timeout: 10000 },
+        () => document.querySelectorAll("#hud-grid frame-preview.loading, #hud-grid frame-preview.scaling").length === 0,
+        { timeout },
     )
 }
 
@@ -137,6 +142,42 @@ ${articles}
     const file = path.join(dir, "presentation.html")
     fs.writeFileSync(file, html)
     return "file://" + file
+}
+
+/** Opens a hand-written presentation: `mainHtml` is the inner HTML of `<main>` (sections, articles,
+ * maps…), `mainAttrs` its attributes. With `sli-start` (the default) it skips the splash and lands in
+ * playback. For multi-section/map/attribute demos that the file-intake path can't build.
+ * Same caveat as openPresentation(): no wheel-zoom or pixel-position math on these frames. Media paths
+ * are plain file:// URLs, so EXIF is not readable (CORS) – fine for anything that doesn't sort by date. */
+async function openCustomPresentation(page, mainHtml, { mainAttrs = "sli-start", title = "Trip", head = "" } = {}) {
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>${title}</title>
+    <script src="file://${path.join(REPO_ROOT, "slidershow", "slidershow.js")}"></script>
+    ${head}
+</head>
+<body>
+    <main ${mainAttrs}>
+${mainHtml}
+    </main>
+</body>
+</html>
+`
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "slidershow-fixture-"))
+    const file = path.join(dir, "presentation.html")
+    fs.writeFileSync(file, html)
+    await page.goto("file://" + file)
+    await page.locator("main article, main article-map").first().waitFor({ state: "attached" })
+}
+
+/** Types `text` visibly, letter by letter, with its own key badge – for naming a section etc. */
+async function typeText(page, text, delayMs = 90) {
+    await page.evaluate(t => window.__media?.keys([t]), `⌨ ${text}`)
+    await page.keyboard.type(text, { delay: delayMs })
+    await page.waitForTimeout(250)
+    await page.evaluate(() => window.__media?.keys(null))
 }
 
 async function openPresentation(page, filePaths, opts) {
@@ -222,6 +263,19 @@ function installOverlayScript() {
             caption.style.transition = text ? "none" : "opacity 1s ease"
             caption.style.opacity = text ? "1" : "0"
         },
+        /** Moves the caption (and its key badges) to another corner – "bottom-left" (default),
+         * "bottom-right" or "top-left" – for a clip whose action happens where the caption sits (the
+         * grid's "Drop here" bar at the bottom centre, the video points strip…). */
+        captionAt(place, offset = 24) {
+            const [v, h] = (place || "bottom-left").split("-")
+            for (const el of [caption, keys]) {
+                el.style.top = el.style.bottom = el.style.left = el.style.right = ""
+                el.style[h] = "24px"
+            }
+            caption.style[v] = `${offset}px`
+            keys.style[v] = `${offset + 54}px`
+            keys.style.justifyContent = h === "right" ? "flex-end" : ""
+        },
         cursor(x, y) {
             cursor.style.transform = `translate(${x}px,${y}px)`
             cursor.style.opacity = "1"
@@ -277,6 +331,10 @@ function installOverlayScript() {
 /** Shows an on-screen caption (bottom-left) so a silent screen recording still communicates what action
  * is about to happen. Call again with a new string to replace it, or "" to clear it. */
 const caption = (page, text) => page.evaluate(text => window.__media?.caption(text), text)
+
+/** Moves the captions to "bottom-right", "top-left" or back to "bottom-left"; `offset` px from that edge
+ * (default 24) lifts them above something at the very edge. */
+const captionAt = (page, place, offset) => page.evaluate(([place, offset]) => window.__media?.captionAt(place, offset), [place, offset])
 
 /** A visible beat of stillness before the next action, so a viewer has time to read the caption and
  * register the scene before something moves. */
@@ -497,7 +555,7 @@ async function narrate(page, steps) {
 
 module.exports = {
     REPO_ROOT, OUT_DIR, VIEWPORT, presenterUrl,
-    withPage, openWithFiles, openPresentation, screenshot, markVideoStart, waitForGridSettled, openGridSilently,
+    withPage, openWithFiles, openPresentation, openCustomPresentation, typeText, screenshot, markVideoStart, waitForGridSettled, openGridSilently,
     wakeControlIcons,
-    caption, beat, moveMouse, click, wheel, drag, dropFilesOnto, dropFilesFromSide, pressKeys, narrate,
+    caption, captionAt, beat, moveMouse, click, wheel, drag, dropFilesOnto, dropFilesFromSide, pressKeys, narrate,
 }

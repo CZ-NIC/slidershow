@@ -6,7 +6,7 @@ const { RANDOM_SUBDIR } = require("../demo-files")
  * in the top-right corner, with a "+" to add one without opening the property panel.
  * Fixed photo: nahodny_fotecky/20260719_194735.jpg (vintage cream Fiat 500; see photos.json).
  * Key interactions: Alt+E, wheel-zoom, click "+" in the badge (3×), click a pill to reveal its transition/duration row. */
-module.exports = () => withPage("points-badge", { record: true }, async page => {
+module.exports = () => withPage("points-badge", { record: true, crf: 40, width: 960 }, async page => {
     await openWithFiles(page, [path.join(RANDOM_SUBDIR, "20260719_194735.jpg")])
     await page.locator("main article").first().waitFor()
     await page.waitForTimeout(400)

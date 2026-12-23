@@ -70,6 +70,8 @@ An element affected by an attribute searches for it amongst its own or its ances
 
 <kbd>Alt+P</kbd> (editing mode) opens a panel listing every `sli-*` property of the current frame – its media, the `<article>`, each `<section>` around it and the `<main>`, one tab per level (switch them with <kbd>Alt+PageUp</kbd>/<kbd>Alt+PageDown</kbd>). An empty field shows the inherited value as its placeholder; a value set right on the element is outlined, the × next to it removes it. Every edit is one undoable step (<kbd>Ctrl+Alt+Z</kbd>).
 
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/properties.webm" title="The properties panel: filtering, a drop-down switching the backdrop off live, the × removing it"></video>
+
 * The filter at the top is focused when the panel opens: type to find a property, <kbd>↓</kbd> or <kbd>Enter</kbd> goes to the first one.
 * <kbd>↑</kbd>/<kbd>↓</kbd> move between the fields (<kbd>Ctrl+↑</kbd>/<kbd>Ctrl+↓</kbd> from a list or a textarea). <kbd>Space</kbd> and <kbd>Enter</kbd> act on the focused button, group heading or list – they never move the presentation on.
 * A property with its own shortcut carries it as a badge – click it to run the shortcut (ex. <kbd>r</kbd> rotates, <kbd>Shift+B</kbd> cycles the backdrop). Changes made by a shortcut show in the panel at once.
@@ -220,6 +222,8 @@ Auto-forward can also be set live with <kbd>Shift+Alt+f</kbd>, and a thin **coun
 * `fade` – a crossfade: the old frame fades into the new one, regardless of where the frames lie on the canvas ([`sli-spread-frames`](#sli-spread-frames) is a separate thing – the layout). The HUD does not fade. The crossfade waits for the new frame's photo (and its [blurred backdrop](images.md#blurred-backdrop-sli-backdrop)) to be loaded, at most 0.3 s.
 * `none` – an instant jump.
 
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/transition.webm" title="A section crossfading its frames, the next one flying over the canvas"></video>
+
 Like any property it is inherited `<main>` → `<section>` → `<article>`, and it is the **target** frame's value that counts – going back as well as forward. An unknown value means `move`; the deprecated `scroll-down` means `none`.
 
 ```html
@@ -299,6 +303,8 @@ On `<main>`: one of `dim` (default), `hide`, `show` or `lock` – how frames mat
 You may use HTML comments just before the frame or as the first frame child. Markdown syntax is supported. These will be displayed in the [auxiliary window](organizing.md#auxiliary-window) while presenting.
 
 Notes can be written from the app too, no hand-editing needed: the *notes* field at the top of the properties panel (<kbd>Alt+P</kbd>), or the roomier "Presenter's notes…" dialog (<kbd>Alt+Shift+N</kbd> in editing mode, <kbd>Alt+E</kbd>). Either way the text ends up in the very same HTML comment, so it survives an export. Emptying the field removes the comment. A frame with notes shows a small 📝 in the bottom-left corner of its tile in the grid and the thumbnail ribbon; hover it to read the notes' first line.
+
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/notes.webm" title="Writing presenter's notes with Alt+Shift+N and finding them by the notes badge in the grid"></video>
 
 Before the frame:
 

@@ -37,4 +37,16 @@ const mixed = (photoCount = 3, videoCount = 1) => [
     ...randomPhotos.slice(0, photoCount),
 ]
 
-module.exports = { SOURCE_DIR, RANDOM_SUBDIR, curatedPhotos, curatedVideos, randomPhotos, mixed, KNOWN_BAD_EXIF }
+/** A ready-made trip of named sections (`<section sli-name>` of `<article><img>`), four photos each, for
+ * openCustomPresentation() – the grid section clips need sections with names that fit their photos. */
+const TRIP = {
+    Prague: ["20260701_145123.jpg", "20260618_112440.jpg", "20260618_201110.jpg", "20260617_125303.jpg"], // tram, tower, angel, goulash
+    Lipari: ["20260721_125807.jpg", "20260722_150227.jpg", "20260719_193254.jpg", "20260718_164503.jpg"], // island, schooner, harbour, marina
+    Garden: ["20260719_194457.jpg", "20260719_195214.jpg", "20260719_194735.jpg", "20260719_195712.jpg"], // flowers, cactus, Fiat, dog sign
+    Countryside: ["20260610_083025.jpg", "20260418_084039.jpg", "20260304_164938.jpg", "20260504_132330.jpg"], // horses, village, pond, ruins
+}
+const tripSections = (names = Object.keys(TRIP)) => names.map(name => `        <section sli-name="${name}">
+${TRIP[name].map(f => `            <article><img src="file://${path.join(RANDOM_SUBDIR, f)}"></article>`).join("\n")}
+        </section>`).join("\n")
+
+module.exports = { TRIP, tripSections, SOURCE_DIR, RANDOM_SUBDIR, curatedPhotos, curatedVideos, randomPhotos, mixed, KNOWN_BAD_EXIF }

@@ -74,11 +74,15 @@ Put a `<figcaption>` next to the image (or video) to show a caption over the bot
 </article>
 ```
 
+The [clip in the next section](#blurred-backdrop-sli-backdrop) ends with a caption.
+
 In the grid overview, a photo's tile does not show its caption (it would bury the tile); a frame with further content is previewed as a whole, caption included.
 
 ## Blurred backdrop (`sli-backdrop`)
 
 A photo whose shape differs from the screen's – typically a portrait photo on a landscape projector – does not sit between black bars: the empty space is filled with a blurred, darkened copy of the photo. It belongs to the frame, so it moves and fades together with it.
+
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/backdrop.webm" title="A portrait photo with a blurred backdrop, Shift+B switching it off and on, then a figcaption"></video>
 
 * `auto` (default) – behind every photo frame (a frame holding just its photo, a [caption](#caption) aside), not behind a slide of your own layout, a video or a map
 * `blur` – behind any frame with an image, slides of your own layout too
@@ -98,6 +102,8 @@ It costs next to nothing: the photo (its [thumbnail](#thumbnail-preview-sli-thum
 
 ### `sli-panorama`
 A photo much wider than the screen is first shown filling the screen and slowly panned along, then zoomed out to the whole of it. A tall photo can be panned from top to bottom the same way, on request. This delays the `<article>`'s [`sli-duration`](structure.md#sli-duration). The panorama is not a step: Space or a click on the photo skips it, an arrow goes straight on to the next frame. It is planned for the current window, so a window resize plans it anew; a PDF export shows the whole photo.
+
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/panorama.webm" title="A wide photo panned along and then shown whole; a tall one panned top to bottom"></video>
 
 The value is a list of tokens, each optional, in any order:
 

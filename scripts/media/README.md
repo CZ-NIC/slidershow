@@ -89,6 +89,11 @@ short interaction and let `withPage(name, { record: true }, ...)` capture+compre
   the fixture-based opener with otherwise identical zoom code – only the opener differed. If you need a
   flash-free playback opener again, trim `openWithFiles()` with `markVideoStart()` instead of bypassing
   the real intake pipeline.
+- **`openCustomPresentation(page, mainHtml, { mainAttrs, title })`** — writes a hand-made presentation
+  (the inner HTML of `<main>`; `sli-start` by default, so it lands in playback) and opens it. For what the
+  file intake cannot build: named sections (`demo-files.js`'s `tripSections()` – Prague, Lipari, Garden,
+  Countryside), `<article-map>` journeys, `sli-*` attributes, `<figcaption>`. Same caveat as above: no
+  wheel-zoom or pixel math on its frames, and EXIF is unreadable from `file://` (no date sorting).
 - **`openGridSilently(page)`** — presses "g", waits for the grid to load+settle, no caption/key badge.
   Only `grid-overview.webm` narrates opening the grid itself; every other grid/multiselect/tagging
   scenario should call this **before** `markVideoStart(page)`, so the keypress lands in the trimmed
@@ -120,6 +125,13 @@ await narrate(page, [
 - Drop to the hand-written `caption()`/`beat()` form (still exported, nothing wrong with it) when a step
   doesn't fit the "caption, pause, one action, pause" shape — e.g. the very first pause before anything
   has appeared yet, or when you need a computed value (a `boundingBox()`) between two narrate() calls.
+
+- **`typeText(page, text)`** types visibly, letter by letter, with a ⌨ badge – naming a section, writing notes.
+- **`captionAt(page, "bottom-right" | "top-left" | "bottom-left", offset)`** moves the caption away from where
+  the action is (the grid's *Drop here* bar spans the bottom centre: `captionAt(page, "bottom-right", 70)`).
+- **`withPage(name, { record: true, crf: 40, width: 960 }, …)`** squeezes a clip harder: fine detail in motion
+  (a panorama over a hillside, a map flight, crossfading photos) runs to 3–8 MB at the default 1280px/CRF 34.
+  Keep a clip under ~3 MB.
 
 The primitives `narrate()` is built on, still available directly:
 
@@ -176,6 +188,11 @@ The primitives `narrate()` is built on, still available directly:
   give any single discrete-but-consequential keypress (not a held arrow-crawl) a generous hold, ~400ms,
   when it's wrapped in `withPage(..., { record: true }, ...)`. If a scenario's action visibly "does
   nothing" only in the recorded output, suspect this before suspecting the app.
+- **`waitForGridSettled()` waits for `.scaling` too.** The grid draws big photos as small copies
+  (`tile_scaler.js`); a tile keeps a spinner until its copy is ready, well after `.loading` is gone. Waiting
+  only for `.loading` let clips start on spinners. A clip that opens the grid mid-way (Enter, `g`) can open
+  and close it once unseen before `markVideoStart()` so the tiles are ready (`grid-enter-escape.js`).
+- **The undo key is <kbd>Ctrl+Alt+Z</kbd>,** not Ctrl+Z – a plain Ctrl+Z in a clip silently does nothing.
 - **Known-bad source files**: `demo-files.js` exports `KNOWN_BAD_EXIF`, filenames whose malformed EXIF
   crashes exif-js (`window.onerror` in `launch.js` then surfaces it as a visible "Uncaught RangeError"
   toast in the recording). Filter them out of any new slice of `randomPhotos` – see

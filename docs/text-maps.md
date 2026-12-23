@@ -31,6 +31,8 @@ These map-related attributes help you display the HUD / fullscreen map.
 
 A frame and the frames nested in it are one journey: the map shows the way from its first place up to the current frame. The map is always drawn from the position – going back removes the last part of the way, a jump from the grid or a reload in the middle shows everything that leads there.
 
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/map-journey.webm" title="The journey below: by car to Munich, flights to Lisbon and Cape Verde, the whole way at the end"></video>
+
 ```html
 <article-map sli-places="Prague" sli-map-via="car" sli-map-markers sli-map-zoom="6">
     <article-map sli-places="Munich"></article-map>

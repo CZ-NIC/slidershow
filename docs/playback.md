@@ -6,6 +6,8 @@ There is a variety of keyboard shortcuts. Click the menu button in the top right
 
 The grid overview is the home screen. <kbd>Esc</kbd> closes the innermost thing that is open, one per press – a text field being edited, the command palette, the menu, the properties panel, a zoomed-in photo, the grid's clipboard, selection and pinned section – and when there is nothing left to close, it leads to the grid; in the grid it returns to the frame you came from. <kbd>Enter</kbd> toggles between the frame and the grid: during the presentation it opens the grid on the current frame, in the grid it enters the frame under the cursor. The same holds in the kiosk mode (the grid pauses the auto-forward, closing it resumes it) and from the [auxiliary window](organizing.md), which forwards every key to the projector.
 
+<video autoplay controls muted loop playsinline width="640" src="https://cdn.jsdelivr.net/gh/CZ-NIC/slidershow-assets@main/grid-enter-escape.webm" title="Enter opening the grid and entering a frame, Escape returning and closing the zoom first"></video>
+
 * Next frame: <kbd>Right</kbd>, <kbd>PageDown</kbd>, <kbd>n</kbd>, <kbd>Space</kbd>
 * Previous frame: <kbd>Left</kbd>, <kbd>PageUp</kbd>, <kbd>p</kbd>
 * Video: Adjust speed by <kbd>Numpad +/-</kbd>

@@ -6,86 +6,63 @@
 * feat: <kbd>Escape</kbd> closes the innermost open thing, one per press (edited text, palette, menu, properties panel, zoomed photo, grid clipboard/selection/pinned section); with nothing left it opens the grid, and in the grid it returns to the frame it was opened from. <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor
 * enh: the menu ☰ moved to <kbd>F10</kbd> and <kbd>Alt+H</kbd>; "Show splashscreen" is <kbd>Alt+Shift+M</kbd>, "Rename presentation…" is <kbd>F2</kbd>
 * enh: embed – Escape leads frame → grid → close; picker mode reports a new `cancelled` event on Escape/✕/Back, <kbd>Enter</kbd> confirms
-* fix: the splash screen, dialogs and the grid no longer let keys through to the presentation behind them (a frame deleted unseen, a dialog closing the grid)
-* fix: arrow keys in a text field, number, drop-down or other form control (e.g. in the properties panel) no longer move a zoomed-in photo
-* fix: <kbd>Z</kbd>, <kbd>Shift+Z</kbd> and <kbd>Shift+X</kbd> zoom into the middle of a picture that does not fill the frame (a screenshot below a title) instead of flying off to its corner
-* fix: clicking a picture revealed by a step (`sli-step`) zooms into the clicked point instead of flying the picture off the screen
-* enh: <kbd>Z</kbd> zooms a picture by as much as its resolution is worth – a photo still 5×, a screenshot only 2–5×; <kbd>Shift+Z</kbd> and <kbd>Shift+X</kbd> step proportionally less too, and no longer slow down to a crawl after scrolling on a touchpad
-* fix: a letter key or <kbd>Enter</kbd> on a button, checkbox or drop-down of the properties panel or the points badge belongs to that control – it no longer triggers a presentation shortcut (<kbd>m</kbd> toggling the map, …)
-* fix: <kbd>Delete</kbd> in the grid removes the whole selection even when editing mode was switched on with the grid open
+* fix: keys no longer leak where they don't belong – the splash screen, dialogs and the grid keep them from the presentation behind (a frame deleted unseen), and a letter, arrow or <kbd>Enter</kbd> in a form control of the properties panel or the points badge belongs to that control
 * fix: editing – <kbd>Enter</kbd> in a list item inserts the next item again, <kbd>Delete</kbd>/<kbd>Shift+Delete</kbd> remove an emptied/edited element again
 
-### Grid
-* feat: new sections without the menus – drag a photo onto the *Drop here to put it into a new section* bar at the bottom of the grid, or press the 🗂 button in the selection bar (<kbd>Alt+X</kbd>); <kbd>Alt+Shift+X</kbd> splits a section at the current photo. The new section lands right after the original one with its name ready to type; a section left empty stays, with its name, to be refilled or deleted by hand
-* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a small ▶ badge; a video without a `sli-thumb` image shows a real shot from 10 % into the video (or into its cut) instead of a camera icon, without loading whole videos and slowing the grid down
-* feat: <kbd>Alt+I</kbd> cycles how video thumbnails behave: *auto* (the thumbnail; under the mouse the video follows the pointer, and plays muted once the mouse rests), *scrub*, *play*, *four shots* of each video, or just the *thumbnail* (the default with the data saver on). The presenter's window has its own choice – its ▶ button or <kbd>Alt+Shift+I</kbd>
+### Zoom
+* enh: <kbd>Z</kbd> zooms a picture by as much as its resolution is worth – a photo still 5×, a screenshot only 2–5×; <kbd>Shift+Z</kbd> and <kbd>Shift+X</kbd> step proportionally less too, and no longer slow down to a crawl after scrolling on a touchpad
+* fix: zooming into a picture that does not fill the frame (a screenshot below a title) or one revealed by a step (`sli-step`) aims at its middle or at the clicked point instead of flying off
+
+### Grid – sections
+* feat: new sections without the menus – drag a photo onto the *Drop here to put it into a new section* bar at the bottom of the grid, or press the 🗂 button in the selection bar (<kbd>Alt+X</kbd>); <kbd>Alt+Shift+X</kbd> splits a section at the current photo. The new section lands right after the original one with its name ready to type; a section left empty stays to be refilled or deleted by hand
+* feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump between section headers, <kbd>Up</kbd> / <kbd>Down</kbd> stop on each of them like on a row (<kbd>Left</kbd> / <kbd>Right</kbd> and <kbd>PageUp</kbd> / <kbd>PageDown</kbd> pass over). The section of the cursor is faintly highlighted and its menus show their shortcuts
+* feat: on a section header the keys act on the whole section: <kbd>F2</kbd> renames it, <kbd>Space</kbd> or <kbd>Alt+Shift+A</kbd> selects all its frames, a digit tags them all, <kbd>Ctrl+Up/Down</kbd> move it past exactly one neighbour, <kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> cut / copy it; <kbd>Ctrl+V</kbd> puts it before the section at the cursor, <kbd>Tab</kbd> switches to into it or after it
+* enh: a section header's menus sit on its own line right of its name, so they no longer push the photos down; dragging a section drops it as a sibling above the one it is released on and nests it only when held still there ("Move into …")
+* enh: every grid ribbon button is in the command palette under a clear name; new "Add section here" (empty, ready for <kbd>Ctrl+V</kbd>), "Add section at the beginning / at the end" and "Clear tag filter" commands
+
+### Grid – selection, clipboard, drag
+* feat: while frames are cut or copied, a glowing marker shows where <kbd>Ctrl+V</kbd> will put them; pasted frames stay selected, and undoing a paste puts the cut frames back on the clipboard
+* enh: Shift-selections add up – move on with a plain arrow and <kbd>Shift+Arrow</kbd> again to add another range, also across sections; a plain click starts afresh. <kbd>Delete</kbd> removes the whole selection
+* enh: dragging a thumbnail highlights the drop point, scrolls smoothly at the top/bottom edge even with a still mouse, and the dropped frame lands at once
+* enh: renaming, cut/paste, drag and undo/redo keep the grid in place – no reload, no spinners, the scroll position stays put
+
+### Grid – thumbnails
+* enh: video thumbnails (grid, ribbon, presenter's window, PDF) show their length in a ▶ badge; a video without `sli-thumb` shows a real shot from 10 % into it instead of a camera icon
+* feat: <kbd>Alt+I</kbd> cycles how video thumbnails behave: *auto* (follows the pointer, plays muted once the mouse rests), *scrub*, *play*, *four shots*, or just the *thumbnail* (the default with the data saver on); the presenter's window has its own ▶ button / <kbd>Alt+Shift+I</kbd>
 * feat: frames with presenter's notes show a small 📝 on their thumbnail; hover it to read the first line
-* feat: <kbd>Alt+PageUp</kbd> / <kbd>Alt+PageDown</kbd> jump to the previous / next section header (the presentation and subsections included); <kbd>Down</kbd> / <kbd>Right</kbd> then enter that section. The section of the cursor is faintly highlighted and its menus show their shortcuts
-* enh: <kbd>Up</kbd> / <kbd>Down</kbd> stop on every section header like on a row, so the section keys work there; <kbd>Left</kbd> / <kbd>Right</kbd> and <kbd>PageUp</kbd> / <kbd>PageDown</kbd> pass over it, and <kbd>Shift+Up</kbd> / <kbd>Shift+Down</kbd> carry the selection on into the next section
-* feat: <kbd>F2</kbd> in the grid renames the section of the cursor (on the presentation's header or a frame outside any section, the presentation)
-* feat: on a selected section header, the keys act on the whole section: <kbd>Space</kbd> selects all its frames, a digit tags them all, <kbd>Ctrl+Up/Down</kbd> move it and <kbd>Ctrl+X</kbd> / <kbd>Ctrl+C</kbd> cut / copy it. <kbd>Ctrl+V</kbd> then puts it before the section at the cursor, <kbd>Tab</kbd> switches to into it or after it (on the presentation's header: to the end or the start); the header and the bar on top show where it will land before you press it
-* feat: <kbd>Alt+Shift+A</kbd> (or *select all* in a section's menu) selects every frame of the section, so a single digit tags them all
-* feat: while frames are cut or copied, a glowing marker shows where <kbd>Ctrl+V</kbd> will put them
-* enh: pasted frames stay selected, with the cursor on the first of them
-* enh: Shift-selections add up – move on with a plain arrow and <kbd>Shift+Arrow</kbd> again to add another range; a plain click starts afresh
-* fix: undoing a paste puts the cut frames back on the clipboard, so <kbd>Ctrl+V</kbd> can paste them somewhere else
-* enh: dragging a thumbnail in the grid highlights the drop point like importing files does, and the drag is smoother
-* fix: dragging over a section header no longer makes the grid below it jump
-* enh: dragging a thumbnail to the top or bottom edge of the grid scrolls it smoothly, even with a still mouse
-* enh: a dropped thumbnail lands at once instead of after a freeze; scrolling the grid (and dragging in it) no longer stutters while thumbnails load
-* fix: the "Import here" label no longer stays stuck on a photo after a cancelled file drag
-* enh: a grid of big photos without `sli-thumb` no longer lags on every arrow key – each tile shows a small copy of its photo (a spinner until it is ready), and the full-size originals are freed from memory meanwhile
-* fix: in a big grid, tiles still waiting for their turn to download are no longer reported as stuck ("⚠ Retry"), a frame that loads after all leaves the Retry badge, and tiles scrolled far away stop downloading
-* fix: holding an arrow key in the grid scrolls along with the cursor instead of letting it run off the screen
+* enh: a big grid stays smooth – large photos are shown as small copies, scrolling and arrow keys no longer stutter, tiles far off-screen stop downloading and waiting ones are no longer flagged "⚠ Retry"
 
 ### Playback
-* feat: the auxiliary (presenter's) window names the section of the current frame above it, and above the next frame the section that is about to start; an unnamed subsection shows as its path, e.g. *Petr / Section*
+* feat: the auxiliary (presenter's) window names the section of the current frame, and above the next frame the section about to start
 * feat: `sli-transition="move|fade|none"` – the camera flight (default), a crossfade or an instant jump; `prefers-reduced-motion` turns `move` into `fade`; the 🔁 Kiosk button crossfades by default
-* feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`wide` by default, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); Space or a click skips the pan, an arrow goes straight to the next frame, *→ step-points* turns it into editable points; a PDF export no longer waits for the pans
+* feat: `sli-panorama` replaces `sli-panorama-threshold` – which photos pan (`wide` by default, `tall`, `both`, `always`, `none`), a direction and a duration (e.g. `8s`); Space or a click skips the pan, *→ step-points* turns it into editable points
 * feat: blurred backdrop fills the letterbox around a photo of a different shape than the screen (`sli-backdrop="auto|blur|none"`, <kbd>Shift+B</kbd>)
 * feat: a `<figcaption>` next to a photo/video is shown as a caption over the bottom of the frame
 * feat: `sli-spread-frames` accepts `row` and `column`
 * fix: zooming between `sli-step-points` points takes 1 s by default (`sli-step-transition-duration`) instead of jumping at once
-* fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward for good; a video that cannot be played is passed over after 2 s
-* fix: the on-screen controls (☰ ◁ ▷ ▦), the file info, the countdown bar, the loading spinner and the touch arrows sit on a translucent dark background, so they stay readable over a white slide or a bright photo; the controls and the file info drop it when they lie wholly beside the photo (ex: next to a portrait shot)
+* fix: opening the grid during auto-forward no longer skips a frame or stops auto-forward; a video that cannot be played is passed over after 2 s
+* fix: the on-screen controls, file info, countdown bar and spinner sit on a translucent dark background, readable over a white slide or a bright photo
 
 ### Maps
-* feat: a map journey (an `<article-map>` and the maps nested in it) flies smoothly from place to place and draws the new part of the way during the flight; going back, a jump from the grid or a reload always show the journey up to the current frame (`sli-map-animate="false"` jumps instead of flying)
-* feat: `sli-map-via` replaces `sli-map-geometry-show` and `sli-map-geometry-criterion` – how you got to a place: `car`, `foot`, `hiking`, `bike`, `mtb`, a straight `line` or a `flight` (a dashed arc, the way back bends to the other side); `sli-map-markers` replaces `sli-map-markers-show`; `sli-map-geometry-clear` and `sli-map-markers-clear` are gone
-* feat: `sli-map-camera` chooses what the map shows – the last part of the way (default), the whole journey, everything drawn so far, or only the new place; `sli-map-zoom` is now the closest the map may zoom in (default 15), the exact zoom only with `sli-map-camera="target"`
+* feat: a map journey (an `<article-map>` and the maps nested in it) flies smoothly from place to place and draws the new part of the way during the flight; going back, a jump from the grid or a reload show the journey up to the current frame (`sli-map-animate="false"` jumps instead)
+* feat: `sli-map-via` replaces `sli-map-geometry-show` and `sli-map-geometry-criterion` – `car`, `foot`, `hiking`, `bike`, `mtb`, a straight `line` or a `flight` (a dashed arc); `sli-map-markers` replaces `sli-map-markers-show`; `sli-map-geometry-clear` and `sli-map-markers-clear` are gone
+* feat: `sli-map-camera` chooses what the map shows – the last part of the way (default), the whole journey, everything drawn so far, or only the new place; `sli-map-zoom` is now the closest the map may zoom in (default 15)
 * feat: an `<article-map>` without places shows the whole journey drawn so far
 
-### Properties
-* feat: the properties panel lists every property, including those with their own shortcut; enums and yes/no values are drop-downs, a value set on the element has a × to remove it, an inherited one says where it comes from; the panel is fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd> gives the keys back to the presentation, the next one closes it)
-* enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+### Properties and tagging
+* feat: the properties panel lists every property, including those with their own shortcut and a map frame's own ones; enums and yes/no values are drop-downs, a set value has a × to remove it, an inherited one says where it comes from; it also shows the camera and import folder of a photo or video. Fully keyboard-driven (<kbd>Alt+P</kbd>, <kbd>Escape</kbd>)
 * enh: <kbd>Alt+S</kbd> adds a point to whatever is shown – a step point on a photo, a video point at the current time on a video
-* fix: the points strip in editing mode no longer covers the command palette or the menu
-* enh: the properties panel also offers a map frame's own properties (`sli-map-zoom`, `sli-map-animate`…) and shows the camera and the import folder of a photo or video
+* enh: rotating (<kbd>r</kbd>, <kbd>Shift+R</kbd>) is undoable
+* fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides tags on thumbnails at once; a long tag name is shortened, the full one is in the tooltip
 
-### Grid
-* enh: renaming a section, cut/paste, drag and undo/redo no longer reload the grid – thumbnails stay on screen without spinners and the scroll position stays put; the moved frame becomes the highlighted one and is scrolled into view only if it is off-screen
-* fix: a photo zoomed in before a cut/paste/move showed up zoomed (a piece of sky) in the grid – thumbnails always show the whole photo
-* enh: the menus shown when hovering a section header sit on the header's own line, right of its name (a narrow window wraps the rest just below), so they no longer push the photos down and every item is reachable with the mouse
-* fix: moving a section is predictable – with its ribbon pinned, <kbd>Ctrl+Up/Down</kbd> or the ribbon's *move* menu steps it past exactly one neighbouring section; dragging a ribbon drops it as a sibling right above the section it is released on ("Move before …"), and nests it only when held still over that section for a moment ("Move into …")
-* enh: every grid ribbon button is searchable in the command palette by a clear name ("Move section up, before the previous one", "Add subsection to the beginning of this section"…) and acts on the pinned section; new "Add section here" (an empty section right after the current frame, ready for <kbd>Ctrl+V</kbd>), "Add section at the beginning / at the end", "Clear tag filter" and retry commands
-
-### Tagging
-* fix: switching tagging mode (<kbd>Alt+T</kbd>) shows or hides the tags on grid and ribbon thumbnails at once, without reopening the grid; a long tag name is shortened to fit the thumbnail, the full names are in its tooltip
-
-### Export and sorting
-* feat: save to the web – a presentation with `sli-save-url` opened from its admin link (`#server-save-token=…`, kept in the address so a reload can still save) saves back to its server with <kbd>Ctrl+S</kbd>; a conflicting save offers reload, a local copy or overwrite, and photos only on this computer are flagged by a red badge as soon as they are added, and listed instead of being lost
+### Saving and export
+* feat: save to the web – a presentation with `sli-save-url` opened from its admin link (`#server-save-token=…`) saves back to its server with <kbd>Ctrl+S</kbd>; a conflict offers reload, a local copy or overwrite, and photos only on this computer are flagged by a red badge and listed instead of being lost
+* feat: exporting with media copied into a folder also copies their previews (`sli-thumb`) and compatible copies (`sli-fallback`), the single-file export embeds them, so an offline copy still shows HEIC photos and plays iPhone videos in Chrome
+* enh: <kbd>Ctrl+P</kbd> opens the *Export to PDF* dialog; the PDF keeps the header and footer from the presentation's `<template>`, and slides from a big window are no longer cut off or missing pictures
+* fix: saving keeps your own `style` attributes and those of `<html>` (like `lang`), no longer stores a shown map frame as a frozen copy, and re-exporting is byte-stable (no growing blank lines or duplicate meta tags)
 * fix: a presentation served in a sandbox (no access to the browser's storage) no longer stays black
-* feat: exporting with the media copied into a folder also copies their previews (`sli-thumb`) and browser-compatible copies (`sli-fallback`), and the single-file export embeds the compatible copies, so an offline copy still shows HEIC photos and plays iPhone videos in Chrome; on by default, a checkbox in the export dialog
-* fix: sorting by date put a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour used UTC instead of local time
-* fix: saving while a map frame was shown stored the map itself into the file (on reload a frozen copy covered the live map), and a plain-text frame stopped fitting the screen after a save
-* fix: every export of an exported presentation grew the file by blank lines and now and then by another viewport meta tag – re-exporting is byte-stable now and bloated files get cleaned up
-* enh: regrouping, sorting and flattening sections is much faster on thousands of frames
-* fix: the progress circle while saving shows once in the middle of the screen instead of below the title of every slide
-* enh: export to PDF keeps the header and footer the presentation's `<template>` adds to every frame (a checkbox in the dialog turns it off); until now they were missing from the PDF
-* enh: <kbd>Ctrl+P</kbd> opens the *Export to PDF* dialog, and prints the pages once they are laid out; printing from the browser's menu without them prints a hint instead of a blank dark page
-* fix: export to PDF from a window bigger than the page – slides were cut off at two thirds of their height with a black strip below, and pictures in them were often missing
-* fix: saving keeps the `style` attributes you wrote yourself and the attributes of `<html>` (like `lang`), and no longer leaves empty `class=""` behind
-* feat: a page can undo its own changes to the presentation before it is saved (a syntax highlighter's coloured spans, a rendered diagram) by listening to the `sli-export` event
+* fix: sorting by date no longer puts a phone's converted photos/videos before EXIF-dated ones of the same hour; grouping by day/month/hour uses local time instead of UTC
+* feat: a page can undo its own changes to the presentation before it is saved (a syntax highlighter's spans, a rendered diagram) by listening to the `sli-export` event
 
 ## 1.4.0 (2026-09-20)
 
