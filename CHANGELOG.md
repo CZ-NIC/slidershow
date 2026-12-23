@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 1.5.0 (2026-12-23)
 
 ### Keys
 * feat: <kbd>Escape</kbd> closes the innermost open thing, one per press (edited text, palette, menu, properties panel, zoomed photo, grid clipboard/selection/pinned section); with nothing left it opens the grid, and in the grid it returns to the frame it was opened from. <kbd>Enter</kbd> during the presentation opens the grid, in the grid it enters the frame under the cursor
